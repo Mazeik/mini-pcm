@@ -252,4 +252,17 @@ Anotar aqui toda decisão de regra de negócio tomada durante o projeto (data, d
 
 | Data | Decisão | Motivo |
 |---|---|---|
-| | | |
+| 2026-12-18 | Repositório `Mazeik/mini-pcm` criado **privado**. | Tornar público quando a Fase 1 estiver pronta para o portfólio. |
+| 2026-12-18 | CSVs em `dados/brutos/` usam `;` como separador, vírgula decimal e UTF-8 com BOM. | É o padrão do Excel em português: abre em colunas e com acentos certos. |
+| 2026-12-18 | Gerador ajustado para ~44% da capacidade da equipe em OS (193 HH/semana) e backlog de ~1,7 semana no corte. | Com 10% de carga, backlog e programação ficariam vazios. As falhas (MTBF/MTTR verdadeiros) não mudaram. |
+| 2026-12-18 | "Horas do período" do MTBF = **horas corridas** (24 h × 7 dias). | Igual à base usada pelo gerador; permite comparar direto com o gabarito. |
+| 2026-12-18 | OS com horas marcadas como absurdas **ficam fora** dos indicadores de horas (% preventiva). Continuam nos dados e na aba Qualidade. | Não distorcer os indicadores sem excluir a linha. |
+| 2026-12-18 | Backlog conta **todos os status não concluídos**: Aberta, Programada, Em execução e Aguardando peça. Aguardando peça aparece separado na aba Backlog. | É tudo o que a equipe ainda deve. |
+| 2026-12-18 | Cumprimento da programação **exclui prioridade 1** (emergências) e OS canceladas. | Emergência nunca esteve na programação; inflaria o indicador. |
+| 2026-12-18 | Falha ainda aberta conta tempo parado até o fim da janela de cálculo; falha que passa do fim da janela é cortada no fim. | Mesmo critério do gabarito. |
+| 2026-12-18 | Disponibilidade calculada como (horas do período − tempo parado) ÷ horas do período. | É a mesma conta que MTBF ÷ (MTBF + MTTR), mas também funciona para equipamento sem falha (100%). |
+| 2026-12-18 | Aderência à preventiva: no prazo = concluída até o fim do dia programado. Canceladas fora do denominador. "% preventiva" usa só o tipo Preventiva (preditiva não entra). | Leitura literal das fórmulas da seção 6.2. |
+| 2026-12-18 | Horas absurdas = `horas_reais` acima de 5 × `horas_estimadas`. | Nos dados normais a razão nunca passa de 1,5; o erro típico (vírgula esquecida) multiplica por 100. |
+| 2026-12-18 | Data_fim antes de data_inicio: datas **trocadas de volta** (corrigidas) e a linha fica marcada. | O erro típico é digitar uma data no campo da outra. |
+| 2026-12-18 | Aba Equipamentos usa o **histórico completo** (104 semanas). | Em 12 semanas há poucas falhas por equipamento; o ranking ficaria sem sentido estatístico. |
+| 2026-12-18 | Semana do relatório = última semana completa (segunda a domingo) antes da data mais recente de abertura de OS. | Os dados são uma "foto" tirada numa segunda-feira. |
