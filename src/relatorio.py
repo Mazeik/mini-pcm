@@ -55,6 +55,11 @@ NOMES = {
     "onde_ver": "Onde ver",
     "componente": "Componente", "corretivas": "Corretivas", "ultima": "Última", "repetida": "Falha repetida",
     "os_conferidas": "OS conferidas", "acertos": "Acertos", "acerto": "% de acerto", "campo": "Campo",
+    "falhas_no_teste": "Falhas no teste", "falhas_pegas": "Falhas pegas", "falhas_perdidas": "Falhas perdidas",
+    "alarmes": "Alarmes", "alarmes_falsos": "Alarmes falsos", "pct_falhas_pegas": "% das falhas pegas",
+    "pct_alarmes_certos": "% dos alarmes certos", "modo": "Modo de falha", "regra": "Regra de alerta",
+    "casos_treino": "Casos no treino", "falhas_treino": "Falhas no treino", "pct_falha": "% de falha",
+    "variavel": "Variável", "regra_real": "Regra real (página da base)", "limites_da_arvore": "Limites da árvore",
 }
 
 # Formato de número de cada coluna interna
@@ -68,6 +73,7 @@ FORMATOS = {
     "horas_atrasadas": HORAS, "horas_vencendo": HORAS, "horas_necessarias": HORAS,
     "capacidade_h": HORAS, "ocupacao": PCT,
     "horas_programadas": HORAS, "horas": HORAS, "data": DATA, "valor": INTEIRO,
+    "pct_falhas_pegas": PCT, "pct_alarmes_certos": PCT, "pct_falha": PCT,
     "corretivas": INTEIRO, "ultima": DATA_HORA, "acertos": INTEIRO, "acerto": PCT, "os_conferidas": INTEIRO,
     "data_fim": DATA_HORA, "novos_semana": INTEIRO, "historico": INTEIRO, "data_prometida": DATA,
 }
@@ -441,3 +447,46 @@ def gerar_relatorio(caminho, semana, serie, ranking, periodo, backlog_resumo, ba
         aba_preventivas(writer, preventivas_horas, preventivas_lista, semana["fim"])
         aba_qualidade(writer, problemas, problemas_semana)
         aba_log(writer, log, diagnostico, totais)
+
+
+# ---------------------------------------------------------------------------
+# Preditiva (Fase 5, opcional): arquivo separado, base pública AI4I 2020
+# ---------------------------------------------------------------------------
+
+def gerar_preditiva(caminho, resultados, regras, por_modo, comparacao, texto_arvore, linhas_base):
+    """Excel da preditiva: resultado, regras de alerta em português e conferência com as regras reais."""
+    with pd.ExcelWriter(caminho, engine="openpyxl") as writer:
+        aba = "Resultado"
+        ultima = escrever_tabela(writer, aba, resultados, linha=6, titulo="Teste com 30% da base (o modelo não viu)")
+        ws = writer.sheets[aba]
+        escrever_titulo(ws, 1, "Preditiva: árvore de decisão na base AI4I 2020", tamanho=14)
+        escrever_nota(ws, 2, f"Base pública e SINTÉTICA ({linhas_base} processos de uma máquina), muito usada em "
+                             "cursos. Não é da planta Serra Azul: é um estudo.")
+        escrever_nota(ws, 3, "Fonte: AI4I 2020 Predictive Maintenance Dataset, UCI Machine Learning Repository, "
+                             "DOI 10.24432/C5HS5C, licença CC BY 4.0.")
+        escrever_nota(ws, 4, "Alarme falso = inspeção que o programador programaria à toa.")
+        escrever_tabela(writer, aba, por_modo, linha=ultima + 4, titulo="Falhas pegas por modo de falha")
+        ajustar_larguras(ws)
+
+        aba = "Regras de alerta"
+        escrever_tabela(writer, aba, regras, linha=4, titulo="Quando alertar (versão com variáveis de engenharia)")
+        ws = writer.sheets[aba]
+        escrever_titulo(ws, 1, "Regras de alerta", tamanho=14)
+        escrever_nota(ws, 2, "Cada linha é um caminho da árvore que termina em falha. potencia_w = torque x rotação; "
+                             "esforco_min_nm = desgaste x torque; dif_temperatura_k = processo - ar.")
+        ajustar_larguras(ws, maximo=110)
+
+        aba = "Regras reais x árvore"
+        escrever_tabela(writer, aba, comparacao, linha=4, titulo="Regras publicadas x limites que a árvore achou sozinha")
+        ws = writer.sheets[aba]
+        escrever_titulo(ws, 1, "Conferência com as regras reais", tamanho=14)
+        escrever_nota(ws, 2, "A página da base publica as regras que geraram as falhas: servem de gabarito.")
+        ajustar_larguras(ws)
+
+        aba = "Árvore completa"
+        linhas = pd.DataFrame({"arvore": texto_arvore.splitlines()})
+        linhas.to_excel(writer, sheet_name=aba, startrow=3, index=False, header=False)
+        ws = writer.sheets[aba]
+        escrever_titulo(ws, 1, "Árvore completa (texto do scikit-learn)", tamanho=14)
+        escrever_nota(ws, 2, "class: 1 = falha; class: 0 = sem falha.")
+        ws.column_dimensions["A"].width = 90
