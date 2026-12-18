@@ -418,8 +418,36 @@ def gerar_rotas_preditivas(equipamentos):
 # 5. DESCRIÇÕES DAS OS
 # ===========================================================================
 
+# Gabarito da Fase 4: nome padronizado do problema e da ação de cada trecho da descrição.
+# Não usa sorteio nenhum: só traduz o que já foi sorteado.
+PROBLEMA_DO_SINTOMA = {
+    "vazando": "vazamento", "com ruído": "ruído", "vibrando": "vibração", "com folga": "folga",
+    "aquecendo": "aquecimento", "rangendo": "ruído",
+    "travad": "travamento", "desalinhad": "desalinhamento", "danificad": "dano",
+    "não liga": "não liga", "desarmando o disjuntor": "desarme do disjuntor",
+    "com mau contato no painel": "mau contato",
+    "parou sem motivo aparente": "parada sem causa aparente", "com falha intermitente": "falha intermitente",
+    "apresentando alarme": "alarme",
+}
+# Ação elétrica: (ação padronizada, componente que ela revela)
+ACAO_ELETRICA = {
+    "refeita conexão": ("reparo de conexão", "conexão elétrica"),
+    "trocado contator": ("troca", "contator"),
+    "reapertados bornes do painel": ("reaperto", "bornes do painel"),
+}
+ACAO_DESCONHECIDA = {
+    "resetado e liberado": "reset", "feito teste e liberado": "teste",
+    "inspecionado sem anormalidade": "inspeção",
+}
+COLUNAS_VERDADE = ["verdade_componente", "verdade_problema", "verdade_acao"]
+
+
 def descricao_corretiva(tipo, tag, causa, rng):
-    """Monta 'equipamento + TAG + sintoma + componente + ação', como um técnico escreveria."""
+    """Monta 'equipamento + TAG + sintoma + componente + ação', como um técnico escreveria.
+
+    Devolve (texto, verdade): verdade é o componente, problema e ação que o texto
+    descreve, para conferir o classificador da Fase 4.
+    """
     apelido = PARAMETROS_TIPO[tipo]["apelido"]
     componente, genero = escolher(COMPONENTES[tipo], rng)
     prep = "no" if genero == "o" else "na"
@@ -428,22 +456,29 @@ def descricao_corretiva(tipo, tag, causa, rng):
         sintoma = escolher(["vazando", "com ruído", "vibrando", "com folga"], rng)
         acao = escolher([f"trocad{genero} {componente}", f"substituíd{genero} {componente}"], rng)
         texto = f"{apelido} {tag} {sintoma} {prep} {componente}, {acao}"
+        verdade = (componente, PROBLEMA_DO_SINTOMA[sintoma], "troca")
     elif causa == "lubrificação":
         sintoma = escolher(["aquecendo", "rangendo", "com ruído"], rng)
         texto = f"{apelido} {tag} {sintoma} {prep} {componente}, lubrificad{genero} e liberado"
+        verdade = (componente, PROBLEMA_DO_SINTOMA[sintoma], "lubrificação")
     elif causa == "operação":
-        sintoma = escolher(["travad", "desalinhad", "danificad"], rng) + genero
+        raiz = escolher(["travad", "desalinhad", "danificad"], rng)
+        sintoma = raiz + genero
         texto = f"{apelido} {tag} com {componente} {sintoma} por erro de operação, ajustado e liberado"
+        verdade = (componente, PROBLEMA_DO_SINTOMA[raiz], "ajuste")
     elif causa == "elétrica":
         sintoma = escolher(["não liga", "desarmando o disjuntor", "com mau contato no painel"], rng)
         acao = escolher(["refeita conexão", "trocado contator", "reapertados bornes do painel"], rng)
         texto = f"{apelido} {tag} {sintoma}, {acao}"
-    else:  # desconhecida
+        acao_padrao, componente_eletrico = ACAO_ELETRICA[acao]
+        verdade = (componente_eletrico, PROBLEMA_DO_SINTOMA[sintoma], acao_padrao)
+    else:  # desconhecida: o texto não diz qual componente
         sintoma = escolher(["parou sem motivo aparente", "com falha intermitente", "apresentando alarme"], rng)
         acao = escolher(["resetado e liberado", "feito teste e liberado", "inspecionado sem anormalidade"], rng)
         texto = f"{apelido} {tag} {sintoma}, {acao}"
+        verdade = ("", PROBLEMA_DO_SINTOMA[sintoma], ACAO_DESCONHECIDA[acao])
 
-    return baguncar_texto(texto, rng)
+    return baguncar_texto(texto, rng), dict(zip(COLUNAS_VERDADE, verdade))
 
 
 def descricao_melhoria(tipo, tag, rng):
@@ -537,12 +572,17 @@ def os_falha(eq, momento, parado_h, rng):
 
     causa = escolher_com_peso(CAUSAS, PESOS_CAUSAS, rng)
     prioridades, pesos = PRIORIDADE_FALHA[eq.criticidade]
+    # A ordem dos sorteios não muda: prioridade, especialidade e depois a descrição
+    prioridade = escolher_com_peso(prioridades, pesos, rng)
+    especialidade = escolher(ESPECIALIDADE_POR_CAUSA[causa], rng)
+    descricao, verdade = descricao_corretiva(eq.tipo, eq.tag, causa, rng)
     os_dict = {
         "tag": eq.tag,
         "tipo": "Corretiva",
-        "prioridade": escolher_com_peso(prioridades, pesos, rng),
-        "especialidade": escolher(ESPECIALIDADE_POR_CAUSA[causa], rng),
-        "descricao": descricao_corretiva(eq.tipo, eq.tag, causa, rng),
+        "prioridade": prioridade,
+        "especialidade": especialidade,
+        "descricao": descricao,
+        **verdade,
         "data_abertura": abertura,
         "data_programada": abertura,  # emergência: programada na hora
         "data_inicio": inicio,
@@ -599,12 +639,15 @@ def os_sem_parada(eq, momento, rng):
     horas_reais = round(duracao * n_tecnicos, 2)
 
     causa = escolher_com_peso(CAUSAS, PESOS_CAUSAS, rng)
+    especialidade = escolher(ESPECIALIDADE_POR_CAUSA[causa], rng)
+    descricao, verdade = descricao_corretiva(eq.tipo, eq.tag, causa, rng)
     os_dict = {
         "tag": eq.tag,
         "tipo": "Corretiva",
         "prioridade": prioridade,
-        "especialidade": escolher(ESPECIALIDADE_POR_CAUSA[causa], rng),
-        "descricao": descricao_corretiva(eq.tipo, eq.tag, causa, rng),
+        "especialidade": especialidade,
+        "descricao": descricao,
+        **verdade,
         "data_abertura": abertura,
         "data_programada": programada,
         "data_inicio": inicio,
@@ -672,7 +715,8 @@ def numerar_os(lista_os):
     tabela = pd.DataFrame(lista_os)
     tabela = tabela.sort_values(["data_abertura", "tag"]).reset_index(drop=True)
     tabela["numero_os"] = range(10001, 10001 + len(tabela))
-    return tabela[COLUNAS_OS]
+    # As colunas de verdade acompanham a tabela, mas não vão para o CSV das OS
+    return tabela[COLUNAS_OS + COLUNAS_VERDADE]
 
 
 def cancelar_algumas(tabela, rng, fracao=0.02):
@@ -814,6 +858,20 @@ def montar_gabarito(equipamentos, falhas, os_sem_defeitos, os_final, defeitos):
     }
 
 
+def montar_gabarito_descricoes(os_sem_defeitos, defeitos):
+    """Componente, problema e ação verdadeiros de cada corretiva (Fase 4).
+
+    Corretivas cuja descrição virou texto inútil ('feito', 'ok') ficam marcadas:
+    não dá para classificar o que o texto não diz.
+    """
+    corretivas = os_sem_defeitos[os_sem_defeitos["tipo"] == "Corretiva"]
+    tabela = corretivas[["numero_os"] + COLUNAS_VERDADE].copy()
+    tabela.columns = ["numero_os", "componente", "problema", "acao"]
+    inuteis = set(defeitos["descricao_inutil"]["numeros_os"])
+    tabela["descricao_inutil"] = tabela["numero_os"].isin(inuteis).map({True: "S", False: "N"})
+    return tabela.reset_index(drop=True)
+
+
 # ===========================================================================
 # 9. PROGRAMA PRINCIPAL
 # ===========================================================================
@@ -839,11 +897,13 @@ def main():
     os_sem_defeitos = cancelar_algumas(numerar_os(lista_os), rng)
     os_final, defeitos = inserir_defeitos(os_sem_defeitos, rng)
     gabarito = montar_gabarito(equipamentos, falhas, os_sem_defeitos, os_final, defeitos)
+    gabarito_descricoes = montar_gabarito_descricoes(os_sem_defeitos, defeitos)
 
     equipamentos.to_csv(PASTA_BRUTOS / "equipamentos.csv", **FORMATO_CSV)
     tecnicos.to_csv(PASTA_BRUTOS / "tecnicos.csv", **FORMATO_CSV)
     plano.to_csv(PASTA_BRUTOS / "plano_preventiva.csv", **FORMATO_CSV)
-    os_final.to_csv(PASTA_BRUTOS / "ordens_servico.csv", **FORMATO_CSV)
+    os_final[COLUNAS_OS].to_csv(PASTA_BRUTOS / "ordens_servico.csv", **FORMATO_CSV)
+    gabarito_descricoes.to_csv(PASTA_BRUTOS / "gabarito_descricoes.csv", **FORMATO_CSV)
     with open(PASTA_BRUTOS / "gabarito.json", "w", encoding="utf-8") as arquivo:
         json.dump(gabarito, arquivo, ensure_ascii=False, indent=2)
 
