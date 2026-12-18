@@ -20,7 +20,8 @@ dados brutos (CSV) -> limpeza -> indicadores -> relatório Excel
 
 - **Limpeza** ([src/limpeza.py](src/limpeza.py)): padroniza TAGs, remove duplicadas, corrige datas trocadas e **marca** (sem excluir) horas absurdas, horas vazias e descrições sem informação. Cada regra fica registrada num log.
 - **Indicadores** ([src/indicadores.py](src/indicadores.py)): uma função por indicador, testada com exemplos calculados à mão ([tests/](tests/)).
-- **Relatório** ([src/relatorio.py](src/relatorio.py)): Excel com 5 abas (Resumo, Equipamentos, Backlog, Qualidade dos dados e Log), com gráficos de tendência e ranking.
+- **Preventivas** ([src/preventivas.py](src/preventivas.py)): cruza o plano de preventiva com a última execução de cada plano e lista o que está atrasado e o que vence na próxima semana, com as horas por especialidade. Gera um CSV pronto para virar OS, sem duplicar OS que já estão abertas.
+- **Relatório** ([src/relatorio.py](src/relatorio.py)): Excel com 6 abas (Resumo, Equipamentos, Backlog, Preventivas, Qualidade dos dados e Log), com gráficos de tendência e ranking.
 
 ## 3. Resultado
 
@@ -56,6 +57,8 @@ Relatório da semana 2026-50 ([saidas/relatorio_pcm_2026-50.xlsx](saidas/relator
 
 Total conferido: 5.464 linhas na entrada = 5.410 na saída + 54 duplicadas removidas.
 
+**Preventivas da semana 2026-51** (aba Preventivas e [saidas/preventivas_para_abrir_2026-51.csv](saidas/preventivas_para_abrir_2026-51.csv)): 3 planos atrasados (o mais antigo com 9 dias) e 24 vencendo, somando 36 h de preventiva (30 h de mecânica e 6 h de lubrificação). 25 desses planos já têm OS aberta; só 2 viram OS novas.
+
 ## 4. Como rodar
 
 Requer Python 3.12 no Windows.
@@ -68,7 +71,7 @@ python -m venv .venv
 .venv\Scripts\python -m pytest            # roda os testes
 ```
 
-O relatório sai em `saidas/relatorio_pcm_AAAA-SS.xlsx` e os dados tratados em `dados/tratados/`.
+O relatório sai em `saidas/relatorio_pcm_AAAA-SS.xlsx`, a lista de preventivas a abrir em `saidas/preventivas_para_abrir_AAAA-SS.csv` e os dados tratados em `dados/tratados/`.
 
 ### Agendar a execução semanal (Agendador de Tarefas do Windows)
 
@@ -98,10 +101,11 @@ Pela interface: abra o **Agendador de Tarefas** > **Criar Tarefa Básica** > gat
 | Aderência à preventiva | preventivas concluídas até o dia programado ÷ preventivas vencidas |
 | Cumprimento da programação | OS programadas e concluídas na semana ÷ OS programadas (sem emergências) |
 
+- **Vencimento da preventiva**: dia da última execução concluída + periodicidade do plano. Atrasada = venceu antes da segunda-feira da semana; Vencendo = vence de segunda a domingo.
+
 As decisões por trás de cada definição estão no registro de decisões do [CLAUDE.md](CLAUDE.md).
 
 ## 6. Próximos passos
 
-- **Fase 2**: gerador de preventivas (o que vence e o que está atrasado na semana).
 - **Fase 3**: programação semanal das OS por técnico, com regra simples e com otimização (`pulp`).
 - **Fase 4**: classificação do texto livre das OS em componente, problema e ação.

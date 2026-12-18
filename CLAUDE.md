@@ -266,3 +266,9 @@ Anotar aqui toda decisão de regra de negócio tomada durante o projeto (data, d
 | 2026-12-18 | Data_fim antes de data_inicio: datas **trocadas de volta** (corrigidas) e a linha fica marcada. | O erro típico é digitar uma data no campo da outra. |
 | 2026-12-18 | Aba Equipamentos usa o **histórico completo** (104 semanas). | Em 12 semanas há poucas falhas por equipamento; o ranking ficaria sem sentido estatístico. |
 | 2026-12-18 | Semana do relatório = última semana completa (segunda a domingo) antes da data mais recente de abertura de OS. | Os dados são uma "foto" tirada numa segunda-feira. |
+| 2026-12-18 | Coluna `id_plano` adicionada ao `ordens_servico.csv` (preenchida só nas preventivas) e dados brutos regerados. Conferido: todos os outros valores e o gabarito ficaram idênticos. | Sistemas reais guardam o número do plano na OS; casar pela descrição seria frágil. |
+| 2026-12-18 | Próximo vencimento = **dia** da última execução concluída (`data_fim`) + periodicidade. | Leitura literal da Fase 2 ("cruza o plano com a última execução"). |
+| 2026-12-18 | Atrasada = vencimento antes do 1º dia da semana; Vencendo = vence entre o 1º e o 7º dia. Dias de atraso contados até o 1º dia da semana. | Semana de programação começa na segunda da "foto". |
+| 2026-12-18 | Plano com OS de preventiva já aberta **entra na lista** (com o nº da OS) e nas horas, mas **não** vai para o CSV de OS a abrir. | Mostra toda a carga sem criar OS duplicada. |
+| 2026-12-18 | Plano sem nenhuma execução registrada aparece como "Sem execução registrada" e conta como atrasado nas horas. | Não há como calcular o vencimento; precisa de atenção. |
+| 2026-12-18 | No CSV de OS a abrir, atrasada é programada para o 1º dia da semana às 7h; vencendo, para o dia do vencimento às 7h. | Atrasada deve ser feita o quanto antes. |
