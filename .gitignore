@@ -1,0 +1,20 @@
+# Segredos (chaves de API) — nunca vão para o GitHub
+.env
+
+# Ambiente virtual do Python
+.venv/
+venv/
+
+# Arquivos temporários do Python e do pytest
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Checkpoints automáticos do Jupyter
+.ipynb_checkpoints/
+
+# Arquivo temporário que o Excel cria quando uma planilha está aberta
+~$*
+
+# Configurações locais do Claude Code
+.claude/settings.local.json

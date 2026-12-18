@@ -1,0 +1,255 @@
+# Mini-PCM: automação de Planejamento e Controle de Manutenção
+
+> Este arquivo é lido pelo Claude Code no início de cada sessão. Ele define o projeto, as regras de trabalho e as fases.
+> Dono do projeto: John (Engenheiro de Produção, aprendendo Python/pandas). Repositório pessoal de portfólio para o GitHub.
+
+---
+
+## 1. Objetivo
+
+Simular o PCM de uma planta industrial **fictícia** e automatizar as tarefas que um planejador de manutenção costuma fazer à mão: relatórios de indicadores, controle de preventivas, programação semanal e leitura das descrições das OS.
+
+O objetivo é **aprender fazendo**. Por isso, explicar o código importa mais do que entregá-lo rápido.
+
+### Fora do escopo
+- Dados ou nome de qualquer empresa real (os dados são 100% sintéticos).
+- Interface web, banco de dados em servidor, sensores reais.
+- Power Automate (depende de licença corporativa; fica para o trabalho).
+
+---
+
+## 2. Regras de trabalho para o Claude Code
+
+1. **Uma fase por vez.** Só comece a próxima quando os critérios de aceite da atual estiverem cumpridos e o John confirmar.
+2. **Explique antes de escrever.** Para cada arquivo novo, diga em 2 a 4 linhas o que ele faz e por quê. Depois do código, explique os trechos menos óbvios.
+3. **Código simples e comentado em português.** Prefira clareza a elegância: nomes de variáveis em português, funções curtas, sem truques. O John está aprendendo pandas.
+4. **Deixe o John executar.** Passe o comando e peça para ele rodar e colar a saída, em vez de rodar tudo sozinho, sempre que fizer sentido para o aprendizado.
+5. **Dados brutos são intocáveis.** Nada em `dados/brutos/` é editado depois de gerado. Todo tratamento gera arquivo novo em `dados/tratados/`.
+6. **Registre toda transformação** (linhas removidas, valores corrigidos, outliers marcados) no log de limpeza. Outliers são **marcados**, nunca excluídos sem aviso.
+7. **Confirme antes de apagar, sobrescrever ou renomear** arquivos. Mostre o que muda e espere o "ok".
+8. **Pergunte quando houver duas leituras possíveis** de uma regra de negócio (ex.: como contar uma falha). Não decida sozinho.
+9. **Confira totais.** Ao fim de cada etapa de tratamento, informe em 1 linha: linhas na entrada, linhas na saída e a diferença explicada.
+10. **Commits pequenos**, com mensagem em português descrevendo o que mudou.
+11. **Compatível com Windows**: caminhos com `pathlib`, arquivos em UTF-8.
+12. **Nunca suba segredos** (chaves de API) para o repositório. Use `.env` e `.gitignore`.
+
+---
+
+## 3. Estrutura do repositório
+
+```
+mini-pcm/
+├── CLAUDE.md               # este arquivo
+├── README.md               # vitrine do projeto (escrito ao fim de cada fase)
+├── requirements.txt
+├── .gitignore
+├── main.py                 # roda o fluxo completo da fase atual
+├── dados/
+│   ├── brutos/             # gerados pelo gerar_dados.py; nunca editados
+│   └── tratados/           # saída da limpeza
+├── saidas/                 # relatórios Excel e gráficos gerados
+├── src/
+│   ├── gerar_dados.py      # fase 0
+│   ├── limpeza.py          # fase 1
+│   ├── indicadores.py      # fase 1
+│   ├── relatorio.py        # fase 1
+│   ├── preventivas.py      # fase 2
+│   ├── programacao.py      # fase 3
+│   └── classificador.py    # fase 4
+├── notebooks/              # exploração livre, não faz parte do fluxo
+└── tests/                  # testes dos cálculos de indicadores
+```
+
+Bibliotecas: `pandas`, `numpy`, `openpyxl`, `matplotlib`, `pytest`. Na fase 3, `pulp`. Nada além disso sem perguntar.
+
+---
+
+## 4. A planta fictícia
+
+**Lubrificantes Serra Azul (fictícia)**: planta de mistura e envase de óleos lubrificantes, operação em 2 turnos, 6 dias por semana.
+
+### Áreas e equipamentos (cerca de 30)
+
+| Área | Exemplos de TAG | Tipos |
+|---|---|---|
+| Recebimento e tancagem | TQ-101 a TQ-106, B-101 a B-104 | tanques, bombas de transferência |
+| Mistura | M-201 a M-204, P-201, P-202 | misturadores, trocadores de calor |
+| Utilidades | CA-301, C-301, C-302, TR-301 | caldeira, compressores de ar, torre de resfriamento |
+| Envase | EV-401 a EV-403, ES-401, RT-401 | envasadoras, esteiras, rotuladora |
+| Expedição | EM-501, PA-501 | empilhadeira elétrica, paletizadora |
+
+Cada equipamento tem **criticidade A, B ou C** (A = para a produção ou envolve segurança).
+
+### Especialidades e equipe
+Mecânica, elétrica, instrumentação e lubrificação. Cerca de 10 técnicos fictícios, com 44 h por semana cada.
+
+---
+
+## 5. Fase 0: gerador de dados sintéticos (`src/gerar_dados.py`)
+
+Gera 2 anos de histórico. **Usar semente fixa** (`numpy.random.default_rng(42)`) para o resultado ser reproduzível.
+
+### Arquivos gerados em `dados/brutos/`
+
+**equipamentos.csv**: `tag, descricao, tipo, area, criticidade, data_instalacao`
+
+**tecnicos.csv**: `id_tecnico, nome, especialidade, turno, horas_semana`
+
+**plano_preventiva.csv**: `id_plano, tag, tarefa, especialidade, periodicidade_dias, horas_estimadas`
+
+**ordens_servico.csv**:
+
+| Coluna | Conteúdo |
+|---|---|
+| numero_os | identificador sequencial |
+| tag | equipamento |
+| tipo | Preventiva, Corretiva, Preditiva, Melhoria |
+| prioridade | 1 (emergência) a 4 (baixa) |
+| especialidade | mecânica, elétrica, instrumentação, lubrificação |
+| descricao | texto livre, como um técnico escreveria |
+| data_abertura, data_programada, data_inicio, data_fim | datas e horas |
+| horas_estimadas, horas_reais | homem-hora |
+| status | Aberta, Programada, Em execução, Aguardando peça, Concluída, Cancelada |
+| parada_equipamento | S ou N |
+| tempo_parado_h | horas de equipamento parado |
+| causa_falha | só para corretivas: desgaste, lubrificação, operação, elétrica, desconhecida |
+| custo_material | R$ |
+
+### Como gerar de forma realista
+- Preventivas: geradas a partir do plano, com cerca de 85% executadas no prazo e o restante com atraso.
+- Corretivas: intervalo entre falhas sorteado por distribuição exponencial, com MTBF diferente por tipo de equipamento (bombas falham mais que tanques).
+- Tempo de reparo: distribuição lognormal (a maioria curta, poucas longas).
+- Descrições: montadas a partir de listas de componente + sintoma + ação ("bomba B-102 vazando no selo, trocado selo mecânico"), com abreviações e erros de digitação ocasionais.
+
+### Defeitos inseridos de propósito (para treinar a limpeza)
+- OS duplicadas (cerca de 1%).
+- TAG escrita de formas diferentes: `B-101`, `B101`, `b-101 `.
+- `data_fim` anterior a `data_inicio`.
+- `horas_reais` vazias em OS concluídas.
+- Descrições inúteis: "feito", "ok", "manutenção".
+- Alguns valores absurdos de horas (ex.: 800 h numa troca de rolamento).
+
+**Salvar também `dados/brutos/gabarito.json`** com os parâmetros usados (MTBF e MTTR verdadeiros por tipo, quantidade de defeitos inseridos). Serve para conferir se a limpeza e os indicadores chegaram perto da verdade.
+
+### Critério de aceite
+- [ ] Rodar `python src/gerar_dados.py` gera os 4 CSVs e o gabarito.
+- [ ] Rodar de novo gera exatamente os mesmos dados.
+- [ ] O John consegue abrir os CSVs no Excel e entende cada coluna.
+
+---
+
+## 6. Fase 1: robô de relatório semanal
+
+Fluxo: **ler → limpar → calcular → gerar Excel**, tudo com um comando (`python main.py`).
+
+### 6.1 Limpeza (`src/limpeza.py`)
+- Diagnóstico inicial: linhas, tipos, vazios, duplicados.
+- Padronizar TAGs, remover duplicadas, corrigir ou marcar datas impossíveis.
+- Marcar (não excluir) outliers de horas e descrições inúteis.
+- Gerar `log_limpeza` com: regra aplicada, linhas afetadas, exemplos.
+
+### 6.2 Indicadores (`src/indicadores.py`)
+
+Definições usadas no projeto. Se alguma for alterada, registrar aqui.
+
+| Indicador | Fórmula |
+|---|---|
+| Falha | OS corretiva com `parada_equipamento = S` |
+| MTBF (h) | (horas do período − tempo parado) ÷ nº de falhas, por equipamento |
+| MTTR (h) | soma do tempo parado por falha ÷ nº de falhas |
+| Disponibilidade | MTBF ÷ (MTBF + MTTR) |
+| Backlog (semanas) | horas estimadas das OS abertas ÷ capacidade semanal da equipe |
+| % preventiva | horas em preventiva ÷ horas totais executadas |
+| Aderência à preventiva | preventivas concluídas até a data programada ÷ preventivas vencidas no período |
+| Cumprimento da programação | OS programadas na semana e concluídas na semana ÷ OS programadas na semana |
+
+**Testes obrigatórios** em `tests/`: para cada indicador, um exemplo pequeno (5 a 10 linhas) com o resultado calculado à mão.
+
+### 6.3 Relatório (`src/relatorio.py`)
+Excel em `saidas/relatorio_pcm_AAAA-SS.xlsx`, com as abas:
+
+1. **Resumo**: indicadores da semana e das últimas 12 semanas.
+2. **Equipamentos**: ranking dos piores por disponibilidade, com MTBF, MTTR e nº de falhas.
+3. **Backlog**: OS abertas por especialidade e prioridade, com idade em dias.
+4. **Qualidade dos dados**: OS com problemas que precisam de correção na origem.
+5. **Log**: transformações aplicadas.
+
+Visual sóbrio: sem cores fortes, sem emojis, sem degradês. Cabeçalho simples, números alinhados à direita, uma cor de destaque no máximo. Gráficos de linha para tendência e de barras para ranking.
+
+### 6.4 Automação
+Documentar no README como agendar a execução semanal pelo **Agendador de Tarefas do Windows**.
+
+### Critério de aceite
+- [ ] `python main.py` gera o relatório sem erro.
+- [ ] Os testes passam (`pytest`).
+- [ ] MTBF e MTTR por tipo ficam próximos dos valores do gabarito (diferença explicada se não ficarem).
+- [ ] O total de OS na entrada bate com saída + removidas, registradas no log.
+
+---
+
+## 7. Fase 2: gerador de preventivas (`src/preventivas.py`)
+
+Cruza `plano_preventiva` com a última execução de cada plano e gera a lista da semana:
+- **Vencendo** nos próximos 7 dias.
+- **Atrasadas**, com dias de atraso.
+- Horas necessárias por especialidade, comparadas com a capacidade.
+
+Saída: nova aba no relatório e um CSV pronto para virar OS.
+
+**Aceite**: um plano com última execução conhecida aparece no dia certo; atrasos são calculados corretamente nos testes.
+
+---
+
+## 8. Fase 3: programador semanal (`src/programacao.py`)
+
+Entrada: OS abertas (corretivas + preventivas da fase 2) e técnicos disponíveis.
+
+1. **Versão 1, regra simples**: ordenar por prioridade, criticidade e idade; alocar ao técnico da especialidade certa com horas livres.
+2. **Versão 2, otimização** com `pulp`: maximizar o valor das OS atendidas respeitando as horas de cada técnico.
+3. Comparar as duas versões no README.
+
+Restrições: especialidade compatível; não passar das horas semanais; OS com status "Aguardando peça" não entram.
+
+**Aceite**: nenhuma alocação viola as restrições; a programação sai em Excel por técnico e por dia.
+
+---
+
+## 9. Fase 4: classificador de texto das OS (`src/classificador.py`)
+
+Transformar a descrição livre em **componente + problema + ação**.
+
+1. **Versão por regras**: dicionário de palavras-chave e sinônimos (incluindo abreviações e erros comuns).
+2. **Versão com IA (opcional)**: chamada a um modelo de linguagem por API, com a chave em `.env`. Avisar o custo estimado antes de rodar em lote.
+3. Comparar as duas numa amostra de 100 OS classificadas à mão pelo John.
+
+Referência: projeto Nestor, do NIST, que trata exatamente da marcação de texto de OS de manutenção.
+
+**Aceite**: tabela de acertos por versão; o README explica onde cada uma erra.
+
+---
+
+## 10. Fase 5 (opcional): preditiva
+
+Classificação de falha com a base pública AI4I 2020 (UCI). Só depois das fases 1 a 4. Deixar claro no README que a base é sintética e muito usada.
+
+---
+
+## 11. README (vitrine para o GitHub)
+
+Atualizar ao fim de cada fase, nesta ordem:
+1. Problema: o que o planejador faz à mão e quanto tempo isso leva.
+2. Solução: o que o projeto automatiza.
+3. Resultado: print do relatório e principais números.
+4. Como rodar: instalação e comandos.
+5. Premissas: dados sintéticos, definições dos indicadores.
+6. Próximos passos.
+
+---
+
+## 12. Registro de decisões
+
+Anotar aqui toda decisão de regra de negócio tomada durante o projeto (data, decisão, motivo).
+
+| Data | Decisão | Motivo |
+|---|---|---|
+| | | |
