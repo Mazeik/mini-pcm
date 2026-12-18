@@ -18,3 +18,7 @@ __pycache__/
 
 # Configurações locais do Claude Code
 .claude/settings.local.json
+
+# Plano de trabalho e estudo pessoal (nao vao para o GitHub)
+PLANO_MELHORIAS.md
+estudo/
