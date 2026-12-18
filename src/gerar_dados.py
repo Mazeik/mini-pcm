@@ -577,7 +577,12 @@ def gerar_os_periodicas(planos, tipo_os, rng):
         vencimento = DATA_INICIO + pd.Timedelta(days=dia_inicial, hours=7)
         # A OS é aberta 7 dias antes do vencimento; só entra se abriu antes do corte
         while vencimento < DATA_CORTE + pd.Timedelta(days=7):
-            abertura = calendario.proximo_momento_operacao(max(vencimento - pd.Timedelta(days=7), DATA_INICIO))
+            abertura = max(vencimento - pd.Timedelta(days=7), DATA_INICIO)
+            # A abertura cai na planta operando. Se esperar a próxima abertura passar da data
+            # da "foto" (DATA_CORTE), a OS voltaria para o último minuto de operação antes dela:
+            # não pode existir OS aberta depois da foto.
+            depois = calendario.proximo_momento_operacao(abertura)
+            abertura = depois if depois < DATA_CORTE else calendario.ultimo_momento_operacao(abertura)
             # O vencimento do plano segue o ciclo; a programação nunca cai no domingo (vai para a segunda)
             programada = vencimento + pd.Timedelta(days=1) if vencimento.weekday() == 6 else vencimento
             lista.append(os_periodica(plano, tipo_os, abertura, programada, rng))

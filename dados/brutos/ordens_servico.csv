@@ -5456,8 +5456,8 @@
 15401;M-202;Preventiva;PP-035;3;lubrificação;Lubrificação geral M-202 - realizado conforme plano;2026-12-12 07:00;2026-12-19 07:00;;;1,0;;Programada;N;0,0;;164,54
 15402;EV402;Corretiva;;2;mecânica;envasadora EV-402 com folga no bico de envase, substituído bico de envase;2026-12-12 13:25;2026-12-14 06:00;;;6,5;;Programada;N;0,0;desgaste;99,57
 15403;B-102;Corretiva;;3;mecânica;BBA B-102 VIBRANDO NO SELO MECÂNICO, SUBSTITUÍDO SELO MECÂNICO;2026-12-12 20:40;;;;2,5;;Aberta;N;0,0;desgaste;1781,12
-15404;B-101;Preventiva;PP-014;3;lubrificação;Lubrificacao de mancais B-101 sem anormalidades;2026-12-14 06:00;;;;1,0;;Aguardando peça;N;0,0;;0,0
-15405;EV-402;Preventiva;PP-071;3;mecânica;Limpeza e ajuste dos bicos EV-402 - realizado conforme plano;2026-12-14 06:00;;;;2,0;;Aberta;N;0,0;;0,0
-15406;EV-403;Preditiva;;3;elétrica;Termografia do painel eletrico EV-403;2026-12-14 06:00;;;;1,0;;Aberta;N;0,0;;0,0
-15407;M-202;Preventiva;PP-034;3;mecânica;Inspecao sensitiva (ruido, vibracao e temperatura) M-202 - realizado conforme plano;2026-12-14 06:00;;;;1,0;;Aguardando peça;N;0,0;;0,0
-15408;M-203;Preventiva;PP-040;3;lubrificação;Lubrif. geral M-203 sem anormalidades;2026-12-14 06:00;;;;1,0;;Aberta;N;0,0;;0,0
+15404;B-101;Preventiva;PP-014;3;lubrificação;Lubrificacao de mancais B-101 sem anormalidades;2026-12-12 21:59;;;;1,0;;Aguardando peça;N;0,0;;0,0
+15405;EV-402;Preventiva;PP-071;3;mecânica;Limpeza e ajuste dos bicos EV-402 - realizado conforme plano;2026-12-12 21:59;;;;2,0;;Aberta;N;0,0;;0,0
+15406;EV-403;Preditiva;;3;elétrica;Termografia do painel eletrico EV-403;2026-12-12 21:59;;;;1,0;;Aberta;N;0,0;;0,0
+15407;M-202;Preventiva;PP-034;3;mecânica;Inspecao sensitiva (ruido, vibracao e temperatura) M-202 - realizado conforme plano;2026-12-12 21:59;;;;1,0;;Aguardando peça;N;0,0;;0,0
+15408;M-203;Preventiva;PP-040;3;lubrificação;Lubrif. geral M-203 sem anormalidades;2026-12-12 21:59;;;;1,0;;Aberta;N;0,0;;0,0

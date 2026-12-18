@@ -67,6 +67,16 @@ def test_proximo_momento_operacao(momento, esperado):
 
 
 @pytest.mark.parametrize("momento, esperado", [
+    ("2026-12-14 10:00", "2026-12-14 10:00"),   # operando: não muda
+    ("2026-12-15 03:00", "2026-12-14 21:59"),   # madrugada: volta para o último minuto da véspera
+    ("2026-12-20 10:00", "2026-12-19 21:59"),   # domingo: volta para o sábado, 21:59
+    ("2026-12-21 05:00", "2026-12-19 21:59"),   # segunda antes de abrir: também volta para o sábado
+])
+def test_ultimo_momento_operacao(momento, esperado):
+    assert cal.ultimo_momento_operacao(T(momento)) == T(esperado)
+
+
+@pytest.mark.parametrize("momento, esperado", [
     ("2026-12-14 06:00", True),     # abre às 06h
     ("2026-12-14 21:59", True),
     ("2026-12-14 22:00", False),    # fecha às 22h

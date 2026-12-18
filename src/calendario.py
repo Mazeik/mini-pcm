@@ -77,6 +77,17 @@ def proximo_momento_operacao(momento):
     return somar_horas_operacao(momento, 0.0)
 
 
+def ultimo_momento_operacao(momento):
+    """O próprio momento, se a planta estiver operando; senão, o último minuto de operação antes dele.
+
+    É o espelho de proximo_momento_operacao: em vez de esperar a próxima abertura,
+    volta para o fechamento anterior (sábado à noite vira sábado 21:59).
+    """
+    if em_operacao(momento):
+        return momento
+    return somar_horas_operacao(momento, -1 / 60)
+
+
 def em_operacao(momento):
     """True se a planta está operando no momento (segunda a sábado, 06h às 22h)."""
     hora = momento.hour + momento.minute / 60 + momento.second / 3600
