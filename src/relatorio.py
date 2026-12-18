@@ -40,6 +40,11 @@ NOMES = {
     "regra": "Regra", "acao": "Ação", "linhas_afetadas": "Linhas afetadas", "exemplos": "Exemplos",
     "coluna": "Coluna", "vazios": "Vazios", "pct_vazios": "% vazios",
     "quantidade": "Quantidade",
+    "id_plano": "Plano", "tarefa": "Tarefa", "periodicidade_dias": "Periodicidade (dias)",
+    "ultima_execucao": "Última execução", "vencimento": "Vencimento", "situacao": "Situação",
+    "dias_atraso": "Dias de atraso", "os_aberta": "OS já aberta",
+    "horas_atrasadas": "Atrasadas (h)", "horas_vencendo": "Vencendo (h)",
+    "horas_necessarias": "Necessárias (h)", "capacidade_h": "Capacidade (h/semana)", "ocupacao": "Ocupação",
 }
 
 # Formato de número de cada coluna interna
@@ -49,6 +54,9 @@ FORMATOS = {
     "aderencia_preventiva": PCT, "cumprimento_programacao": PCT,
     "tempo_parado_h": HORAS, "data_abertura": DATA_HORA, "horas_estimadas": HORAS,
     "pct_vazios": PCT,
+    "ultima_execucao": DATA_HORA, "vencimento": DATA, "dias_atraso": INTEIRO, "os_aberta": INTEIRO,
+    "horas_atrasadas": HORAS, "horas_vencendo": HORAS, "horas_necessarias": HORAS,
+    "capacidade_h": HORAS, "ocupacao": PCT,
 }
 
 
@@ -251,6 +259,22 @@ def aba_backlog(writer, resumo, lista, momento):
     ajustar_larguras(ws)
 
 
+def aba_preventivas(writer, horas, lista, referencia):
+    aba = "Preventivas"
+    ultima = escrever_tabela(writer, aba, horas, linha=4,
+                             titulo="Horas de preventiva da semana x capacidade da equipe")
+    ws = writer.sheets[aba]
+    escrever_titulo(ws, 1, "Preventivas da semana", tamanho=14)
+    fim = referencia + pd.Timedelta(days=6)
+    atrasadas = (lista["situacao"] == "Atrasada").sum()
+    vencendo = (lista["situacao"] == "Vencendo").sum()
+    escrever_nota(ws, 2, f"Semana de {referencia:%d/%m/%Y} a {fim:%d/%m/%Y}: {atrasadas} atrasadas e "
+                         f"{vencendo} vencendo. A capacidade é dividida com corretivas e melhorias.")
+    escrever_tabela(writer, aba, lista, linha=ultima + 4,
+                    titulo="Planos atrasados e vencendo (vencimento = última execução + periodicidade)")
+    ajustar_larguras(ws)
+
+
 def aba_qualidade(writer, problemas):
     aba = "Qualidade dos dados"
     contagem = problemas.groupby("problema").size().rename("quantidade").reset_index()
@@ -277,11 +301,12 @@ def aba_log(writer, log, diagnostico, totais):
 # ---------------------------------------------------------------------------
 
 def gerar_relatorio(caminho, semana, serie, ranking, periodo, backlog_resumo, backlog_lista,
-                    problemas, log, diagnostico, totais):
-    """Cria o arquivo Excel com as 5 abas."""
+                    preventivas_horas, preventivas_lista, problemas, log, diagnostico, totais):
+    """Cria o arquivo Excel com as 6 abas."""
     with pd.ExcelWriter(caminho, engine="openpyxl") as writer:
         aba_resumo(writer, semana, serie)
         aba_equipamentos(writer, ranking, periodo)
         aba_backlog(writer, backlog_resumo, backlog_lista, semana["fim"])
+        aba_preventivas(writer, preventivas_horas, preventivas_lista, semana["fim"])
         aba_qualidade(writer, problemas)
         aba_log(writer, log, diagnostico, totais)

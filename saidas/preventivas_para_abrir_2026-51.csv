@@ -1,0 +1,3 @@
+﻿tag;tipo;id_plano;prioridade;especialidade;descricao;data_programada;horas_estimadas;situacao;dias_atraso
+EV-403;Preventiva;PP-076;3;lubrificação;Lubrificação geral EV-403;2026-12-19 07:00;1,0;Vencendo;
+EV-403;Preventiva;PP-075;3;mecânica;Limpeza e ajuste dos bicos EV-403;2026-12-20 07:00;2,0;Vencendo;

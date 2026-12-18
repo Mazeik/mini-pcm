@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src import indicadores, limpeza, relatorio
+from src import indicadores, limpeza, preventivas, relatorio
 
 RAIZ = Path(__file__).resolve().parent
 BRUTOS = RAIZ / "dados" / "brutos"
@@ -44,6 +44,7 @@ def main():
     # 1. Ler
     equipamentos = limpeza.ler_csv(BRUTOS / "equipamentos.csv")
     tecnicos = limpeza.ler_csv(BRUTOS / "tecnicos.csv")
+    plano = limpeza.ler_csv(BRUTOS / "plano_preventiva.csv")
     os_bruta = limpeza.ler_csv(BRUTOS / "ordens_servico.csv", limpeza.COLUNAS_DATA)
     diagnostico = limpeza.diagnosticar(os_bruta)
     print(f"Lidas {len(os_bruta)} linhas de OS, {len(equipamentos)} equipamentos, {len(tecnicos)} técnicos.")
@@ -75,6 +76,17 @@ def main():
     backlog_resumo = indicadores.backlog_por_especialidade(backlog_lista, capacidade_por_esp)
     problemas = limpeza.problemas_para_correcao(tratada, removidas)
 
+    # Fase 2: preventivas da próxima semana (a que começa no momento da 'foto')
+    prev_lista = preventivas.lista_da_semana(plano, tratada, fim_semana)
+    prev_horas = preventivas.horas_por_especialidade(prev_lista, capacidade_por_esp)
+    prev_abrir = preventivas.os_para_abrir(prev_lista, fim_semana)
+    rotulo_proxima = indicadores.rotulo_semana(fim_semana)
+    prev_abrir.to_csv(SAIDAS / f"preventivas_para_abrir_{rotulo_proxima}.csv", **FORMATO_CSV)
+    print(f"Preventivas da semana {rotulo_proxima}: "
+          f"{(prev_lista['situacao'] == 'Atrasada').sum()} atrasadas, "
+          f"{(prev_lista['situacao'] == 'Vencendo').sum()} vencendo, "
+          f"{len(prev_abrir)} OS novas para abrir.")
+
     # 4. Gerar o Excel
     caminho = SAIDAS / f"relatorio_pcm_{rotulo}.xlsx"
     relatorio.gerar_relatorio(
@@ -85,6 +97,8 @@ def main():
         periodo=(inicio_hist, fim_semana),
         backlog_resumo=backlog_resumo,
         backlog_lista=backlog_lista,
+        preventivas_horas=prev_horas,
+        preventivas_lista=prev_lista,
         problemas=problemas,
         log=log,
         diagnostico=diagnostico,
