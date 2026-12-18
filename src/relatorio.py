@@ -45,6 +45,9 @@ NOMES = {
     "dias_atraso": "Dias de atraso", "os_aberta": "OS já aberta",
     "horas_atrasadas": "Atrasadas (h)", "horas_vencendo": "Vencendo (h)",
     "horas_necessarias": "Necessárias (h)", "capacidade_h": "Capacidade (h/semana)", "ocupacao": "Ocupação",
+    "id_tecnico": "Técnico", "nome": "Nome", "os_programadas": "OS programadas",
+    "horas_programadas": "Horas programadas", "data": "Data", "dia": "Dia", "horas": "Horas",
+    "valor": "Valor", "motivo": "Motivo", "versao": "Versão",
 }
 
 # Formato de número de cada coluna interna
@@ -57,6 +60,7 @@ FORMATOS = {
     "ultima_execucao": DATA_HORA, "vencimento": DATA, "dias_atraso": INTEIRO, "os_aberta": INTEIRO,
     "horas_atrasadas": HORAS, "horas_vencendo": HORAS, "horas_necessarias": HORAS,
     "capacidade_h": HORAS, "ocupacao": PCT,
+    "horas_programadas": HORAS, "horas": HORAS, "data": DATA, "valor": INTEIRO,
 }
 
 
@@ -294,6 +298,67 @@ def aba_log(writer, log, diagnostico, totais):
     escrever_nota(ws, 2, totais)
     escrever_tabela(writer, aba, diagnostico, linha=ultima + 4, titulo="Diagnóstico inicial (dados brutos)")
     ajustar_larguras(ws, maximo=80)
+
+
+# ---------------------------------------------------------------------------
+# Programação semanal (Fase 3): arquivo separado
+# ---------------------------------------------------------------------------
+
+def aba_comparacao(writer, comparacao, rotulo, inicio):
+    aba = "Comparação"
+    escrever_tabela(writer, aba, comparacao, linha=5, titulo="Regra simples x otimização")
+    ws = writer.sheets[aba]
+    escrever_titulo(ws, 1, f"Programação semanal {rotulo}", tamanho=14)
+    fim = inicio + pd.Timedelta(days=5)
+    escrever_nota(ws, 2, f"Semana de {inicio:%d/%m/%Y} a {fim:%d/%m/%Y}. Capacidade programável: 80% das "
+                         "44 h de cada técnico. Valor da OS = peso da prioridade x peso da criticidade.")
+    formato_linha = {"Horas programadas": HORAS, "% do valor possível": PCT}
+    for r in range(6, 6 + len(comparacao)):
+        formato = formato_linha.get(ws.cell(row=r, column=1).value, INTEIRO)
+        for c in range(2, 2 + len(comparacao.columns) - 1):
+            ws.cell(row=r, column=c).number_format = formato
+    ajustar_larguras(ws)
+
+
+def aba_por_tecnico(writer, aba, resumo, detalhe):
+    ultima = escrever_tabela(writer, aba, resumo, linha=4, titulo="Carga por técnico")
+    ws = writer.sheets[aba]
+    escrever_titulo(ws, 1, aba, tamanho=14)
+    escrever_nota(ws, 2, "OS de cada técnico na ordem de execução: prioridade, criticidade e idade.")
+    escrever_tabela(writer, aba, detalhe, linha=ultima + 4, titulo="OS programadas por técnico")
+    ajustar_larguras(ws)
+
+
+def aba_por_dia(writer, aba, por_dia):
+    # Grade técnico x dia com as horas, para ver a semana de relance
+    grade = por_dia.pivot_table(index=["id_tecnico", "nome"], columns="dia", values="horas",
+                                aggfunc="sum", fill_value=0, sort=False).reset_index()
+    grade.columns.name = None
+    dias = [c for c in grade.columns if c not in ("id_tecnico", "nome")]
+    ultima = escrever_tabela(writer, aba, grade, linha=4, titulo="Horas por técnico e dia",
+                             formatos_extra={d: HORAS for d in dias})
+    ws = writer.sheets[aba]
+    escrever_titulo(ws, 1, aba, tamanho=14)
+    escrever_nota(ws, 2, "Uma OS pode começar num dia e terminar no seguinte.")
+    escrever_tabela(writer, aba, por_dia, linha=ultima + 4, titulo="Programação detalhada")
+    ajustar_larguras(ws)
+
+
+def gerar_programacao(caminho, rotulo, inicio, comparacao, versoes, nao_programadas):
+    """Excel da programação: comparação, cada versão por técnico e por dia, e o que ficou de fora.
+
+    versoes: {"V1": (resumo, detalhe, por_dia), "V2": (...)}
+    """
+    with pd.ExcelWriter(caminho, engine="openpyxl") as writer:
+        aba_comparacao(writer, comparacao, rotulo, inicio)
+        for sigla, (resumo, detalhe, por_dia) in versoes.items():
+            aba_por_tecnico(writer, f"{sigla} Por técnico", resumo, detalhe)
+            aba_por_dia(writer, f"{sigla} Por dia", por_dia)
+        escrever_tabela(writer, "Não programadas", nao_programadas, linha=4, titulo="OS que ficaram de fora")
+        ws = writer.sheets["Não programadas"]
+        escrever_titulo(ws, 1, "Não programadas", tamanho=14)
+        escrever_nota(ws, 2, "OS candidatas que não couberam na semana, em cada versão, com o motivo.")
+        ajustar_larguras(ws)
 
 
 # ---------------------------------------------------------------------------

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src import indicadores, limpeza, preventivas, relatorio
+from src import indicadores, limpeza, preventivas, programacao, relatorio
 
 RAIZ = Path(__file__).resolve().parent
 BRUTOS = RAIZ / "dados" / "brutos"
@@ -86,6 +86,31 @@ def main():
           f"{(prev_lista['situacao'] == 'Atrasada').sum()} atrasadas, "
           f"{(prev_lista['situacao'] == 'Vencendo').sum()} vencendo, "
           f"{len(prev_abrir)} OS novas para abrir.")
+
+    # Fase 3: programação da próxima semana, nas duas versões
+    candidatas = programacao.montar_candidatas(tratada, prev_abrir, equipamentos, fim_semana)
+    capacidade_tec = programacao.capacidade_dos_tecnicos(tecnicos)
+    resultados = {
+        "Regra simples": programacao.programar_por_regra(candidatas, capacidade_tec),
+        "Otimização": programacao.programar_otimizado(candidatas, capacidade_tec),
+    }
+    versoes, nao_programadas = {}, []
+    for (nome, (alocadas, nao)), sigla in zip(resultados.items(), ["V1", "V2"]):
+        problemas_prog = programacao.verificar_restricoes(alocadas, candidatas, capacidade_tec)
+        if problemas_prog:
+            raise ValueError(f"{nome} violou restrições: {problemas_prog}")
+        detalhe = programacao.detalhar(alocadas, candidatas, capacidade_tec)
+        versoes[sigla] = (programacao.resumo_por_tecnico(detalhe, capacidade_tec), detalhe,
+                          programacao.distribuir_por_dia(detalhe, capacidade_tec, fim_semana))
+        nao_programadas.append(nao.merge(candidatas, on="numero_os").assign(versao=nome))
+    colunas_nao = ["versao", "numero_os", "tag", "tipo", "prioridade", "criticidade", "especialidade",
+                   "horas_estimadas", "valor", "motivo"]
+    comparacao_prog = programacao.comparar_versoes(candidatas, resultados)
+    caminho_prog = SAIDAS / f"programacao_{rotulo_proxima}.xlsx"
+    relatorio.gerar_programacao(caminho_prog, rotulo_proxima, fim_semana, comparacao_prog, versoes,
+                                pd.concat(nao_programadas)[colunas_nao])
+    print(f"\nProgramação salva em: {caminho_prog} (restrições conferidas: nenhuma violação)")
+    print(comparacao_prog.to_string(index=False))
 
     # 4. Gerar o Excel
     caminho = SAIDAS / f"relatorio_pcm_{rotulo}.xlsx"
