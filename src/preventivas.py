@@ -1,0 +1,116 @@
+"""
+Fase 2 do Mini-PCM: gerador de preventivas da semana.
+
+Cruza o plano de preventiva com a última execução de cada plano e responde:
+  - quais preventivas vencem nos próximos 7 dias;
+  - quais estão atrasadas, e há quantos dias;
+  - quantas horas isso exige de cada especialidade, comparado com a capacidade.
+
+Regra do vencimento: próxima data = dia da última execução + periodicidade.
+"""
+
+import numpy as np
+import pandas as pd
+
+STATUS_ABERTOS = ["Aberta", "Programada", "Em execução", "Aguardando peça"]
+
+# Ordem em que as situações aparecem na lista
+ORDEM_SITUACAO = {"Sem execução registrada": 0, "Atrasada": 1, "Vencendo": 2}
+
+
+def ultima_execucao_por_plano(os_):
+    """Data de fim da preventiva concluída mais recente de cada plano."""
+    concluidas = os_[
+        (os_["tipo"] == "Preventiva")
+        & (os_["status"] == "Concluída")
+        & os_["id_plano"].notna()
+    ]
+    return concluidas.groupby("id_plano")["data_fim"].max()
+
+
+def os_aberta_por_plano(os_):
+    """Número da OS de preventiva ainda aberta de cada plano (a mais antiga, se houver mais de uma)."""
+    abertas = os_[
+        (os_["tipo"] == "Preventiva")
+        & os_["status"].isin(STATUS_ABERTOS)
+        & os_["id_plano"].notna()
+    ]
+    return abertas.groupby("id_plano")["numero_os"].min()
+
+
+def calcular_vencimentos(plano, os_):
+    """Uma linha por plano: última execução e próximo vencimento."""
+    tabela = plano.copy()
+    # reindex procura o valor de cada plano; plano sem execução fica vazio (NaT)
+    tabela["ultima_execucao"] = ultima_execucao_por_plano(os_).reindex(tabela["id_plano"]).to_numpy()
+    # Conta pelo dia da execução, sem a hora: executou dia 10, periodicidade 7 -> vence dia 17
+    dias = pd.to_timedelta(tabela["periodicidade_dias"], unit="D")
+    tabela["vencimento"] = tabela["ultima_execucao"].dt.normalize() + dias
+    tabela["os_aberta"] = os_aberta_por_plano(os_).reindex(tabela["id_plano"]).to_numpy()
+    return tabela
+
+
+def classificar(vencimento, referencia, horizonte_dias=7):
+    """Atrasada, Vencendo, Em dia ou Sem execução registrada."""
+    if pd.isna(vencimento):
+        return "Sem execução registrada"
+    if vencimento < referencia:
+        return "Atrasada"
+    if vencimento < referencia + pd.Timedelta(days=horizonte_dias):
+        return "Vencendo"
+    return "Em dia"
+
+
+def lista_da_semana(plano, os_, referencia, horizonte_dias=7):
+    """Preventivas atrasadas e vencendo na semana que começa em 'referencia'."""
+    tabela = calcular_vencimentos(plano, os_)
+    tabela["situacao"] = tabela["vencimento"].map(lambda v: classificar(v, referencia, horizonte_dias))
+    tabela["dias_atraso"] = np.where(
+        tabela["situacao"] == "Atrasada",
+        (referencia - tabela["vencimento"]).dt.days,
+        np.nan,
+    )
+    lista = tabela[tabela["situacao"] != "Em dia"].copy()
+
+    # Atrasadas primeiro (as mais atrasadas no topo), depois as que vencem, por data
+    lista["ordem"] = lista["situacao"].map(ORDEM_SITUACAO)
+    lista = lista.sort_values(["ordem", "dias_atraso", "vencimento"], ascending=[True, False, True])
+    colunas = ["id_plano", "tag", "tarefa", "especialidade", "periodicidade_dias", "horas_estimadas",
+               "ultima_execucao", "vencimento", "situacao", "dias_atraso", "os_aberta"]
+    return lista[colunas].reset_index(drop=True)
+
+
+def horas_por_especialidade(lista, capacidade_por_especialidade):
+    """Horas de preventiva da semana por especialidade, comparadas com a capacidade."""
+    atrasadas = lista[lista["situacao"] != "Vencendo"].groupby("especialidade")["horas_estimadas"].sum()
+    vencendo = lista[lista["situacao"] == "Vencendo"].groupby("especialidade")["horas_estimadas"].sum()
+
+    tabela = pd.DataFrame({"capacidade_h": capacidade_por_especialidade})
+    tabela["horas_atrasadas"] = atrasadas.reindex(tabela.index, fill_value=0)
+    tabela["horas_vencendo"] = vencendo.reindex(tabela.index, fill_value=0)
+    tabela["horas_necessarias"] = tabela["horas_atrasadas"] + tabela["horas_vencendo"]
+    tabela["ocupacao"] = tabela["horas_necessarias"] / tabela["capacidade_h"]
+    tabela = tabela.rename_axis("especialidade").reset_index()
+    return tabela[["especialidade", "horas_atrasadas", "horas_vencendo", "horas_necessarias",
+                   "capacidade_h", "ocupacao"]]
+
+
+def os_para_abrir(lista, referencia):
+    """CSV pronto para virar OS: só os planos que ainda não têm OS aberta.
+
+    Atrasada é programada para o primeiro dia da semana; as outras, para o vencimento.
+    """
+    sem_os = lista[lista["os_aberta"].isna()].copy()
+    programada = sem_os["vencimento"].where(sem_os["situacao"] == "Vencendo", referencia)
+    return pd.DataFrame({
+        "tag": sem_os["tag"],
+        "tipo": "Preventiva",
+        "id_plano": sem_os["id_plano"],
+        "prioridade": 3,
+        "especialidade": sem_os["especialidade"],
+        "descricao": sem_os["tarefa"] + " " + sem_os["tag"],
+        "data_programada": programada.dt.normalize() + pd.Timedelta(hours=7),
+        "horas_estimadas": sem_os["horas_estimadas"],
+        "situacao": sem_os["situacao"],
+        "dias_atraso": sem_os["dias_atraso"],
+    }).reset_index(drop=True)
