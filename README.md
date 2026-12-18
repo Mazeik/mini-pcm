@@ -27,16 +27,19 @@ dados brutos (CSV) -> limpeza -> indicadores -> preventivas -> programação -> 
 
 | Tarefa do programador | Antes, à mão | Agora | O que continua sendo decisão dele |
 |---|---|---|---|
-| Arrumar os dados | corrigir TAG por TAG, procurar duplicadas e horas erradas | a limpeza corrige ou marca tudo e registra no log | corrigir na origem as OS da aba "Qualidade dos dados" |
+| Arrumar os dados | corrigir TAG por TAG, procurar duplicadas e horas erradas | a limpeza corrige ou marca tudo e registra no log | corrigir na origem só os problemas **novos da semana** |
 | Indicadores da semana | montar a planilha e os gráficos | relatório pronto com 12 semanas de tendência | interpretar e agir sobre os piores equipamentos |
 | Preventivas | conferir plano a plano o vencimento | lista de atrasadas e vencendo + CSV de OS a abrir | aprovar a abertura das OS e negociar paradas |
-| Programação | encaixar OS por técnico e por dia | programação pronta em duas versões, sem violar restrições | escolher a versão e resolver a lista "Não programadas" |
+| Programação | encaixar OS por técnico e por dia | semana montada, **mantendo as datas que ele já prometeu**, sem violar restrições | resolver os itens da aba "Para decidir" |
+
+Na segunda-feira, o programador abre **um arquivo** (`programacao_AAAA-SS.xlsx`) e começa pela aba **"Para decidir"**, que reúne só o que a ferramenta não resolve: OS grandes demais para um técnico, datas prometidas que precisaram mudar, preventivas a abrir no sistema, OS que ficam para a próxima semana e quantos problemas de dados novos há para corrigir.
 
 - **Limpeza** ([src/limpeza.py](src/limpeza.py)): padroniza TAGs, remove duplicadas, corrige datas trocadas e **marca** (sem excluir) horas absurdas, horas vazias e descrições sem informação. Cada regra fica registrada num log.
 - **Indicadores** ([src/indicadores.py](src/indicadores.py)): uma função por indicador, testada com exemplos calculados à mão ([tests/](tests/)).
 - **Preventivas** ([src/preventivas.py](src/preventivas.py)): cruza o plano de preventiva com a última execução de cada plano e lista o que está atrasado e o que vence na próxima semana, com as horas por especialidade. Gera um CSV pronto para virar OS, sem duplicar OS que já estão abertas.
-- **Programação semanal** ([src/programacao.py](src/programacao.py)): distribui as OS abertas entre os técnicos de duas formas, uma regra simples e uma otimização com `pulp`, e gera a programação por técnico e por dia.
-- **Relatório** ([src/relatorio.py](src/relatorio.py)): Excel com 6 abas (Resumo, Equipamentos, Backlog, Preventivas, Qualidade dos dados e Log), com gráficos de tendência e ranking.
+- **Programação semanal** ([src/programacao.py](src/programacao.py)): põe primeiro as OS já prometidas, no dia prometido, e preenche o resto das horas com uma otimização (`pulp`). Uma regra simples roda junto, só para comparação. Gera a aba "Para decidir", a programação por técnico e por dia.
+- **Relatório** ([src/relatorio.py](src/relatorio.py)): Excel com 7 abas (Resumo, Equipamentos, Backlog, Preventivas, Qualidade dos dados da semana, Qualidade histórico e Log), com gráficos de tendência e ranking.
+- **Execução sem susto**: se um relatório estiver aberto no Excel na hora da execução agendada, o arquivo novo é salvo com a hora no nome e um aviso aparece, em vez de a rotina parar.
 
 ## 3. Resultado
 
@@ -76,29 +79,45 @@ Total conferido: 5.464 linhas na entrada = 5.410 na saída + 54 duplicadas remov
 
 **Preventivas da semana 2026-51** (aba Preventivas e [saidas/preventivas_para_abrir_2026-51.csv](saidas/preventivas_para_abrir_2026-51.csv)): 3 planos atrasados (o mais antigo com 9 dias) e 24 vencendo, somando 36 h de preventiva (30 h de mecânica e 6 h de lubrificação). 25 desses planos já têm OS aberta; só 2 viram OS novas.
 
-### Programação semanal: regra simples x otimização
+### Programação semanal: o que chega pronto e o que fica para o programador
 
-Semana 2026-51 ([saidas/programacao_2026-51.xlsx](saidas/programacao_2026-51.xlsx)): 78 OS candidatas (591,5 h estimadas) para 10 técnicos com 35,2 h programáveis cada (80% de 44 h). Não cabe tudo, então alguém precisa escolher. **Antes, essa escolha e o encaixe de cada OS por técnico e por dia eram feitos à mão pelo programador; agora chegam prontos, em duas versões, e conferidos contra as restrições** (especialidade, horas do técnico, OS aguardando peça) a cada execução.
+Semana 2026-51 ([saidas/programacao_2026-51.xlsx](saidas/programacao_2026-51.xlsx)): 78 OS candidatas (591,5 h estimadas) para 10 técnicos com 35,2 h programáveis cada (80% de 44 h). Não cabe tudo, então alguém precisa escolher. **Antes, essa escolha e o encaixe de cada OS por técnico e por dia eram feitos à mão pelo programador; agora a semana chega montada e conferida contra as restrições** (especialidade, horas do técnico, OS aguardando peça) a cada execução.
 
-| | Versão 1: regra simples | Versão 2: otimização (`pulp`) |
+**As datas que ele já prometeu são mantidas.** As 46 OS com status "Programada" (145 h) entram primeiro, no dia combinado, antes de qualquer outra. Só 14 delas precisaram de ajuste, e cada ajuste vai para a aba "Para decidir" com o motivo:
+
+- 5 tinham data que já passou: foram para a segunda-feira;
+- 6 caíam no domingo, quando a planta não trabalha: foram para o sábado;
+- as demais começam um dia depois (dia já cheio) ou foram adiantadas para terminar dentro da semana.
+
+**O que sobra para ele decidir** (aba "Para decidir"): 26 itens, mais 10 problemas de dados novos da semana.
+
+| Assunto | Itens |
+|---|---:|
+| Dividir em etapas (melhorias de 45 a 47 h, maiores que a semana de um técnico) | 3 |
+| Data prometida ajustada | 14 |
+| Abrir preventiva nova no sistema | 2 |
+| Fica para a próxima semana (todas prioridade 4) | 7 |
+| Corrigir dados no sistema de origem (relatório, aba Qualidade dos dados) | 10 |
+
+**Regra simples x otimização.** Depois das OS prometidas, o resto das horas é preenchido de duas formas. A otimização é a versão entregue; a regra simples aparece só na aba Comparação.
+
+| | Versão 1: regra simples | Versão 2: otimização (`pulp`), entregue |
 |---|---:|---:|
-| Como decide | ordena por prioridade, criticidade e idade; dá cada OS ao técnico mais livre | escolhe o conjunto de OS de maior valor que cabe nas horas de cada técnico |
-| OS programadas | 68 | 69 |
-| Horas programadas | 299,5 h | 324,5 h |
-| Valor programado | 294 (94,2%) | 296 (94,9%) |
+| Como decide | ordena por prioridade, criticidade e idade; dá cada OS ao técnico mais livre | escolhe o conjunto de OS de maior valor que cabe nas horas que sobraram |
+| OS prometidas mantidas | 46 de 46 | 46 de 46 |
+| OS programadas | 66 | 68 |
+| Horas programadas | 288,5 h | 294,5 h |
+| Valor programado | 289 (92,6%) | 292 (93,6%) |
 | OS prioridade 1 e 2 | 3 de 3 | 3 de 3 |
-| OS que voltam para o programador decidir | 10 | 9 |
+| OS que voltam para o programador decidir | 12 | 10 |
 
 Valor da OS = peso da prioridade (P1=8 ... P4=1) × peso da criticidade (A=3, B=2, C=1).
 
-**O que cada versão significa para o programador:**
+**Por que a otimização é a entregue:** ela devolve menos OS para o programador resolver e encaixa mais horas. A regra simples é mais fácil de explicar ("urgente primeiro, equipamento crítico primeiro, mais antiga primeiro"), mas "dar ao técnico mais livre" espalha as OS pequenas e deixa buracos que nenhuma OS grande preenche: é o problema clássico de "encher caixas" (*bin packing*). Num caso pequeno montado nos testes, a diferença aparece inteira: com um técnico de 10 h e as OS A (10 h, valor 12), B e C (5 h, valor 8 cada), a regra pega A e para (valor 12), e a otimização pega B + C (valor 16).
 
-- **A regra simples é fácil de defender.** Ela segue a mesma lógica que o programador usaria à mão (urgente primeiro, equipamento crítico primeiro, OS mais antiga primeiro), então ele consegue explicar qualquer escolha ao supervisor. O custo: "dar ao técnico mais livre" espalha as OS pequenas por todos, e quando chega a vez de uma OS grande (a melhoria de 34,5 h da EV-403) nenhum eletricista tem um bloco livre desse tamanho. Sobram 25 h de equipe que o programador teria de preencher na mão. É o problema clássico de "encher caixas" (*bin packing*).
-- **A otimização entrega a semana mais cheia, mas é menos óbvia.** Ela encaixa 25 h a mais e devolve uma OS a menos para ele decidir. Em troca, a resposta para "por que esta OS e não aquela?" é "porque o conjunto vale mais", o que é mais difícil de explicar. O peso de cada OS (prioridade × criticidade) é a alavanca do programador: mudando o critério de valor, ele muda o resultado sem mexer no código.
-- **A lista "Não programadas" é a agenda de decisões do programador.** Nas duas versões, três melhorias elétricas (45 a 47 h) ficam fora com o motivo "dividir em etapas", e o resto é prioridade 4 que passa para a semana seguinte. Em vez de montar a programação inteira, ele só resolve esses itens.
-- **A programação também levanta perguntas que só ele responde.** O lubrificador fica com 37% de ocupação, porque só há 13 h de lubrificação em aberto, e a regra "só a própria especialidade" impede que ele ajude a mecânica. Mudar essa regra é decisão de gestão, não do programa.
+Com as datas prometidas fixas, a diferença entre as duas diminui (antes da revisão, a otimização encaixava 25 h a mais; agora, 6 h), porque quase metade das horas já tem dia marcado.
 
-Num caso pequeno montado nos testes, a diferença aparece inteira: com um técnico de 10 h e as OS A (10 h, valor 12), B e C (5 h, valor 8 cada), a regra pega A e para (valor 12), e a otimização pega B + C (valor 16).
+**Perguntas que a programação levanta e só o programador (ou a gestão) responde:** a lubrificação (T10) fica com 37% de ocupação, porque só há 13 h de lubrificação em aberto, e a regra "só a própria especialidade" impede que essas horas ajudem a mecânica. A melhoria de 34,5 h da EV-403 não cabe em nenhum eletricista depois das OS prometidas: dividir em etapas ou passar para a semana seguinte é escolha dele.
 
 ## 4. Como rodar
 
@@ -112,7 +131,7 @@ python -m venv .venv
 .venv\Scripts\python -m pytest            # roda os testes
 ```
 
-O relatório sai em `saidas/relatorio_pcm_AAAA-SS.xlsx`, a lista de preventivas a abrir em `saidas/preventivas_para_abrir_AAAA-SS.csv`, a programação da semana seguinte em `saidas/programacao_AAAA-SS.xlsx` e os dados tratados em `dados/tratados/`.
+O programador começa por `saidas/programacao_AAAA-SS.xlsx` (aba "Para decidir"). O relatório de indicadores sai em `saidas/relatorio_pcm_AAAA-SS.xlsx`, a lista de preventivas a abrir em `saidas/preventivas_para_abrir_AAAA-SS.csv` e os dados tratados em `dados/tratados/`. O terminal mostra primeiro um resumo para o programador e, no fim, a conferência técnica (comparação das versões e com o gabarito).
 
 ### Agendar a execução semanal (Agendador de Tarefas do Windows)
 

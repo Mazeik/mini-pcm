@@ -28,7 +28,7 @@ O objetivo pessoal é **aprender fazendo**. Por isso, explicar o código importa
 1. **Uma fase por vez.** Só comece a próxima quando os critérios de aceite da atual estiverem cumpridos e o John confirmar.
 2. **Explique antes de escrever.** Para cada arquivo novo, diga em 2 a 4 linhas o que ele faz e por quê. Depois do código, explique os trechos menos óbvios.
 3. **Código simples e comentado em português.** Prefira clareza a elegância: nomes de variáveis em português, funções curtas, sem truques. O John está aprendendo pandas.
-4. **Deixe o John executar.** Passe o comando e peça para ele rodar e colar a saída, em vez de rodar tudo sozinho, sempre que fizer sentido para o aprendizado.
+4. **O Claude executa os comandos** (ambiente, instalação, scripts, testes, git) e mostra a saída explicada. O que exige login ou credencial do John (GitHub, chaves de API) fica com ele. *(Alterado em 2026-12-18 a pedido do John; antes era "deixe o John executar".)*
 5. **Dados brutos são intocáveis.** Nada em `dados/brutos/` é editado depois de gerado. Todo tratamento gera arquivo novo em `dados/tratados/`.
 6. **Registre toda transformação** (linhas removidas, valores corrigidos, outliers marcados) no log de limpeza. Outliers são **marcados**, nunca excluídos sem aviso.
 7. **Confirme antes de apagar, sobrescrever ou renomear** arquivos. Mostre o que muda e espere o "ok".
@@ -48,7 +48,7 @@ mini-pcm/
 ├── README.md               # vitrine do projeto (escrito ao fim de cada fase)
 ├── requirements.txt
 ├── .gitignore
-├── main.py                 # roda o fluxo completo da fase atual
+├── main.py                 # roda a rotina semanal completa do programador
 ├── dados/
 │   ├── brutos/             # gerados pelo gerar_dados.py; nunca editados
 │   └── tratados/           # saída da limpeza
@@ -145,6 +145,8 @@ Gera 2 anos de histórico. **Usar semente fixa** (`numpy.random.default_rng(42)`
 
 ## 6. Fase 1: robô de relatório semanal
 
+**Ganho para o programador:** não limpa dados nem monta indicadores e gráficos à mão; só corrige na origem os problemas novos da semana.
+
 Fluxo: **ler → limpar → calcular → gerar Excel**, tudo com um comando (`python main.py`).
 
 ### 6.1 Limpeza (`src/limpeza.py`)
@@ -176,8 +178,10 @@ Excel em `saidas/relatorio_pcm_AAAA-SS.xlsx`, com as abas:
 1. **Resumo**: indicadores da semana e das últimas 12 semanas.
 2. **Equipamentos**: ranking dos piores por disponibilidade, com MTBF, MTTR e nº de falhas.
 3. **Backlog**: OS abertas por especialidade e prioridade, com idade em dias.
-4. **Qualidade dos dados**: OS com problemas que precisam de correção na origem.
-5. **Log**: transformações aplicadas.
+4. **Preventivas** (Fase 2): atrasadas e vencendo, com horas por especialidade.
+5. **Qualidade dos dados**: só os problemas **novos da semana**, que precisam de correção na origem.
+6. **Qualidade (histórico)**: todos os problemas, como referência.
+7. **Log**: transformações aplicadas.
 
 Visual sóbrio: sem cores fortes, sem emojis, sem degradês. Cabeçalho simples, números alinhados à direita, uma cor de destaque no máximo. Gráficos de linha para tendência e de barras para ranking.
 
@@ -194,6 +198,8 @@ Documentar no README como agendar a execução semanal pelo **Agendador de Taref
 
 ## 7. Fase 2: gerador de preventivas (`src/preventivas.py`)
 
+**Ganho para o programador:** não confere plano por plano o que venceu; recebe a lista e o CSV de OS a abrir, sem duplicar as que já existem.
+
 Cruza `plano_preventiva` com a última execução de cada plano e gera a lista da semana:
 - **Vencendo** nos próximos 7 dias.
 - **Atrasadas**, com dias de atraso.
@@ -207,6 +213,8 @@ Saída: nova aba no relatório e um CSV pronto para virar OS.
 
 ## 8. Fase 3: programador semanal (`src/programacao.py`)
 
+**Ganho para o programador:** não encaixa OS por técnico e por dia; recebe a semana montada, mantendo as datas que ele já prometeu, e uma aba "Para decidir" só com o que depende dele.
+
 Entrada: OS abertas (corretivas + preventivas da fase 2) e técnicos disponíveis.
 
 1. **Versão 1, regra simples**: ordenar por prioridade, criticidade e idade; alocar ao técnico da especialidade certa com horas livres.
@@ -215,11 +223,13 @@ Entrada: OS abertas (corretivas + preventivas da fase 2) e técnicos disponívei
 
 Restrições: especialidade compatível; não passar das horas semanais; OS com status "Aguardando peça" não entram.
 
-**Aceite**: nenhuma alocação viola as restrições; a programação sai em Excel por técnico e por dia.
+**Aceite**: nenhuma alocação viola as restrições; a programação sai em Excel por técnico e por dia; a primeira aba lista o que o programador precisa decidir.
 
 ---
 
 ## 9. Fase 4: classificador de texto das OS (`src/classificador.py`)
+
+**Ganho para o programador:** não lê descrição por descrição para saber o que mais quebra. A classificação vira uma aba no relatório ("o que mais quebra, por equipamento e componente") e destaca as falhas repetidas que pedem análise.
 
 Transformar a descrição livre em **componente + problema + ação**.
 
@@ -229,13 +239,15 @@ Transformar a descrição livre em **componente + problema + ação**.
 
 Referência: projeto Nestor, do NIST, que trata exatamente da marcação de texto de OS de manutenção.
 
-**Aceite**: tabela de acertos por versão; o README explica onde cada uma erra.
+**Aceite**: tabela de acertos por versão; o README explica onde cada uma erra; o relatório ganha a aba de falhas repetidas.
 
 ---
 
 ## 10. Fase 5 (opcional): preditiva
 
 Classificação de falha com a base pública AI4I 2020 (UCI). Só depois das fases 1 a 4. Deixar claro no README que a base é sintética e muito usada.
+
+É a fase que **menos tira trabalho do programador** (a base não é da planta e não entra na rotina semanal); serve mais como estudo de portfólio. Se for feita, a saída útil para ele seria uma lista de equipamentos com risco de falha para antecipar na programação.
 
 ---
 
@@ -284,3 +296,11 @@ Anotar aqui toda decisão de regra de negócio tomada durante o projeto (data, d
 | 2026-12-18 | Versão 1: entre os técnicos da especialidade, a OS vai para o que tem **mais horas livres**; empate fica com o primeiro da lista. | Equilibra a carga da equipe. |
 | 2026-12-18 | Distribuição por dia: jornada de 8 h de segunda a sexta e 4 h no sábado (× 80%); as OS entram em ordem e podem continuar no dia seguinte. O turno do técnico não é usado. | 44 h em 6 dias, como na planta; turno não muda a alocação semanal. |
 | 2026-12-18 | `pulp` fixado em versão 2.x (`pulp<3`). | A 2.x já traz o solver CBC; as versões novas exigem instalar outra biblioteca de solver. |
+| 2026-12-18 | Princípio do projeto: **liberar tempo do programador de PCM** (seção 1). Revisão de todo o projeto por esse critério. | Pedido do John: o objetivo é o programador, não a carga dos técnicos. |
+| 2026-12-18 | OS "Programada" ficam **fixas no dia prometido** e entram antes de todas as outras, iguais nas duas versões, mesmo valendo menos que uma OS solta. A ferramenta escolhe o técnico (as OS não têm técnico registrado): o da especialidade com mais horas livres no dia. | Desfazer datas combinadas com a produção desfaz o trabalho do programador. Emergências usam os 20% de reserva. |
+| 2026-12-18 | Data prometida que já passou vai para a segunda; data no domingo vai para o sábado. As duas aparecem em "Para decidir". | Planta trabalha de segunda a sábado; a promessa vencida precisa da atenção dele. |
+| 2026-12-18 | Se o dia prometido estiver cheio, a OS continua no dia seguinte; se não couber até sábado, é adiantada. Os dois casos geram aviso. | A OS nunca sai da semana em que foi prometida, e o programador sabe o que mudou. |
+| 2026-12-18 | Versão entregue ao programador = **Otimização**. A regra simples fica só na aba Comparação. | Encaixa mais horas e devolve menos OS para ele decidir; duas programações completas dobravam a leitura. |
+| 2026-12-18 | Programação abre na aba **"Para decidir"**: dividir em etapas, datas ajustadas, preventivas a abrir, OS que ficam para a próxima semana e problemas de dados novos. | Ele só revisa o que a ferramenta não resolve. |
+| 2026-12-18 | Aba "Qualidade dos dados" mostra só problemas de OS **abertas ou concluídas na semana** do relatório; o resto vai para "Qualidade (histórico)". | Antes repetia 640 linhas de 2 anos toda semana. |
+| 2026-12-18 | Arquivo de saída aberto no Excel: grava com sufixo de hora (`_15h36`) e avisa, em vez de parar. | Um relatório esquecido aberto derrubava a execução agendada. |
