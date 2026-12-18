@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src import indicadores, limpeza, preventivas, programacao, relatorio
+from src import classificador, indicadores, limpeza, preventivas, programacao, relatorio
 
 RAIZ = Path(__file__).resolve().parent
 BRUTOS = RAIZ / "dados" / "brutos"
@@ -101,6 +101,11 @@ def main():
     problemas = limpeza.problemas_para_correcao(tratada, removidas)
     problemas_semana = limpeza.problemas_novos(problemas, inicio_semana, fim_semana)
 
+    # O que mais quebra: descrições das corretivas -> componente, problema e ação (Fase 4)
+    classificadas = classificador.classificar_os(tratada)
+    mais_quebra, sem_componente = classificador.o_que_mais_quebra(classificadas, fim_semana)
+    repetidas = (mais_quebra["repetida"] == "Sim").sum()
+
     # 4. Preventivas da próxima semana (a que começa no momento da 'foto')
     prev_lista = preventivas.lista_da_semana(plano, tratada, fim_semana)
     prev_horas = preventivas.horas_por_especialidade(prev_lista, capacidade_por_esp)
@@ -131,9 +136,12 @@ def main():
     por_dia = programacao.distribuir_por_dia(detalhe, capacidade_tec, fim_semana)
     avisos = programacao.avisos_de_data(por_dia, candidatas)
     decisoes = programacao.para_decidir(candidatas, nao_programadas, avisos)
-    outros = pd.DataFrame([{"assunto": "Corrigir dados no sistema de origem",
-                            "quantidade": len(problemas_semana),
-                            "onde_ver": f"relatorio_pcm_{rotulo}.xlsx, aba Qualidade dos dados"}])
+    outros = pd.DataFrame([
+        {"assunto": "Analisar falha repetida", "quantidade": repetidas,
+         "onde_ver": f"relatorio_pcm_{rotulo}.xlsx, aba O que mais quebra"},
+        {"assunto": "Corrigir dados no sistema de origem", "quantidade": len(problemas_semana),
+         "onde_ver": f"relatorio_pcm_{rotulo}.xlsx, aba Qualidade dos dados"},
+    ])
     comparacao_prog = programacao.comparar_versoes(candidatas, resultados)
 
     caminho_prog = salvar(
@@ -159,6 +167,8 @@ def main():
             log=log,
             diagnostico=diagnostico,
             totais=totais,
+            mais_quebra=(mais_quebra, sem_componente, classificador.JANELA_REPETICAO_DIAS,
+                         classificador.MINIMO_REPETICOES),
         ),
         SAIDAS / f"relatorio_pcm_{rotulo}.xlsx")
 
@@ -170,6 +180,7 @@ def main():
     print(f"Itens para decidir: {len(decisoes)} (aba 'Para decidir' de {caminho_prog.name}).")
     for assunto, quantidade in decisoes["assunto"].value_counts(sort=False).items():
         print(f"  - {assunto}: {quantidade}")
+    print(f"  - Analisar falha repetida: {repetidas} (aba 'O que mais quebra' do relatório)")
     print(f"  - Corrigir dados no sistema de origem: {len(problemas_semana)}")
     print(f"Preventivas para abrir: {len(prev_abrir)} ({caminho_prev.name}).")
     print(f"Indicadores da semana {rotulo}: {caminho_rel.name}.")
@@ -181,6 +192,12 @@ def main():
     print(comparacao_prog.to_string(index=False))
     print("\nMTBF e MTTR calculados x gabarito (histórico completo):")
     print(comparacao.to_string(index=False))
+
+    gabarito_texto = pd.read_csv(BRUTOS / "gabarito_descricoes.csv", sep=";", encoding="utf-8-sig")
+    acerto, _ = classificador.comparar_com_gabarito(classificadas, gabarito_texto)
+    salvar(lambda c: acerto.to_csv(c, **FORMATO_CSV), SAIDAS / "classificacao_gabarito.csv")
+    print("\nClassificador de texto x gabarito (corretivas com descrição útil):")
+    print(acerto.to_string(index=False))
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 """
 Relatórios em Excel do Mini-PCM, feitos para o programador de PCM.
 
-Relatório semanal (Fases 1 e 2): Resumo, Equipamentos, Backlog, Preventivas,
+Relatório semanal (Fases 1, 2 e 4): Resumo, Equipamentos, O que mais quebra, Backlog, Preventivas,
 Qualidade dos dados (só o que é novo), Qualidade (histórico) e Log.
 Programação (Fase 3): Para decidir, Por técnico, Por dia e Comparação.
 Visual sóbrio: cabeçalho cinza, uma cor de destaque só nos gráficos,
@@ -53,6 +53,8 @@ NOMES = {
     "data_fim": "Fim", "novos_semana": "Novos na semana", "historico": "No histórico",
     "assunto": "Assunto", "data_prometida": "Data prometida", "dia_fixo": "Dia prometido",
     "onde_ver": "Onde ver",
+    "componente": "Componente", "corretivas": "Corretivas", "ultima": "Última", "repetida": "Falha repetida",
+    "os_conferidas": "OS conferidas", "acertos": "Acertos", "acerto": "% de acerto", "campo": "Campo",
 }
 
 # Formato de número de cada coluna interna
@@ -66,6 +68,7 @@ FORMATOS = {
     "horas_atrasadas": HORAS, "horas_vencendo": HORAS, "horas_necessarias": HORAS,
     "capacidade_h": HORAS, "ocupacao": PCT,
     "horas_programadas": HORAS, "horas": HORAS, "data": DATA, "valor": INTEIRO,
+    "corretivas": INTEIRO, "ultima": DATA_HORA, "acertos": INTEIRO, "acerto": PCT, "os_conferidas": INTEIRO,
     "data_fim": DATA_HORA, "novos_semana": INTEIRO, "historico": INTEIRO, "data_prometida": DATA,
 }
 
@@ -258,6 +261,24 @@ def aba_equipamentos(writer, ranking, periodo):
     ajustar_larguras(ws)
 
 
+def aba_o_que_mais_quebra(writer, tabela, sem_componente, fim, dias, minimo):
+    """Fase 4: o que mais quebra, por equipamento e componente, lido das descrições das OS."""
+    aba = "O que mais quebra"
+    repetidas = tabela[tabela["repetida"] == "Sim"].drop(columns="repetida")
+    ultima = escrever_tabela(writer, aba, repetidas, linha=5,
+                             titulo=f"Falhas repetidas: {minimo} ou mais corretivas no mesmo componente")
+    ws = writer.sheets[aba]
+    inicio = fim - pd.Timedelta(days=dias)
+    escrever_titulo(ws, 1, "O que mais quebra", tamanho=14)
+    escrever_nota(ws, 2, f"Corretivas de {inicio:%d/%m/%Y} a {fim - pd.Timedelta(days=1):%d/%m/%Y} ({dias} dias), "
+                         "com componente, problema e ação lidos da descrição livre pelo classificador.")
+    escrever_nota(ws, 3, f"{len(repetidas)} falhas repetidas pedem análise de causa. {sem_componente} corretivas "
+                         "não citam o componente (falha sem causa aparente ou descrição inútil).")
+    escrever_tabela(writer, aba, tabela.drop(columns="repetida"), linha=ultima + 4,
+                    titulo="Todas as corretivas do período, por equipamento e componente")
+    ajustar_larguras(ws)
+
+
 def aba_backlog(writer, resumo, lista, momento):
     aba = "Backlog"
     horas = {c: HORAS for c in resumo.columns if c.endswith("(h)") or c.endswith("(h/semana)")}
@@ -405,11 +426,17 @@ def gerar_programacao(caminho, rotulo, inicio, versao, decisoes, outros, resumo,
 # ---------------------------------------------------------------------------
 
 def gerar_relatorio(caminho, semana, serie, ranking, periodo, backlog_resumo, backlog_lista,
-                    preventivas_horas, preventivas_lista, problemas, problemas_semana, log, diagnostico, totais):
-    """Cria o arquivo Excel com as 7 abas."""
+                    preventivas_horas, preventivas_lista, problemas, problemas_semana, log, diagnostico, totais,
+                    mais_quebra):
+    """Cria o arquivo Excel com as 8 abas.
+
+    mais_quebra: (tabela, sem_componente, dias, minimo) da Fase 4.
+    """
     with pd.ExcelWriter(caminho, engine="openpyxl") as writer:
         aba_resumo(writer, semana, serie)
         aba_equipamentos(writer, ranking, periodo)
+        tabela, sem_componente, dias, minimo = mais_quebra
+        aba_o_que_mais_quebra(writer, tabela, sem_componente, semana["fim"], dias, minimo)
         aba_backlog(writer, backlog_resumo, backlog_lista, semana["fim"])
         aba_preventivas(writer, preventivas_horas, preventivas_lista, semana["fim"])
         aba_qualidade(writer, problemas, problemas_semana)
