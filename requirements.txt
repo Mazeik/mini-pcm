@@ -4,3 +4,4 @@ openpyxl
 matplotlib
 pytest
 pulp<3  # a versão 2.x já vem com o solver CBC; a 3.x+ exige instalar outro solver
+scikit-learn  # Fase 5 (opcional): árvore de decisão da preditiva
