@@ -94,7 +94,7 @@ def main():
     primeira = tratada["data_abertura"].min().normalize()
     inicio_hist = primeira - pd.Timedelta(days=primeira.weekday())
     ranking = indicadores.indicadores_por_equipamento(tratada, equipamentos, inicio_hist, fim_semana)
-    por_tipo = indicadores.indicadores_por_tipo(ranking, indicadores.horas_entre(inicio_hist, fim_semana))
+    por_tipo = indicadores.indicadores_por_tipo(ranking, indicadores.horas_operacao_entre(inicio_hist, fim_semana))
 
     backlog_lista = indicadores.lista_backlog(tratada, fim_semana)
     backlog_resumo = indicadores.backlog_por_especialidade(backlog_lista, capacidade_por_esp)

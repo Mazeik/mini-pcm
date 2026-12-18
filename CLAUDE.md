@@ -166,8 +166,8 @@ Definições usadas no projeto. Se alguma for alterada, registrar aqui.
 | Indicador | Fórmula |
 |---|---|
 | Falha | OS corretiva com `parada_equipamento = S` |
-| MTBF (h) | (horas do período − tempo parado) ÷ nº de falhas, por equipamento |
-| MTTR (h) | soma do tempo parado por falha ÷ nº de falhas |
+| MTBF (h) | (horas de operação do período − tempo parado em operação) ÷ nº de falhas, por equipamento. Planta opera seg a sáb, 06h às 22h (96 h por semana) |
+| MTTR (h) | soma do tempo parado em operação por falha ÷ nº de falhas |
 | Disponibilidade | MTBF ÷ (MTBF + MTTR) |
 | Backlog (semanas) | horas estimadas das OS abertas ÷ capacidade semanal da equipe |
 | % preventiva | horas em preventiva ÷ horas totais executadas |
@@ -325,4 +325,6 @@ Anotar aqui toda decisão de regra de negócio tomada durante o projeto (data, d
 | 2026-12-18 | D5: o John escreve 30 descrições de corretiva (sem olhar o dicionário) para medir o classificador em texto novo. **Pendente.** Sem elas, o "3 de 12 / 11 de 12" sai do README. | Os 100% do gabarito usam as mesmas palavras do dicionário. |
 | 2026-12-18 | D6: a seção "Como foi feito" do README é escrita pelo Claude do zero, com base neste registro, e **revisada pelo John** antes de ir ao GitHub. | Decisão do John. Risco: texto genérico; frases sem informação ficam marcadas. |
 | 2026-12-18 | A decisão de "horas do período = horas corridas" (MTBF) será **substituída** pela de horas de operação na etapa 2. A linha antiga fica no histórico. | Horas corridas inflavam o MTBF em cerca de 75% e a disponibilidade em 99,9% não era crível. |
+| 2026-12-18 | Correção da etapa 1: a abertura das OS periódicas, quando cai fora do horário, espera a próxima abertura da planta; se isso passar da data da "foto" (DATA_CORTE), volta para o último minuto de operação antes dela. Dados brutos regerados de novo. | A primeira versão empurrava 5 OS para segunda 06h, depois da foto: a "última semana completa" andava uma semana e o MTBF dividia por 10.080 h em vez de 9.984 h (+0,96% em todos os tipos). |
+| 2026-12-18 | Etapa 2 feita: **horas do período = horas de operação** (96 h por semana) e tempo parado conta só dentro do horário de operação (`src/calendario.py`). **Substitui** a decisão de 2026-12-18 de usar horas corridas e a de "falha ainda aberta conta até o fim da janela" passa a contar só horas de operação. | Horas corridas (168 h por semana) inflavam o MTBF em cerca de 75% numa planta que opera 96 h. |
 | 2026-12-18 | Etapa 1 feita: o gerador segue o calendário (`src/calendario.py`). Corretivas de **emergência** (com parada) podem começar e terminar fora do horário; todo o resto fica de segunda a sábado, 06h às 22h. Domingo: preventiva no prazo vai para o sábado, atrasada para a segunda. Dados brutos regerados (5.462 linhas, semente 42). | Conferido em 10 sorteios: backlog médio 1,97 → 1,99 semana e falhas 301 → 300; a calibração se mantém. |

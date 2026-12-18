@@ -11,13 +11,28 @@ Definições: seção 6.2 do CLAUDE.md e o registro de decisões (seção 12).
 import numpy as np
 import pandas as pd
 
+# O calendário da planta (segunda a sábado, 06h às 22h) fica em src/calendario.py.
+# Rodando como módulo (main.py, pytest) o pacote src está no caminho do Python.
+try:
+    from src import calendario
+except ModuleNotFoundError:
+    import calendario
+
 UMA_HORA = pd.Timedelta(hours=1)
 UMA_SEMANA = pd.Timedelta(days=7)
 
 
 def horas_entre(inicio, fim):
-    """Número de horas entre dois momentos."""
+    """Número de horas de relógio entre dois momentos."""
     return (fim - inicio) / UMA_HORA
+
+
+def horas_operacao_entre(inicio, fim):
+    """Horas em que a planta opera entre dois momentos (segunda a sábado, 06h às 22h).
+
+    É a base de tempo do MTBF e da disponibilidade: uma semana vale 96 h, não 168 h.
+    """
+    return calendario.horas_de_operacao_entre(inicio, fim)
 
 
 def na_janela(datas, inicio, fim):
@@ -36,17 +51,26 @@ def filtrar_falhas(os_, inicio, fim):
 
 
 def tempo_parado_na_janela(falhas, fim):
-    """Tempo parado de cada falha, cortado no fim da janela.
+    """Horas de operação perdidas em cada falha, cortadas no fim da janela.
 
-    Falha ainda aberta (sem tempo_parado_h) conta até o fim da janela.
+    O reparo é medido em horas de relógio (tempo_parado_h), mas só conta o que
+    caiu dentro do horário de operação: uma falha que atravessa a noite ou o
+    domingo não tirou produção nesse intervalo. Falha ainda aberta (sem
+    tempo_parado_h) conta até o fim da janela.
     """
-    ate_o_fim = horas_entre(falhas["data_abertura"], fim)
-    return falhas["tempo_parado_h"].fillna(ate_o_fim).clip(upper=ate_o_fim)
+    volta_a_operar = falhas["data_abertura"] + pd.to_timedelta(falhas["tempo_parado_h"], unit="h")
+    # NaT = falha aberta; a parada é cortada no fim da janela
+    volta_a_operar = volta_a_operar.fillna(fim).clip(upper=fim)
+    return calendario.horas_de_operacao_entre(falhas["data_abertura"], volta_a_operar)
 
 
 def indicadores_por_equipamento(os_, equipamentos, inicio, fim):
-    """Tabela com falhas, tempo parado, MTBF, MTTR e disponibilidade de cada equipamento."""
-    horas_periodo = horas_entre(inicio, fim)
+    """Tabela com falhas, tempo parado, MTBF, MTTR e disponibilidade de cada equipamento.
+
+    Tudo em horas de operação: o período vale 96 h por semana e o tempo parado
+    só conta dentro do horário de operação.
+    """
+    horas_periodo = horas_operacao_entre(inicio, fim)
 
     falhas = filtrar_falhas(os_, inicio, fim).copy()
     falhas["parado_h"] = tempo_parado_na_janela(falhas, fim)
@@ -71,7 +95,8 @@ def indicadores_por_equipamento(os_, equipamentos, inicio, fim):
 def resumir_equipamentos(tabela, horas_periodo):
     """Junta vários equipamentos num número só (por tipo ou a planta inteira).
 
-    MTBF = (soma das horas de todos os equipamentos - tempo parado) / falhas.
+    MTBF = (soma das horas de operação de todos os equipamentos - tempo parado) / falhas.
+    `horas_periodo` é em horas de operação (use horas_operacao_entre).
     """
     horas_totais = len(tabela) * horas_periodo
     falhas = int(tabela["falhas"].sum())
@@ -211,7 +236,7 @@ def indicadores_da_semana(os_, equipamentos, capacidade_semanal, inicio):
     """Todos os indicadores de uma semana que começa em 'inicio'."""
     fim = inicio + UMA_SEMANA
     por_equipamento = indicadores_por_equipamento(os_, equipamentos, inicio, fim)
-    planta = resumir_equipamentos(por_equipamento, horas_entre(inicio, fim))
+    planta = resumir_equipamentos(por_equipamento, horas_operacao_entre(inicio, fim))
     return {
         "semana": rotulo_semana(inicio),
         "inicio": inicio,
