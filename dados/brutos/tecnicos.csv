@@ -1,0 +1,11 @@
+﻿id_tecnico;nome;especialidade;turno;horas_semana
+T01;Carlos Mendes;mecânica;1;44
+T02;Paulo Teixeira;mecânica;1;44
+T03;Marcos Lima;mecânica;2;44
+T04;Diego Martins;mecânica;2;44
+T05;Ana Ribeiro;elétrica;1;44
+T06;Roberto Alves;elétrica;2;44
+T07;Fernanda Souza;elétrica;1;44
+T08;Juliana Costa;instrumentação;1;44
+T09;Rafael Nunes;instrumentação;2;44
+T10;Luciana Prado;lubrificação;1;44

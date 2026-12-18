@@ -1,0 +1,30 @@
+﻿tag;descricao;tipo;area;criticidade;data_instalacao
+TQ-101;Tanque de óleo básico 1;tanque;Recebimento e tancagem;B;2009-10-19
+TQ-102;Tanque de óleo básico 2;tanque;Recebimento e tancagem;B;2013-06-25
+TQ-103;Tanque de óleo básico 3;tanque;Recebimento e tancagem;C;2009-09-06
+TQ-104;Tanque de óleo básico 4;tanque;Recebimento e tancagem;C;2009-07-28
+TQ-105;Tanque de aditivos 1;tanque;Recebimento e tancagem;C;2017-10-21
+TQ-106;Tanque de aditivos 2;tanque;Recebimento e tancagem;C;2018-07-04
+B-101;Bomba de transferência 1;bomba;Recebimento e tancagem;A;2018-06-15
+B-102;Bomba de transferência 2;bomba;Recebimento e tancagem;A;2012-03-26
+B-103;Bomba de transferência 3;bomba;Recebimento e tancagem;B;2018-08-12
+B-104;Bomba de transferência 4;bomba;Recebimento e tancagem;B;2018-07-13
+M-201;Misturador 1;misturador;Mistura;A;2013-03-03
+M-202;Misturador 2;misturador;Mistura;A;2015-11-02
+M-203;Misturador 3;misturador;Mistura;B;2019-10-08
+M-204;Misturador 4;misturador;Mistura;B;2016-02-22
+P-201;Trocador de calor 1;trocador de calor;Mistura;B;2017-05-02
+P-202;Trocador de calor 2;trocador de calor;Mistura;C;2020-06-26
+CA-301;Caldeira;caldeira;Utilidades;A;2016-10-22
+C-301;Compressor de ar 1;compressor;Utilidades;A;2010-05-14
+C-302;Compressor de ar 2 (reserva);compressor;Utilidades;B;2014-01-16
+TR-301;Torre de resfriamento;torre de resfriamento;Utilidades;B;2010-09-20
+EV-401;Envasadora 1;envasadora;Envase;A;2019-09-11
+EV-402;Envasadora 2;envasadora;Envase;A;2020-05-10
+EV-403;Envasadora 3;envasadora;Envase;B;2019-05-03
+ES-401;Esteira transportadora 1;esteira;Envase;B;2014-10-06
+ES-402;Esteira transportadora 2;esteira;Envase;B;2014-02-20
+ES-403;Esteira transportadora 3;esteira;Envase;C;2014-04-07
+RT-401;Rotuladora;rotuladora;Envase;B;2015-09-27
+EM-501;Empilhadeira elétrica;empilhadeira;Expedição;B;2013-02-24
+PA-501;Paletizadora;paletizadora;Expedição;B;2016-09-03

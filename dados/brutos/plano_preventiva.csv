@@ -1,0 +1,91 @@
+﻿id_plano;tag;tarefa;especialidade;periodicidade_dias;horas_estimadas
+PP-001;TQ-101;Inspeção visual de costado e válvulas;mecânica;90;2,0
+PP-002;TQ-101;Calibração do sensor de nível;instrumentação;180;2,0
+PP-003;TQ-102;Inspeção visual de costado e válvulas;mecânica;90;2,0
+PP-004;TQ-102;Calibração do sensor de nível;instrumentação;180;2,0
+PP-005;TQ-103;Inspeção visual de costado e válvulas;mecânica;90;2,0
+PP-006;TQ-103;Calibração do sensor de nível;instrumentação;180;2,0
+PP-007;TQ-104;Inspeção visual de costado e válvulas;mecânica;90;2,0
+PP-008;TQ-104;Calibração do sensor de nível;instrumentação;180;2,0
+PP-009;TQ-105;Inspeção visual de costado e válvulas;mecânica;90;2,0
+PP-010;TQ-105;Calibração do sensor de nível;instrumentação;180;2,0
+PP-011;TQ-106;Inspeção visual de costado e válvulas;mecânica;90;2,0
+PP-012;TQ-106;Calibração do sensor de nível;instrumentação;180;2,0
+PP-013;B-101;Inspeção sensitiva (ruído, vibração e temperatura);mecânica;7;0,5
+PP-014;B-101;Lubrificação de mancais;lubrificação;15;1,0
+PP-015;B-101;Inspeção de selo e acoplamento;mecânica;30;2,0
+PP-016;B-101;Medição de corrente e isolação do motor;elétrica;90;2,0
+PP-017;B-102;Inspeção sensitiva (ruído, vibração e temperatura);mecânica;7;0,5
+PP-018;B-102;Lubrificação de mancais;lubrificação;15;1,0
+PP-019;B-102;Inspeção de selo e acoplamento;mecânica;30;2,0
+PP-020;B-102;Medição de corrente e isolação do motor;elétrica;90;2,0
+PP-021;B-103;Inspeção sensitiva (ruído, vibração e temperatura);mecânica;7;0,5
+PP-022;B-103;Lubrificação de mancais;lubrificação;15;1,0
+PP-023;B-103;Inspeção de selo e acoplamento;mecânica;30;2,0
+PP-024;B-103;Medição de corrente e isolação do motor;elétrica;90;2,0
+PP-025;B-104;Inspeção sensitiva (ruído, vibração e temperatura);mecânica;7;0,5
+PP-026;B-104;Lubrificação de mancais;lubrificação;15;1,0
+PP-027;B-104;Inspeção de selo e acoplamento;mecânica;30;2,0
+PP-028;B-104;Medição de corrente e isolação do motor;elétrica;90;2,0
+PP-029;M-201;Inspeção sensitiva (ruído, vibração e temperatura);mecânica;7;1,0
+PP-030;M-201;Lubrificação geral;lubrificação;15;1,0
+PP-031;M-201;Inspeção de agitador e selo;mecânica;30;3,0
+PP-032;M-201;Reaperto de conexões do painel;elétrica;90;2,0
+PP-033;M-201;Troca de óleo do redutor;lubrificação;180;4,0
+PP-034;M-202;Inspeção sensitiva (ruído, vibração e temperatura);mecânica;7;1,0
+PP-035;M-202;Lubrificação geral;lubrificação;15;1,0
+PP-036;M-202;Inspeção de agitador e selo;mecânica;30;3,0
+PP-037;M-202;Reaperto de conexões do painel;elétrica;90;2,0
+PP-038;M-202;Troca de óleo do redutor;lubrificação;180;4,0
+PP-039;M-203;Inspeção sensitiva (ruído, vibração e temperatura);mecânica;7;1,0
+PP-040;M-203;Lubrificação geral;lubrificação;15;1,0
+PP-041;M-203;Inspeção de agitador e selo;mecânica;30;3,0
+PP-042;M-203;Reaperto de conexões do painel;elétrica;90;2,0
+PP-043;M-203;Troca de óleo do redutor;lubrificação;180;4,0
+PP-044;M-204;Inspeção sensitiva (ruído, vibração e temperatura);mecânica;7;1,0
+PP-045;M-204;Lubrificação geral;lubrificação;15;1,0
+PP-046;M-204;Inspeção de agitador e selo;mecânica;30;3,0
+PP-047;M-204;Reaperto de conexões do painel;elétrica;90;2,0
+PP-048;M-204;Troca de óleo do redutor;lubrificação;180;4,0
+PP-049;P-201;Inspeção de vazamentos;mecânica;30;1,0
+PP-050;P-201;Limpeza das placas;mecânica;180;8,0
+PP-051;P-201;Calibração do sensor de temperatura;instrumentação;180;2,0
+PP-052;P-202;Inspeção de vazamentos;mecânica;30;1,0
+PP-053;P-202;Limpeza das placas;mecânica;180;8,0
+PP-054;P-202;Calibração do sensor de temperatura;instrumentação;180;2,0
+PP-055;CA-301;Inspeção de rotina da caldeira;mecânica;7;2,0
+PP-056;CA-301;Inspeção do queimador;mecânica;30;3,0
+PP-057;CA-301;Teste da válvula de segurança e pressostato;instrumentação;90;3,0
+PP-058;CA-301;Limpeza de tubos;mecânica;180;12,0
+PP-059;C-301;Inspeção sensitiva (ruído, vibração e temperatura);mecânica;7;0,5
+PP-060;C-301;Inspeção de correias e válvulas;mecânica;30;2,0
+PP-061;C-301;Troca de filtro de ar e óleo;lubrificação;60;2,0
+PP-062;C-302;Inspeção sensitiva (ruído, vibração e temperatura);mecânica;7;0,5
+PP-063;C-302;Inspeção de correias e válvulas;mecânica;30;2,0
+PP-064;C-302;Troca de filtro de ar e óleo;lubrificação;60;2,0
+PP-065;TR-301;Inspeção do ventilador;mecânica;30;2,0
+PP-066;TR-301;Limpeza da bacia;mecânica;90;6,0
+PP-067;EV-401;Limpeza e ajuste dos bicos;mecânica;7;2,0
+PP-068;EV-401;Lubrificação geral;lubrificação;15;1,0
+PP-069;EV-401;Calibração das válvulas dosadoras;instrumentação;30;3,0
+PP-070;EV-401;Reaperto de conexões do painel;elétrica;90;2,0
+PP-071;EV-402;Limpeza e ajuste dos bicos;mecânica;7;2,0
+PP-072;EV-402;Lubrificação geral;lubrificação;15;1,0
+PP-073;EV-402;Calibração das válvulas dosadoras;instrumentação;30;3,0
+PP-074;EV-402;Reaperto de conexões do painel;elétrica;90;2,0
+PP-075;EV-403;Limpeza e ajuste dos bicos;mecânica;7;2,0
+PP-076;EV-403;Lubrificação geral;lubrificação;15;1,0
+PP-077;EV-403;Calibração das válvulas dosadoras;instrumentação;30;3,0
+PP-078;EV-403;Reaperto de conexões do painel;elétrica;90;2,0
+PP-079;ES-401;Inspeção de correia e roletes;mecânica;30;1,0
+PP-080;ES-401;Lubrificação de mancais;lubrificação;30;1,0
+PP-081;ES-402;Inspeção de correia e roletes;mecânica;30;1,0
+PP-082;ES-402;Lubrificação de mancais;lubrificação;30;1,0
+PP-083;ES-403;Inspeção de correia e roletes;mecânica;30;1,0
+PP-084;ES-403;Lubrificação de mancais;lubrificação;30;1,0
+PP-085;RT-401;Ajuste e limpeza do cabeçote;mecânica;15;2,0
+PP-086;RT-401;Inspeção de sensores;instrumentação;60;1,0
+PP-087;EM-501;Inspeção de garfos e freios;mecânica;30;2,0
+PP-088;EM-501;Manutenção da bateria;elétrica;15;1,0
+PP-089;PA-501;Lubrificação geral;lubrificação;30;1,0
+PP-090;PA-501;Inspeção de garras e cilindros;mecânica;30;2,0
