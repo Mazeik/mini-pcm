@@ -51,7 +51,7 @@ FORMATO_CSV = {
 
 # Ordem das colunas do ordens_servico.csv (igual ao CLAUDE.md)
 COLUNAS_OS = [
-    "numero_os", "tag", "tipo", "prioridade", "especialidade", "descricao",
+    "numero_os", "tag", "tipo", "id_plano", "prioridade", "especialidade", "descricao",
     "data_abertura", "data_programada", "data_inicio", "data_fim",
     "horas_estimadas", "horas_reais", "status", "parada_equipamento",
     "tempo_parado_h", "causa_falha", "custo_material",
@@ -488,6 +488,8 @@ def os_periodica(plano, tipo_os, abertura, programada, rng):
     os_dict = {
         "tag": plano.tag,
         "tipo": tipo_os,
+        # Número do plano que gerou a OS (as rotas de preditiva não têm)
+        "id_plano": getattr(plano, "id_plano", None),
         "prioridade": 3,
         "especialidade": plano.especialidade,
         "descricao": baguncar_texto(f"{plano.tarefa} {plano.tag}{sufixo}", rng),
