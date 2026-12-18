@@ -4,19 +4,33 @@ Automação de tarefas de **Planejamento e Controle de Manutenção (PCM)** para
 
 > Todos os dados são **100% sintéticos**, gerados por um script com semente fixa. Nenhuma empresa real está envolvida.
 
+**Princípio do projeto: liberar tempo do programador de PCM.** Cada automação existe para tirar trabalho manual de quem planeja e programa a manutenção, para que ele gaste o tempo decidindo, e não copiando, conferindo e montando planilhas.
+
 ## 1. Problema
 
-Toda semana, o planejador de manutenção exporta as ordens de serviço (OS) do sistema, corrige à mão TAGs digitadas de formas diferentes, apaga OS duplicadas, procura horas lançadas erradas e monta numa planilha os indicadores da semana: MTBF, MTTR, disponibilidade, backlog, aderência à preventiva e cumprimento da programação.
+O programador de PCM repete, toda semana, uma rotina manual antes de poder tomar qualquer decisão:
 
-É um trabalho repetitivo, que costuma consumir algumas horas por semana e depende de quem faz. Os erros de digitação passam despercebidos e distorcem os indicadores.
+1. **Arrumar os dados**: exportar as ordens de serviço (OS) do sistema, corrigir TAGs digitadas de formas diferentes, apagar OS duplicadas e caçar horas lançadas erradas.
+2. **Montar os indicadores**: MTBF, MTTR, disponibilidade, backlog, aderência à preventiva e cumprimento da programação, numa planilha.
+3. **Controlar as preventivas**: descobrir, plano a plano, o que venceu e o que vai vencer, e abrir as OS que faltam sem duplicar as que já existem.
+4. **Programar a semana**: decidir qual técnico faz qual OS, conferindo especialidade, horas disponíveis e prioridade, e distribuir tudo pelos dias.
+
+São horas por semana de trabalho repetitivo, que depende de quem faz e em que os erros de digitação passam despercebidos. Sobra pouco tempo para a parte que só ele pode fazer: analisar, negociar paradas com a produção e decidir o que fica para depois.
 
 ## 2. Solução
 
-Um comando (`python main.py`) faz o fluxo inteiro:
+Um comando (`python main.py`) faz a rotina inteira e entrega ao programador só o que precisa da decisão dele:
 
 ```
-dados brutos (CSV) -> limpeza -> indicadores -> relatório Excel
+dados brutos (CSV) -> limpeza -> indicadores -> preventivas -> programação -> relatórios Excel
 ```
+
+| Tarefa do programador | Antes, à mão | Agora | O que continua sendo decisão dele |
+|---|---|---|---|
+| Arrumar os dados | corrigir TAG por TAG, procurar duplicadas e horas erradas | a limpeza corrige ou marca tudo e registra no log | corrigir na origem as OS da aba "Qualidade dos dados" |
+| Indicadores da semana | montar a planilha e os gráficos | relatório pronto com 12 semanas de tendência | interpretar e agir sobre os piores equipamentos |
+| Preventivas | conferir plano a plano o vencimento | lista de atrasadas e vencendo + CSV de OS a abrir | aprovar a abertura das OS e negociar paradas |
+| Programação | encaixar OS por técnico e por dia | programação pronta em duas versões, sem violar restrições | escolher a versão e resolver a lista "Não programadas" |
 
 - **Limpeza** ([src/limpeza.py](src/limpeza.py)): padroniza TAGs, remove duplicadas, corrige datas trocadas e **marca** (sem excluir) horas absurdas, horas vazias e descrições sem informação. Cada regra fica registrada num log.
 - **Indicadores** ([src/indicadores.py](src/indicadores.py)): uma função por indicador, testada com exemplos calculados à mão ([tests/](tests/)).
@@ -25,6 +39,8 @@ dados brutos (CSV) -> limpeza -> indicadores -> relatório Excel
 - **Relatório** ([src/relatorio.py](src/relatorio.py)): Excel com 6 abas (Resumo, Equipamentos, Backlog, Preventivas, Qualidade dos dados e Log), com gráficos de tendência e ranking.
 
 ## 3. Resultado
+
+Com um comando, o programador recebe a semana pronta: relatório de indicadores, preventivas a abrir e programação dos técnicos. O que sobra para ele são as decisões listadas na tabela acima.
 
 Relatório da semana 2026-50 ([saidas/relatorio_pcm_2026-50.xlsx](saidas/relatorio_pcm_2026-50.xlsx)):
 
@@ -62,7 +78,7 @@ Total conferido: 5.464 linhas na entrada = 5.410 na saída + 54 duplicadas remov
 
 ### Programação semanal: regra simples x otimização
 
-Semana 2026-51 ([saidas/programacao_2026-51.xlsx](saidas/programacao_2026-51.xlsx)): 78 OS candidatas (591,5 h estimadas) para 10 técnicos com 35,2 h programáveis cada (80% de 44 h). Não cabe tudo, então é preciso escolher.
+Semana 2026-51 ([saidas/programacao_2026-51.xlsx](saidas/programacao_2026-51.xlsx)): 78 OS candidatas (591,5 h estimadas) para 10 técnicos com 35,2 h programáveis cada (80% de 44 h). Não cabe tudo, então alguém precisa escolher. **Antes, essa escolha e o encaixe de cada OS por técnico e por dia eram feitos à mão pelo programador; agora chegam prontos, em duas versões, e conferidos contra as restrições** (especialidade, horas do técnico, OS aguardando peça) a cada execução.
 
 | | Versão 1: regra simples | Versão 2: otimização (`pulp`) |
 |---|---:|---:|
@@ -71,16 +87,16 @@ Semana 2026-51 ([saidas/programacao_2026-51.xlsx](saidas/programacao_2026-51.xls
 | Horas programadas | 299,5 h | 324,5 h |
 | Valor programado | 294 (94,2%) | 296 (94,9%) |
 | OS prioridade 1 e 2 | 3 de 3 | 3 de 3 |
-| Menor ocupação (fora a lubrificação) | 70% | 95% |
+| OS que voltam para o programador decidir | 10 | 9 |
 
-Valor da OS = peso da prioridade (P1=8 ... P4=1) × peso da criticidade (A=3, B=2, C=1). Nenhuma das versões viola as restrições (especialidade, horas do técnico, OS aguardando peça), o que é conferido a cada execução.
+Valor da OS = peso da prioridade (P1=8 ... P4=1) × peso da criticidade (A=3, B=2, C=1).
 
-**Onde cada uma erra:**
+**O que cada versão significa para o programador:**
 
-- **A regra simples fragmenta a capacidade.** "Dar ao técnico mais livre" espalha as OS pequenas por todos; quando chega a vez de uma OS grande (a melhoria de 34,5 h da EV-403), nenhum eletricista tem um bloco livre desse tamanho, e dois deles terminam a semana com 70% e 77% de ocupação. É o problema clássico de "encher caixas" (*bin packing*).
-- **A otimização só é tão boa quanto o valor que recebe.** Como uma OS de prioridade 4 vale de 1 a 3 pontos, as duas versões empatam no que importa (todas as urgentes entram) e a otimização ganha pouco em valor (+0,6 ponto percentual), mas aproveita 25 h a mais da equipe. Com outro critério de valor (por exemplo, dar peso à idade da OS), o resultado muda.
-- **Nenhuma das duas resolve OS maiores que a semana de um técnico.** Três melhorias elétricas (45 a 47 h) ficam fora com o motivo "dividir em etapas".
-- **Sobra lubrificação.** O lubrificador fica com 37% de ocupação nas duas versões, porque só há 13 h de lubrificação em aberto. A regra "só a própria especialidade" impede que ele ajude a mecânica.
+- **A regra simples é fácil de defender.** Ela segue a mesma lógica que o programador usaria à mão (urgente primeiro, equipamento crítico primeiro, OS mais antiga primeiro), então ele consegue explicar qualquer escolha ao supervisor. O custo: "dar ao técnico mais livre" espalha as OS pequenas por todos, e quando chega a vez de uma OS grande (a melhoria de 34,5 h da EV-403) nenhum eletricista tem um bloco livre desse tamanho. Sobram 25 h de equipe que o programador teria de preencher na mão. É o problema clássico de "encher caixas" (*bin packing*).
+- **A otimização entrega a semana mais cheia, mas é menos óbvia.** Ela encaixa 25 h a mais e devolve uma OS a menos para ele decidir. Em troca, a resposta para "por que esta OS e não aquela?" é "porque o conjunto vale mais", o que é mais difícil de explicar. O peso de cada OS (prioridade × criticidade) é a alavanca do programador: mudando o critério de valor, ele muda o resultado sem mexer no código.
+- **A lista "Não programadas" é a agenda de decisões do programador.** Nas duas versões, três melhorias elétricas (45 a 47 h) ficam fora com o motivo "dividir em etapas", e o resto é prioridade 4 que passa para a semana seguinte. Em vez de montar a programação inteira, ele só resolve esses itens.
+- **A programação também levanta perguntas que só ele responde.** O lubrificador fica com 37% de ocupação, porque só há 13 h de lubrificação em aberto, e a regra "só a própria especialidade" impede que ele ajude a mecânica. Mudar essa regra é decisão de gestão, não do programa.
 
 Num caso pequeno montado nos testes, a diferença aparece inteira: com um técnico de 10 h e as OS A (10 h, valor 12), B e C (5 h, valor 8 cada), a regra pega A e para (valor 12), e a otimização pega B + C (valor 16).
 
@@ -132,4 +148,5 @@ As decisões por trás de cada definição estão no registro de decisões do [C
 
 ## 6. Próximos passos
 
-- **Fase 4**: classificação do texto livre das OS em componente, problema e ação.
+- **Medir o tempo economizado**: cronometrar a rotina manual de uma semana e comparar com o tempo de revisão das saídas, para trocar "horas por semana" por um número.
+- **Fase 4**: classificação do texto livre das OS em componente, problema e ação, para o programador não precisar ler descrição por descrição para saber o que mais quebra.

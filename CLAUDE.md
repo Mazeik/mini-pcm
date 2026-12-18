@@ -9,7 +9,12 @@
 
 Simular o PCM de uma planta industrial **fictícia** e automatizar as tarefas que um planejador de manutenção costuma fazer à mão: relatórios de indicadores, controle de preventivas, programação semanal e leitura das descrições das OS.
 
-O objetivo é **aprender fazendo**. Por isso, explicar o código importa mais do que entregá-lo rápido.
+### Princípio principal
+**Liberar tempo do programador de PCM.** Toda automação do projeto existe para tirar trabalho manual do programador (planejador) de manutenção, e não para otimizar a carga de eletricistas, mecânicos ou outros técnicos. Indicadores, ocupação da equipe e programação são produtos *para* o programador, não o fim.
+
+Ao decidir entre duas soluções, prefira a que tira mais trabalho manual do programador. Ao mostrar resultados, diga o que ele deixou de fazer à mão e o que ainda depende da decisão dele.
+
+O objetivo pessoal é **aprender fazendo**. Por isso, explicar o código importa mais do que entregá-lo rápido.
 
 ### Fora do escopo
 - Dados ou nome de qualquer empresa real (os dados são 100% sintéticos).
