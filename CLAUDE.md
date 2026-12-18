@@ -134,6 +134,8 @@ Gera 2 anos de histórico. **Usar semente fixa** (`numpy.random.default_rng(42)`
 - Descrições inúteis: "feito", "ok", "manutenção".
 - Alguns valores absurdos de horas (ex.: 800 h numa troca de rolamento).
 
+**Salvar também `dados/brutos/gabarito_descricoes.csv`** (Fase 4) com o componente, problema e ação verdadeiros de cada corretiva.
+
 **Salvar também `dados/brutos/gabarito.json`** com os parâmetros usados (MTBF e MTTR verdadeiros por tipo, quantidade de defeitos inseridos). Serve para conferir se a limpeza e os indicadores chegaram perto da verdade.
 
 ### Critério de aceite
@@ -234,12 +236,12 @@ Restrições: especialidade compatível; não passar das horas semanais; OS com 
 Transformar a descrição livre em **componente + problema + ação**.
 
 1. **Versão por regras**: dicionário de palavras-chave e sinônimos (incluindo abreviações e erros comuns).
-2. **Versão com IA (opcional)**: chamada a um modelo de linguagem por API, com a chave em `.env`. Avisar o custo estimado antes de rodar em lote.
-3. Comparar as duas numa amostra de 100 OS classificadas à mão pelo John.
+2. **Versão com IA (opcional)**: chamada a um modelo de linguagem por API, com a chave em `.env`. Avisar o custo estimado antes de rodar em lote. *Não feita por decisão do John (2026-12-18).*
+3. Conferir com o gabarito do gerador (`gabarito_descricoes.csv`), em todas as corretivas com descrição útil. *Substitui as 100 OS classificadas à mão, por decisão do John.*
 
 Referência: projeto Nestor, do NIST, que trata exatamente da marcação de texto de OS de manutenção.
 
-**Aceite**: tabela de acertos por versão; o README explica onde cada uma erra; o relatório ganha a aba de falhas repetidas.
+**Aceite**: tabela de acertos; o README explica onde a versão por regras erra; o relatório ganha a aba de falhas repetidas.
 
 ---
 
@@ -303,4 +305,8 @@ Anotar aqui toda decisão de regra de negócio tomada durante o projeto (data, d
 | 2026-12-18 | Versão entregue ao programador = **Otimização**. A regra simples fica só na aba Comparação. | Encaixa mais horas e devolve menos OS para ele decidir; duas programações completas dobravam a leitura. |
 | 2026-12-18 | Programação abre na aba **"Para decidir"**: dividir em etapas, datas ajustadas, preventivas a abrir, OS que ficam para a próxima semana e problemas de dados novos. | Ele só revisa o que a ferramenta não resolve. |
 | 2026-12-18 | Aba "Qualidade dos dados" mostra só problemas de OS **abertas ou concluídas na semana** do relatório; o resto vai para "Qualidade (histórico)". | Antes repetia 640 linhas de 2 anos toda semana. |
+| 2026-12-18 | Fase 4: só a **versão por regras**; a versão com IA não será feita. | Decisão do John. |
+| 2026-12-18 | Acerto do classificador medido contra o **gabarito do gerador** (`gabarito_descricoes.csv`), não em 100 OS classificadas à mão. Dados brutos regerados; conferido: os 5 arquivos anteriores ficaram idênticos. O README avisa que o gabarito usa as mesmas listas de palavras do dicionário. | Decisão do John: sem trabalho manual de classificação. |
+| 2026-12-18 | Classificador só lê **corretivas**. Componente procurado no texto inteiro; problema e ação, só depois da TAG. Descrição marcada como inútil na limpeza fica sem classificação. | É nas corretivas que está o que quebrou; preventivas já têm a tarefa padronizada no plano. |
+| 2026-12-18 | **Falha repetida** = mesmo equipamento e mesmo componente com **3 ou mais corretivas em 90 dias** (com ou sem parada). Entra em "Para decidir" como "Analisar falha repetida". *Proposta do Claude, aguardando confirmação do John.* | 18 itens na semana: lista curta e pega defeitos recorrentes antes de virarem parada. |
 | 2026-12-18 | Arquivo de saída aberto no Excel: grava com sufixo de hora (`_15h36`) e avisa, em vez de parar. | Um relatório esquecido aberto derrubava a execução agendada. |

@@ -14,6 +14,7 @@ O programador de PCM repete, toda semana, uma rotina manual antes de poder tomar
 2. **Montar os indicadores**: MTBF, MTTR, disponibilidade, backlog, aderência à preventiva e cumprimento da programação, numa planilha.
 3. **Controlar as preventivas**: descobrir, plano a plano, o que venceu e o que vai vencer, e abrir as OS que faltam sem duplicar as que já existem.
 4. **Programar a semana**: decidir qual técnico faz qual OS, conferindo especialidade, horas disponíveis e prioridade, e distribuir tudo pelos dias.
+5. **Descobrir o que mais quebra**: ler as descrições livres das corretivas ("BBA B-102 VAZANDO NO SELO MEC., TROC. SELO") para achar as falhas que se repetem.
 
 São horas por semana de trabalho repetitivo, que depende de quem faz e em que os erros de digitação passam despercebidos. Sobra pouco tempo para a parte que só ele pode fazer: analisar, negociar paradas com a produção e decidir o que fica para depois.
 
@@ -31,14 +32,16 @@ dados brutos (CSV) -> limpeza -> indicadores -> preventivas -> programação -> 
 | Indicadores da semana | montar a planilha e os gráficos | relatório pronto com 12 semanas de tendência | interpretar e agir sobre os piores equipamentos |
 | Preventivas | conferir plano a plano o vencimento | lista de atrasadas e vencendo + CSV de OS a abrir | aprovar a abertura das OS e negociar paradas |
 | Programação | encaixar OS por técnico e por dia | semana montada, **mantendo as datas que ele já prometeu**, sem violar restrições | resolver os itens da aba "Para decidir" |
+| O que mais quebra | ler descrição por descrição | cada corretiva vira componente + problema + ação; falhas repetidas listadas | analisar a causa das falhas repetidas |
 
-Na segunda-feira, o programador abre **um arquivo** (`programacao_AAAA-SS.xlsx`) e começa pela aba **"Para decidir"**, que reúne só o que a ferramenta não resolve: OS grandes demais para um técnico, datas prometidas que precisaram mudar, preventivas a abrir no sistema, OS que ficam para a próxima semana e quantos problemas de dados novos há para corrigir.
+Na segunda-feira, o programador abre **um arquivo** (`programacao_AAAA-SS.xlsx`) e começa pela aba **"Para decidir"**, que reúne só o que a ferramenta não resolve: OS grandes demais para um técnico, datas prometidas que precisaram mudar, preventivas a abrir no sistema, OS que ficam para a próxima semana, quantas falhas repetidas pedem análise e quantos problemas de dados novos há para corrigir.
 
 - **Limpeza** ([src/limpeza.py](src/limpeza.py)): padroniza TAGs, remove duplicadas, corrige datas trocadas e **marca** (sem excluir) horas absurdas, horas vazias e descrições sem informação. Cada regra fica registrada num log.
 - **Indicadores** ([src/indicadores.py](src/indicadores.py)): uma função por indicador, testada com exemplos calculados à mão ([tests/](tests/)).
 - **Preventivas** ([src/preventivas.py](src/preventivas.py)): cruza o plano de preventiva com a última execução de cada plano e lista o que está atrasado e o que vence na próxima semana, com as horas por especialidade. Gera um CSV pronto para virar OS, sem duplicar OS que já estão abertas.
 - **Programação semanal** ([src/programacao.py](src/programacao.py)): põe primeiro as OS já prometidas, no dia prometido, e preenche o resto das horas com uma otimização (`pulp`). Uma regra simples roda junto, só para comparação. Gera a aba "Para decidir", a programação por técnico e por dia.
-- **Relatório** ([src/relatorio.py](src/relatorio.py)): Excel com 7 abas (Resumo, Equipamentos, Backlog, Preventivas, Qualidade dos dados da semana, Qualidade histórico e Log), com gráficos de tendência e ranking.
+- **Classificador de texto** ([src/classificador.py](src/classificador.py)): transforma a descrição livre de cada corretiva em componente + problema + ação, por regras (abreviações, sinônimos e erros de digitação), e lista as falhas repetidas.
+- **Relatório** ([src/relatorio.py](src/relatorio.py)): Excel com 8 abas (Resumo, Equipamentos, O que mais quebra, Backlog, Preventivas, Qualidade dos dados da semana, Qualidade histórico e Log), com gráficos de tendência e ranking.
 - **Execução sem susto**: se um relatório estiver aberto no Excel na hora da execução agendada, o arquivo novo é salvo com a hora no nome e um aviso aparece, em vez de a rotina parar.
 
 ## 3. Resultado
@@ -119,6 +122,35 @@ Com as datas prometidas fixas, a diferença entre as duas diminui (antes da revi
 
 **Perguntas que a programação levanta e só o programador (ou a gestão) responde:** a lubrificação (T10) fica com 37% de ocupação, porque só há 13 h de lubrificação em aberto, e a regra "só a própria especialidade" impede que essas horas ajudem a mecânica. A melhoria de 34,5 h da EV-403 não cabe em nenhum eletricista depois das OS prometidas: dividir em etapas ou passar para a semana seguinte é escolha dele.
 
+### O que mais quebra: classificador de texto das OS
+
+O técnico escreve do jeito dele: `BBA B-102 VAZANDO NO SELO MEC., TROC. SELO MEC.`, `rotuladora RT-401 aquecendo no orlo, lburif. e liberado`. **Antes, para saber o que mais quebra, o programador lia essas descrições uma a uma.** Agora cada corretiva vira três campos padronizados, e a aba "O que mais quebra" do relatório lista as **falhas repetidas**: mesmo equipamento e mesmo componente com 3 ou mais corretivas em 90 dias.
+
+Nos 90 dias até 13/12/2026 são **18 falhas repetidas**, que entram na aba "Para decidir" como "Analisar falha repetida". A primeira é a válvula dosadora da EV-401: 10 corretivas, 3 delas com parada.
+
+Como o classificador lê o texto (versão por regras):
+
+1. normaliza: minúsculas, sem acento, sem pontuação;
+2. expande abreviações (`rolam.` → rolamento, `bba` → bomba);
+3. corrige erros de digitação: duas letras vizinhas invertidas (`orlo` → rolo) e palavras muito parecidas;
+4. procura cada categoria num dicionário de sinônimos (`barulho`, `rangendo` → ruído). O componente é procurado no texto inteiro; problema e ação, só depois da TAG, para o nome do equipamento não ser lido como ação.
+
+| Conferência | OS | Acerto nos 3 campos |
+|---|---:|---:|
+| Gabarito do gerador (todas as corretivas com descrição útil) | 1.740 | 100% |
+| 12 frases escritas à mão, com palavras que o gerador não usa (antes de ampliar o dicionário) | 12 | 3 de 12 |
+| As mesmas 12 frases, depois de ampliar o dicionário | 12 | 11 de 12 |
+
+**Onde a versão por regras erra (e por que o 100% não basta):**
+
+- **O gabarito é generoso.** O gerador monta as descrições com as mesmas listas de palavras que o dicionário conhece, então 100% mostra que as regras tratam bem abreviação, maiúscula, falta de acento e erro de digitação, mas não que elas entendem qualquer texto.
+- **Palavra nova não é reconhecida.** Nas frases escritas à mão, *entupido*, *rasgada*, *sem pressão*, *engraxado*, *balanceado* e *mancal* passaram em branco até serem acrescentadas ao dicionário. Numa planta real, o dicionário cresce assim, uma palavra por vez: esse é o custo de manter a versão por regras.
+- **A correção de digitação pode inventar.** *queimado* chegou a virar *queimador* (um componente da caldeira) antes de *queimado* entrar no dicionário como problema.
+- **Frase sem verbo conhecido fica sem problema.** Em "garra não fecha", nenhuma palavra indica o problema.
+- **39 corretivas dos últimos 90 dias não citam o componente** ("parou sem motivo aparente, resetado"). O classificador não inventa: deixa em branco e conta à parte.
+
+A versão com IA (modelo de linguagem por API) ficou de fora por decisão do projeto. Ela seria o próximo passo natural para as palavras novas que o dicionário não conhece.
+
 ## 4. Como rodar
 
 Requer Python 3.12 no Windows.
@@ -168,4 +200,5 @@ As decisões por trás de cada definição estão no registro de decisões do [C
 ## 6. Próximos passos
 
 - **Medir o tempo economizado**: cronometrar a rotina manual de uma semana e comparar com o tempo de revisão das saídas, para trocar "horas por semana" por um número.
-- **Fase 4**: classificação do texto livre das OS em componente, problema e ação, para o programador não precisar ler descrição por descrição para saber o que mais quebra.
+- **Classificador com IA**: comparar com a versão por regras nas descrições com palavras novas.
+- **Fase 5 (opcional)**: preditiva com a base pública AI4I 2020; é a que menos tira trabalho do programador.
