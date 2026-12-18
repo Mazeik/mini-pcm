@@ -51,7 +51,8 @@ mini-pcm/
 ├── main.py                 # roda a rotina semanal completa do programador
 ├── dados/
 │   ├── brutos/             # gerados pelo gerar_dados.py; nunca editados
-│   └── tratados/           # saída da limpeza
+│   ├── tratados/           # saída da limpeza
+│   └── externos/           # bases públicas baixadas (AI4I 2020); nunca editadas
 ├── saidas/                 # relatórios Excel e gráficos gerados
 ├── src/
 │   ├── gerar_dados.py      # fase 0
@@ -60,12 +61,13 @@ mini-pcm/
 │   ├── relatorio.py        # fase 1
 │   ├── preventivas.py      # fase 2
 │   ├── programacao.py      # fase 3
-│   └── classificador.py    # fase 4
+│   ├── classificador.py    # fase 4
+│   └── preditiva.py        # fase 5 (opcional), roda à parte
 ├── notebooks/              # exploração livre, não faz parte do fluxo
 └── tests/                  # testes dos cálculos de indicadores
 ```
 
-Bibliotecas: `pandas`, `numpy`, `openpyxl`, `matplotlib`, `pytest`. Na fase 3, `pulp`. Nada além disso sem perguntar.
+Bibliotecas: `pandas`, `numpy`, `openpyxl`, `matplotlib`, `pytest`. Na fase 3, `pulp`. Na fase 5, `scikit-learn` (autorizado pelo John). Nada além disso sem perguntar.
 
 ---
 
@@ -309,4 +311,8 @@ Anotar aqui toda decisão de regra de negócio tomada durante o projeto (data, d
 | 2026-12-18 | Acerto do classificador medido contra o **gabarito do gerador** (`gabarito_descricoes.csv`), não em 100 OS classificadas à mão. Dados brutos regerados; conferido: os 5 arquivos anteriores ficaram idênticos. O README avisa que o gabarito usa as mesmas listas de palavras do dicionário. | Decisão do John: sem trabalho manual de classificação. |
 | 2026-12-18 | Classificador só lê **corretivas**. Componente procurado no texto inteiro; problema e ação, só depois da TAG. Descrição marcada como inútil na limpeza fica sem classificação. | É nas corretivas que está o que quebrou; preventivas já têm a tarefa padronizada no plano. |
 | 2026-12-18 | **Falha repetida** = mesmo equipamento e mesmo componente com **3 ou mais corretivas em 90 dias** (com ou sem parada). Entra em "Para decidir" como "Analisar falha repetida". Confirmado pelo John. | 18 itens na semana: lista curta e pega defeitos recorrentes antes de virarem parada. |
+| 2026-12-18 | Fase 5: base AI4I 2020 baixada da UCI (CC BY 4.0, 510 KB) para `dados/externos/`, e `scikit-learn` instalado. | Autorizado pelo John. A licença permite guardar o arquivo no repositório, citando a fonte. |
+| 2026-12-18 | Preditiva roda **à parte** (`python -m src.preditiva`), fora do `main.py`. | A base não é da planta; não deve entrar na rotina semanal do programador. |
+| 2026-12-18 | Modelo = **árvore de decisão** de até 5 níveis, com 3 variáveis de engenharia (diferença de temperatura, potência, esforço), **sem peso extra para falhas**. Teste com 30% da base, estratificado, semente 42. | Regras legíveis para o programador. O peso extra pegaria 6 falhas a mais com 133 alarmes falsos a mais. |
+| 2026-12-18 | 27 linhas incoerentes da AI4I (falha sem modo, modo sem falha) **marcadas, não excluídas**; o alvo é a coluna `Machine failure` original. | Regra 6 do projeto: marcar, não excluir. |
 | 2026-12-18 | Arquivo de saída aberto no Excel: grava com sufixo de hora (`_15h36`) e avisa, em vez de parar. | Um relatório esquecido aberto derrubava a execução agendada. |

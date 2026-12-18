@@ -151,6 +151,37 @@ Como o classificador lê o texto (versão por regras):
 
 A versão com IA (modelo de linguagem por API) ficou de fora por decisão do projeto. Ela seria o próximo passo natural para as palavras novas que o dicionário não conhece.
 
+### Preditiva (Fase 5, opcional): estudo com a base pública AI4I 2020
+
+> **Atenção:** a AI4I 2020 é uma base **sintética** e muito usada em cursos de aprendizado de máquina. **Não é da planta Serra Azul** e não entra na rotina semanal: é um estudo. Fonte: *AI4I 2020 Predictive Maintenance Dataset*, UCI Machine Learning Repository, DOI [10.24432/C5HS5C](https://doi.org/10.24432/C5HS5C), licença CC BY 4.0 (arquivo em `dados/externos/`).
+
+São 10.000 processos de uma máquina, com temperatura do ar e do processo, rotação, torque e desgaste da ferramenta, e 339 falhas (3,4%) em 5 modos. Uma **árvore de decisão** aprende quando alertar e devolve **regras em português**, que o programador entende e pode usar para antecipar uma OS. Um modelo caixa-preta daria só uma nota de risco.
+
+**A lição principal: conhecimento de engenharia vale mais que o algoritmo.** Com as leituras cruas, a árvore pega 39% das falhas. Com três variáveis que um engenheiro calcularia (diferença de temperatura, potência = torque × rotação e esforço = desgaste × torque), pega 84%, com quase nenhum alarme falso:
+
+| Teste (30% da base, que o modelo não viu) | Falhas pegas | Alarmes falsos | Alarmes certos |
+|---|---:|---:|---:|
+| Leituras dos sensores | 40 de 102 (39%) | 17 | 70% |
+| Leituras + variáveis de engenharia | **86 de 102 (84%)** | **4** | **96%** |
+
+Dar peso extra às falhas pegaria 6 a mais, mas com 137 alarmes falsos: cada um é uma inspeção programada à toa. Por isso a versão entregue não usa esse peso.
+
+**A árvore redescobriu as regras reais.** A página da base publica as regras que geraram as falhas, e elas servem de gabarito:
+
+| Modo de falha | Regra real | Limite que a árvore achou | Pegas no teste |
+|---|---|---|---:|
+| Dissipação de calor | diferença < 8,6 K e rotação < 1.380 rpm | ≤ 8,7 K e ≤ 1.381 rpm | 42 de 42 |
+| Potência | < 3.500 W ou > 9.000 W | ≤ 3.496 W ou > 9.005 W | 22 de 23 |
+| Sobrecarga | esforço > 11.000 (L), 12.000 (M), 13.000 (H) min·Nm | > 10.999 (L) e ~12.892 (M/H) | 25 de 27 |
+| Desgaste da ferramenta | troca sorteada entre 200 e 240 min | não virou alerta | 1 de 13 |
+| Aleatória | 0,1% por processo | impossível de prever | 0 de 6 |
+
+**Onde ela erra e o que isso ensina ao programador:** a falha por desgaste da ferramenta acontece num ponto sorteado entre 200 e 240 min; não há sinal para prever o momento exato. Esse caso não se resolve com preditiva, e sim com **preventiva**: trocar a ferramenta antes de 200 min, como os planos da Fase 2. A falha aleatória, por definição, nenhum modelo pega.
+
+A base tem 27 linhas incoerentes (9 falhas sem modo marcado e 18 com modo marcado sem falha). Seguindo a regra do projeto, foram **marcadas, não excluídas**. Também há diferenças entre a página e o arquivo: 46 falhas de desgaste no arquivo (a página fala em 120) e tipos L/M/H em 60/30/10% (a página diz 50/30/20%).
+
+O resultado sai em `saidas/preditiva_ai4i.xlsx`: resultado, regras de alerta, regras reais x árvore e a árvore completa.
+
 ## 4. Como rodar
 
 Requer Python 3.12 no Windows.
@@ -161,6 +192,7 @@ python -m venv .venv
 .venv\Scripts\python src\gerar_dados.py   # gera os dados (só na primeira vez)
 .venv\Scripts\python main.py              # limpa, calcula e gera o relatório
 .venv\Scripts\python -m pytest            # roda os testes
+.venv\Scripts\python -m src.preditiva     # Fase 5 (opcional): estudo de preditiva na base AI4I 2020
 ```
 
 O programador começa por `saidas/programacao_AAAA-SS.xlsx` (aba "Para decidir"). O relatório de indicadores sai em `saidas/relatorio_pcm_AAAA-SS.xlsx`, a lista de preventivas a abrir em `saidas/preventivas_para_abrir_AAAA-SS.csv` e os dados tratados em `dados/tratados/`. O terminal mostra primeiro um resumo para o programador e, no fim, a conferência técnica (comparação das versões e com o gabarito).
@@ -201,4 +233,4 @@ As decisões por trás de cada definição estão no registro de decisões do [C
 
 - **Medir o tempo economizado**: cronometrar a rotina manual de uma semana e comparar com o tempo de revisão das saídas, para trocar "horas por semana" por um número.
 - **Classificador com IA**: comparar com a versão por regras nas descrições com palavras novas.
-- **Fase 5 (opcional)**: preditiva com a base pública AI4I 2020; é a que menos tira trabalho do programador.
+- **Preditiva com dados da planta**: as regras de alerta só ajudam o programador de verdade com sensores dos equipamentos da Serra Azul; a AI4I mostra o método, não a planta.
