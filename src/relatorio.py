@@ -1,7 +1,9 @@
 """
-Fase 1 do Mini-PCM: relatório semanal em Excel.
+Relatórios em Excel do Mini-PCM, feitos para o programador de PCM.
 
-Abas: Resumo, Equipamentos, Backlog, Qualidade dos dados e Log.
+Relatório semanal (Fases 1 e 2): Resumo, Equipamentos, Backlog, Preventivas,
+Qualidade dos dados (só o que é novo), Qualidade (histórico) e Log.
+Programação (Fase 3): Para decidir, Por técnico, Por dia e Comparação.
 Visual sóbrio: cabeçalho cinza, uma cor de destaque só nos gráficos,
 números com formato (%, horas, datas) e alinhados à direita.
 """
@@ -48,6 +50,9 @@ NOMES = {
     "id_tecnico": "Técnico", "nome": "Nome", "os_programadas": "OS programadas",
     "horas_programadas": "Horas programadas", "data": "Data", "dia": "Dia", "horas": "Horas",
     "valor": "Valor", "motivo": "Motivo", "versao": "Versão",
+    "data_fim": "Fim", "novos_semana": "Novos na semana", "historico": "No histórico",
+    "assunto": "Assunto", "data_prometida": "Data prometida", "dia_fixo": "Dia prometido",
+    "onde_ver": "Onde ver",
 }
 
 # Formato de número de cada coluna interna
@@ -61,7 +66,10 @@ FORMATOS = {
     "horas_atrasadas": HORAS, "horas_vencendo": HORAS, "horas_necessarias": HORAS,
     "capacidade_h": HORAS, "ocupacao": PCT,
     "horas_programadas": HORAS, "horas": HORAS, "data": DATA, "valor": INTEIRO,
+    "data_fim": DATA_HORA, "novos_semana": INTEIRO, "historico": INTEIRO, "data_prometida": DATA,
 }
+
+DIAS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]
 
 
 # ---------------------------------------------------------------------------
@@ -279,14 +287,27 @@ def aba_preventivas(writer, horas, lista, referencia):
     ajustar_larguras(ws)
 
 
-def aba_qualidade(writer, problemas):
+def aba_qualidade(writer, problemas, novos):
+    # Resumo: quantos são novos na semana e quantos existem no histórico
+    contagem = pd.DataFrame({
+        "novos_semana": novos.groupby("problema").size(),
+        "historico": problemas.groupby("problema").size(),
+    }).fillna(0).astype(int).rename_axis("problema").reset_index()
+
     aba = "Qualidade dos dados"
-    contagem = problemas.groupby("problema").size().rename("quantidade").reset_index()
     ultima = escrever_tabela(writer, aba, contagem, linha=4, titulo="Resumo")
     ws = writer.sheets[aba]
     escrever_titulo(ws, 1, "Qualidade dos dados", tamanho=14)
-    escrever_nota(ws, 2, "OS com problemas que precisam ser corrigidos no sistema de origem.")
-    escrever_tabela(writer, aba, problemas, linha=ultima + 4, titulo="OS a corrigir")
+    escrever_nota(ws, 2, f"{len(novos)} problemas novos (OS abertas ou concluídas na semana) para corrigir "
+                         "no sistema de origem. Os anteriores estão na aba 'Qualidade (histórico)'.")
+    escrever_tabela(writer, aba, novos, linha=ultima + 4, titulo="OS a corrigir nesta semana")
+    ajustar_larguras(ws)
+
+    aba = "Qualidade (histórico)"
+    escrever_tabela(writer, aba, problemas, linha=4, titulo="Todas as OS com problema nos dados")
+    ws = writer.sheets[aba]
+    escrever_titulo(ws, 1, aba, tamanho=14)
+    escrever_nota(ws, 2, "Referência: problemas de semanas anteriores, que já apareceram em relatórios passados.")
     ajustar_larguras(ws)
 
 
@@ -304,27 +325,31 @@ def aba_log(writer, log, diagnostico, totais):
 # Programação semanal (Fase 3): arquivo separado
 # ---------------------------------------------------------------------------
 
-def aba_comparacao(writer, comparacao, rotulo, inicio):
-    aba = "Comparação"
-    escrever_tabela(writer, aba, comparacao, linha=5, titulo="Regra simples x otimização")
+def aba_para_decidir(writer, decisoes, outros, rotulo, inicio, versao):
+    """Primeira aba: só o que a ferramenta não resolve e depende do programador."""
+    resumo = decisoes.groupby("assunto", sort=False).size().rename("quantidade").reset_index()
+    resumo["onde_ver"] = "lista abaixo"
+    resumo = pd.concat([resumo, outros], ignore_index=True)
+
+    aba = "Para decidir"
+    ultima = escrever_tabela(writer, aba, resumo, linha=5, titulo="Resumo")
     ws = writer.sheets[aba]
-    escrever_titulo(ws, 1, f"Programação semanal {rotulo}", tamanho=14)
     fim = inicio + pd.Timedelta(days=5)
-    escrever_nota(ws, 2, f"Semana de {inicio:%d/%m/%Y} a {fim:%d/%m/%Y}. Capacidade programável: 80% das "
-                         "44 h de cada técnico. Valor da OS = peso da prioridade x peso da criticidade.")
-    formato_linha = {"Horas programadas": HORAS, "% do valor possível": PCT}
-    for r in range(6, 6 + len(comparacao)):
-        formato = formato_linha.get(ws.cell(row=r, column=1).value, INTEIRO)
-        for c in range(2, 2 + len(comparacao.columns) - 1):
-            ws.cell(row=r, column=c).number_format = formato
+    escrever_titulo(ws, 1, f"Programação {rotulo}: o que depende de você", tamanho=14)
+    escrever_nota(ws, 2, f"Semana de {inicio:%d/%m/%Y} a {fim:%d/%m/%Y}. A programação já está montada "
+                         f"({versao}) nas abas 'Por técnico' e 'Por dia'.")
+    escrever_nota(ws, 3, "Aqui ficam só os itens que a ferramenta não decide sozinha, do mais urgente para o menos.")
+    escrever_tabela(writer, aba, decisoes, linha=ultima + 4, titulo="Itens para decidir")
     ajustar_larguras(ws)
 
 
 def aba_por_tecnico(writer, aba, resumo, detalhe):
+    detalhe = detalhe.assign(dia_fixo=detalhe["dia_fixo"].map(lambda d: "" if pd.isna(d) else DIAS[int(d)]))
     ultima = escrever_tabela(writer, aba, resumo, linha=4, titulo="Carga por técnico")
     ws = writer.sheets[aba]
     escrever_titulo(ws, 1, aba, tamanho=14)
-    escrever_nota(ws, 2, "OS de cada técnico na ordem de execução: prioridade, criticidade e idade.")
+    escrever_nota(ws, 2, "OS de cada técnico na ordem da regra: prioridade, criticidade e idade. "
+                         "'Dia prometido' preenchido = OS que já tinha data combinada.")
     escrever_tabela(writer, aba, detalhe, linha=ultima + 4, titulo="OS programadas por técnico")
     ajustar_larguras(ws)
 
@@ -334,31 +359,45 @@ def aba_por_dia(writer, aba, por_dia):
     grade = por_dia.pivot_table(index=["id_tecnico", "nome"], columns="dia", values="horas",
                                 aggfunc="sum", fill_value=0, sort=False).reset_index()
     grade.columns.name = None
-    dias = [c for c in grade.columns if c not in ("id_tecnico", "nome")]
+    dias = [d for d in DIAS if d in grade.columns]
+    grade = grade[["id_tecnico", "nome"] + dias]
     ultima = escrever_tabela(writer, aba, grade, linha=4, titulo="Horas por técnico e dia",
                              formatos_extra={d: HORAS for d in dias})
     ws = writer.sheets[aba]
     escrever_titulo(ws, 1, aba, tamanho=14)
-    escrever_nota(ws, 2, "Uma OS pode começar num dia e terminar no seguinte.")
+    escrever_nota(ws, 2, "OS com data prometida ficam no dia prometido; as outras ocupam os horários livres. "
+                         "Uma OS pode continuar em outro dia.")
     escrever_tabela(writer, aba, por_dia, linha=ultima + 4, titulo="Programação detalhada")
     ajustar_larguras(ws)
 
 
-def gerar_programacao(caminho, rotulo, inicio, comparacao, versoes, nao_programadas):
-    """Excel da programação: comparação, cada versão por técnico e por dia, e o que ficou de fora.
+def aba_comparacao(writer, comparacao, resumos):
+    aba = "Comparação"
+    ultima = escrever_tabela(writer, aba, comparacao, linha=5, titulo="Regra simples x otimização")
+    ws = writer.sheets[aba]
+    escrever_titulo(ws, 1, "Comparação das duas versões", tamanho=14)
+    escrever_nota(ws, 2, "As OS prometidas entram iguais nas duas; elas só diferem no resto das horas. "
+                         "Capacidade programável: 80% das 44 h. Valor da OS = peso da prioridade x peso da criticidade.")
+    formato_linha = {"Horas programadas": HORAS, "% do valor possível": PCT}
+    for r in range(6, 6 + len(comparacao)):
+        formato = formato_linha.get(ws.cell(row=r, column=1).value, INTEIRO)
+        for c in range(2, 2 + len(comparacao.columns) - 1):
+            ws.cell(row=r, column=c).number_format = formato
+    for nome, resumo in resumos.items():
+        ultima = escrever_tabela(writer, aba, resumo, linha=ultima + 4, titulo=f"Carga por técnico: {nome}")
+    ajustar_larguras(ws)
 
-    versoes: {"V1": (resumo, detalhe, por_dia), "V2": (...)}
+
+def gerar_programacao(caminho, rotulo, inicio, versao, decisoes, outros, resumo, detalhe, por_dia,
+                      comparacao, resumos):
+    """Excel da programação, na ordem em que o programador usa:
+    o que decidir, a semana por técnico e por dia, e por último a comparação das versões.
     """
     with pd.ExcelWriter(caminho, engine="openpyxl") as writer:
-        aba_comparacao(writer, comparacao, rotulo, inicio)
-        for sigla, (resumo, detalhe, por_dia) in versoes.items():
-            aba_por_tecnico(writer, f"{sigla} Por técnico", resumo, detalhe)
-            aba_por_dia(writer, f"{sigla} Por dia", por_dia)
-        escrever_tabela(writer, "Não programadas", nao_programadas, linha=4, titulo="OS que ficaram de fora")
-        ws = writer.sheets["Não programadas"]
-        escrever_titulo(ws, 1, "Não programadas", tamanho=14)
-        escrever_nota(ws, 2, "OS candidatas que não couberam na semana, em cada versão, com o motivo.")
-        ajustar_larguras(ws)
+        aba_para_decidir(writer, decisoes, outros, rotulo, inicio, versao)
+        aba_por_tecnico(writer, "Por técnico", resumo, detalhe)
+        aba_por_dia(writer, "Por dia", por_dia)
+        aba_comparacao(writer, comparacao, resumos)
 
 
 # ---------------------------------------------------------------------------
@@ -366,12 +405,12 @@ def gerar_programacao(caminho, rotulo, inicio, comparacao, versoes, nao_programa
 # ---------------------------------------------------------------------------
 
 def gerar_relatorio(caminho, semana, serie, ranking, periodo, backlog_resumo, backlog_lista,
-                    preventivas_horas, preventivas_lista, problemas, log, diagnostico, totais):
-    """Cria o arquivo Excel com as 6 abas."""
+                    preventivas_horas, preventivas_lista, problemas, problemas_semana, log, diagnostico, totais):
+    """Cria o arquivo Excel com as 7 abas."""
     with pd.ExcelWriter(caminho, engine="openpyxl") as writer:
         aba_resumo(writer, semana, serie)
         aba_equipamentos(writer, ranking, periodo)
         aba_backlog(writer, backlog_resumo, backlog_lista, semana["fim"])
         aba_preventivas(writer, preventivas_horas, preventivas_lista, semana["fim"])
-        aba_qualidade(writer, problemas)
+        aba_qualidade(writer, problemas, problemas_semana)
         aba_log(writer, log, diagnostico, totais)

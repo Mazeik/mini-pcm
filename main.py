@@ -1,13 +1,18 @@
 """
-Mini-PCM, Fase 1: robô do relatório semanal.
+Mini-PCM: a rotina semanal do programador de PCM em um comando.
 
-Fluxo: ler -> limpar -> calcular -> gerar Excel.
+Fluxo: ler -> limpar -> indicadores -> preventivas -> programação -> Excel.
+Entrega ao programador:
+  - saidas/programacao_AAAA-SS.xlsx: a semana montada e a aba "Para decidir";
+  - saidas/relatorio_pcm_AAAA-SS.xlsx: indicadores, backlog, preventivas e qualidade dos dados;
+  - saidas/preventivas_para_abrir_AAAA-SS.csv: OS de preventiva para abrir no sistema.
 
 Como rodar, na pasta do projeto:
     python main.py
 """
 
 import json
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
@@ -22,6 +27,25 @@ SAIDAS = RAIZ / "saidas"
 # Formato de gravação igual ao dos dados brutos (abre direto no Excel em português)
 FORMATO_CSV = {"sep": ";", "decimal": ",", "encoding": "utf-8-sig", "index": False,
                "date_format": "%Y-%m-%d %H:%M"}
+
+# Versão da programação entregue ao programador (a outra aparece só na aba Comparação).
+# Otimização: encaixa mais horas e devolve menos OS para ele decidir.
+VERSAO_RECOMENDADA = "Otimização"
+
+
+def salvar(gravar, caminho):
+    """Grava o arquivo. Se ele estiver aberto no Excel, grava com outro nome e avisa.
+
+    Sem isso, um relatório esquecido aberto derruba a execução semanal inteira.
+    """
+    try:
+        gravar(caminho)
+        return caminho
+    except PermissionError:
+        alternativo = caminho.with_name(f"{caminho.stem}_{datetime.now():%Hh%M}{caminho.suffix}")
+        gravar(alternativo)
+        print(f"AVISO: {caminho.name} está aberto (provavelmente no Excel). Salvo como {alternativo.name}.")
+        return alternativo
 
 
 def comparar_com_gabarito(por_tipo):
@@ -51,13 +75,13 @@ def main():
 
     # 2. Limpar
     tratada, removidas, log = limpeza.limpar_os(os_bruta, equipamentos["tag"])
-    tratada.to_csv(TRATADOS / "ordens_servico_tratadas.csv", **FORMATO_CSV)
-    log.to_csv(TRATADOS / "log_limpeza.csv", **FORMATO_CSV)
+    salvar(lambda c: tratada.to_csv(c, **FORMATO_CSV), TRATADOS / "ordens_servico_tratadas.csv")
+    salvar(lambda c: log.to_csv(c, **FORMATO_CSV), TRATADOS / "log_limpeza.csv")
     totais = (f"Entrada: {len(os_bruta)} linhas. Saída: {len(tratada)} linhas. "
               f"Diferença: {len(removidas)} OS duplicadas removidas.")
     print("Limpeza -> " + totais)
 
-    # 3. Calcular
+    # 3. Indicadores da última semana completa
     capacidade = tecnicos["horas_semana"].sum()
     capacidade_por_esp = tecnicos.groupby("especialidade")["horas_semana"].sum()
     fim_semana = indicadores.fim_da_ultima_semana(tratada)
@@ -75,65 +99,86 @@ def main():
     backlog_lista = indicadores.lista_backlog(tratada, fim_semana)
     backlog_resumo = indicadores.backlog_por_especialidade(backlog_lista, capacidade_por_esp)
     problemas = limpeza.problemas_para_correcao(tratada, removidas)
+    problemas_semana = limpeza.problemas_novos(problemas, inicio_semana, fim_semana)
 
-    # Fase 2: preventivas da próxima semana (a que começa no momento da 'foto')
+    # 4. Preventivas da próxima semana (a que começa no momento da 'foto')
     prev_lista = preventivas.lista_da_semana(plano, tratada, fim_semana)
     prev_horas = preventivas.horas_por_especialidade(prev_lista, capacidade_por_esp)
     prev_abrir = preventivas.os_para_abrir(prev_lista, fim_semana)
     rotulo_proxima = indicadores.rotulo_semana(fim_semana)
-    prev_abrir.to_csv(SAIDAS / f"preventivas_para_abrir_{rotulo_proxima}.csv", **FORMATO_CSV)
-    print(f"Preventivas da semana {rotulo_proxima}: "
-          f"{(prev_lista['situacao'] == 'Atrasada').sum()} atrasadas, "
-          f"{(prev_lista['situacao'] == 'Vencendo').sum()} vencendo, "
-          f"{len(prev_abrir)} OS novas para abrir.")
+    caminho_prev = salvar(lambda c: prev_abrir.to_csv(c, **FORMATO_CSV),
+                          SAIDAS / f"preventivas_para_abrir_{rotulo_proxima}.csv")
 
-    # Fase 3: programação da próxima semana, nas duas versões
+    # 5. Programação da próxima semana: as duas versões, conferidas
     candidatas = programacao.montar_candidatas(tratada, prev_abrir, equipamentos, fim_semana)
     capacidade_tec = programacao.capacidade_dos_tecnicos(tecnicos)
     resultados = {
         "Regra simples": programacao.programar_por_regra(candidatas, capacidade_tec),
         "Otimização": programacao.programar_otimizado(candidatas, capacidade_tec),
     }
-    versoes, nao_programadas = {}, []
-    for (nome, (alocadas, nao)), sigla in zip(resultados.items(), ["V1", "V2"]):
-        problemas_prog = programacao.verificar_restricoes(alocadas, candidatas, capacidade_tec)
-        if problemas_prog:
-            raise ValueError(f"{nome} violou restrições: {problemas_prog}")
+    for nome, (alocadas, _) in resultados.items():
+        violacoes = programacao.verificar_restricoes(alocadas, candidatas, capacidade_tec)
+        if violacoes:
+            raise ValueError(f"{nome} violou restrições: {violacoes}")
+
+    resumos = {}
+    for nome, (alocadas, _) in resultados.items():
         detalhe = programacao.detalhar(alocadas, candidatas, capacidade_tec)
-        versoes[sigla] = (programacao.resumo_por_tecnico(detalhe, capacidade_tec), detalhe,
-                          programacao.distribuir_por_dia(detalhe, capacidade_tec, fim_semana))
-        nao_programadas.append(nao.merge(candidatas, on="numero_os").assign(versao=nome))
-    colunas_nao = ["versao", "numero_os", "tag", "tipo", "prioridade", "criticidade", "especialidade",
-                   "horas_estimadas", "valor", "motivo"]
+        resumos[nome] = programacao.resumo_por_tecnico(detalhe, capacidade_tec)
+
+    alocadas, nao_programadas = resultados[VERSAO_RECOMENDADA]
+    detalhe = programacao.detalhar(alocadas, candidatas, capacidade_tec)
+    por_dia = programacao.distribuir_por_dia(detalhe, capacidade_tec, fim_semana)
+    avisos = programacao.avisos_de_data(por_dia, candidatas)
+    decisoes = programacao.para_decidir(candidatas, nao_programadas, avisos)
+    outros = pd.DataFrame([{"assunto": "Corrigir dados no sistema de origem",
+                            "quantidade": len(problemas_semana),
+                            "onde_ver": f"relatorio_pcm_{rotulo}.xlsx, aba Qualidade dos dados"}])
     comparacao_prog = programacao.comparar_versoes(candidatas, resultados)
-    caminho_prog = SAIDAS / f"programacao_{rotulo_proxima}.xlsx"
-    relatorio.gerar_programacao(caminho_prog, rotulo_proxima, fim_semana, comparacao_prog, versoes,
-                                pd.concat(nao_programadas)[colunas_nao])
-    print(f"\nProgramação salva em: {caminho_prog} (restrições conferidas: nenhuma violação)")
-    print(comparacao_prog.to_string(index=False))
 
-    # 4. Gerar o Excel
-    caminho = SAIDAS / f"relatorio_pcm_{rotulo}.xlsx"
-    relatorio.gerar_relatorio(
-        caminho,
-        semana={"rotulo": rotulo, "inicio": inicio_semana, "fim": fim_semana},
-        serie=serie,
-        ranking=ranking,
-        periodo=(inicio_hist, fim_semana),
-        backlog_resumo=backlog_resumo,
-        backlog_lista=backlog_lista,
-        preventivas_horas=prev_horas,
-        preventivas_lista=prev_lista,
-        problemas=problemas,
-        log=log,
-        diagnostico=diagnostico,
-        totais=totais,
-    )
-    print(f"Relatório salvo em: {caminho}")
+    caminho_prog = salvar(
+        lambda c: relatorio.gerar_programacao(c, rotulo_proxima, fim_semana, VERSAO_RECOMENDADA, decisoes,
+                                              outros, resumos[VERSAO_RECOMENDADA], detalhe, por_dia,
+                                              comparacao_prog, resumos),
+        SAIDAS / f"programacao_{rotulo_proxima}.xlsx")
 
-    # 5. Conferir com o gabarito
+    # 6. Relatório da semana
+    caminho_rel = salvar(
+        lambda c: relatorio.gerar_relatorio(
+            c,
+            semana={"rotulo": rotulo, "inicio": inicio_semana, "fim": fim_semana},
+            serie=serie,
+            ranking=ranking,
+            periodo=(inicio_hist, fim_semana),
+            backlog_resumo=backlog_resumo,
+            backlog_lista=backlog_lista,
+            preventivas_horas=prev_horas,
+            preventivas_lista=prev_lista,
+            problemas=problemas,
+            problemas_semana=problemas_semana,
+            log=log,
+            diagnostico=diagnostico,
+            totais=totais,
+        ),
+        SAIDAS / f"relatorio_pcm_{rotulo}.xlsx")
+
+    # 7. Resumo para o programador
+    programadas = candidatas[candidatas["numero_os"].isin(alocadas["numero_os"])]
+    print(f"\n=== Para o programador: semana {rotulo_proxima} ===")
+    print(f"Programação pronta ({VERSAO_RECOMENDADA}): {len(programadas)} OS, "
+          f"{programadas['horas_estimadas'].sum():.1f} h, sem violar restrições.")
+    print(f"Itens para decidir: {len(decisoes)} (aba 'Para decidir' de {caminho_prog.name}).")
+    for assunto, quantidade in decisoes["assunto"].value_counts(sort=False).items():
+        print(f"  - {assunto}: {quantidade}")
+    print(f"  - Corrigir dados no sistema de origem: {len(problemas_semana)}")
+    print(f"Preventivas para abrir: {len(prev_abrir)} ({caminho_prev.name}).")
+    print(f"Indicadores da semana {rotulo}: {caminho_rel.name}.")
+
+    # 8. Conferência técnica (para quem desenvolve, não para o programador)
     comparacao = comparar_com_gabarito(por_tipo)
-    comparacao.to_csv(SAIDAS / "comparacao_gabarito.csv", **FORMATO_CSV)
+    salvar(lambda c: comparacao.to_csv(c, **FORMATO_CSV), SAIDAS / "comparacao_gabarito.csv")
+    print("\n--- Conferência técnica ---")
+    print(comparacao_prog.to_string(index=False))
     print("\nMTBF e MTTR calculados x gabarito (histórico completo):")
     print(comparacao.to_string(index=False))
 
