@@ -12,7 +12,7 @@ def montar_candidatas(linhas):
     """Candidatas prontas, com o valor calculado pelos pesos do módulo."""
     padrao = {"tag": "B-101", "tipo": "Corretiva", "prioridade": 3, "criticidade": "B",
               "especialidade": "mecânica", "status": "Aberta", "idade_dias": 0,
-              "horas_estimadas": 1.0, "descricao": "teste"}
+              "horas_estimadas": 1.0, "descricao": "teste", "dia_fixo": float("nan"), "aviso_data": ""}
     tabela = pd.DataFrame([{**padrao, **linha} for linha in linhas])
     tabela["valor"] = (tabela["prioridade"].map(prog.PESO_PRIORIDADE)
                        * tabela["criticidade"].map(prog.PESO_CRITICIDADE))
@@ -32,10 +32,11 @@ def test_candidatas_excluem_aguardando_peca_e_incluem_novas():
         "status": ["Aberta", "Programada", "Em execução", "Aguardando peça", "Concluída", "Cancelada"],
         "tag": "B-101", "tipo": "Corretiva", "prioridade": 2, "especialidade": "mecânica",
         "descricao": "x", "horas_estimadas": 1.0,
-        "data_abertura": pd.Timestamp("2025-01-24 00:00"),
+        "data_abertura": pd.Timestamp("2025-01-24 00:00"), "data_programada": pd.NaT,
     })
     novas = pd.DataFrame({"tag": ["B-101"], "tipo": ["Preventiva"], "prioridade": [3],
-                          "especialidade": ["mecânica"], "descricao": ["prev"], "horas_estimadas": [2.0]})
+                          "especialidade": ["mecânica"], "descricao": ["prev"], "horas_estimadas": [2.0],
+                          "data_programada": [SEGUNDA + pd.Timedelta(hours=7)]})
     equipamentos = pd.DataFrame({"tag": ["B-101"], "criticidade": ["A"]})
 
     candidatas = prog.montar_candidatas(os_, novas, equipamentos, SEGUNDA).set_index("numero_os")
@@ -44,6 +45,72 @@ def test_candidatas_excluem_aguardando_peca_e_incluem_novas():
     assert candidatas.loc["1", "valor"] == 4 * 3        # prioridade 2 x criticidade A
     assert candidatas.loc["1", "idade_dias"] == 10      # de 24/01 a 03/02
     assert candidatas.loc["NOVA-1", "valor"] == 2 * 3   # prioridade 3 x criticidade A
+
+
+def test_dia_prometido_das_os_programadas():
+    # Semana começa na segunda 03/02/2025.
+    #   1: prometida para quarta 05/02 -> dia 2, sem aviso
+    #   2: prometida para 27/01 (já passou) -> segunda (dia 0), com aviso
+    #   3: prometida para domingo 09/02 -> sábado (dia 5), com aviso
+    #   4: Aberta, sem data -> a ferramenta escolhe (vazio)
+    candidatas = pd.DataFrame({
+        "status": ["Programada", "Programada", "Programada", "Aberta"],
+        "data_programada": pd.to_datetime(["2025-02-05 14:00", "2025-01-27 07:00", "2025-02-09 07:00", None]),
+    })
+    dia, aviso = prog.dia_prometido(candidatas, SEGUNDA)
+
+    assert list(dia[:3]) == [2, 0, 5]
+    assert pd.isna(dia[3])
+    assert aviso[0] == "" and aviso[3] == ""
+    assert "27/01" in aviso[1] and "segunda" in aviso[1]
+    assert "domingo" in aviso[2] and "sábado" in aviso[2]
+
+
+def test_os_prometida_entra_mesmo_valendo_menos():
+    # Técnico de 10 h. F foi prometida (vale 1, 6 h); A está solta e vale 24 (6 h).
+    # As duas não cabem juntas. Nas duas versões, a prometida é mantida e A fica de fora.
+    candidatas = montar_candidatas([
+        {"numero_os": "F", "prioridade": 4, "criticidade": "C", "horas_estimadas": 6, "dia_fixo": 0},
+        {"numero_os": "A", "prioridade": 1, "criticidade": "A", "horas_estimadas": 6},
+    ])
+    tecnicos = montar_tecnicos([{"id_tecnico": "T01"}])
+
+    for programar in (prog.programar_por_regra, prog.programar_otimizado):
+        alocadas, nao = programar(candidatas, tecnicos)
+        assert list(alocadas["numero_os"]) == ["F"]
+        assert list(nao["numero_os"]) == ["A"]
+
+
+def test_encaixar_adianta_quando_nao_cabe_ate_sabado():
+    # Grade de 35,2 h: 6,4 h por dia e 3,2 h no sábado.
+    # 5 h prometidas para sábado: 3,2 h no sábado e 1,8 h na sexta.
+    livre = prog.grade_vazia(35.2)
+    pedacos = prog.encaixar(livre, 5, dia_inicial=5)
+
+    assert [d for d, _ in pedacos] == [4, 5]
+    assert [h for _, h in pedacos] == pytest.approx([1.8, 3.2])
+    assert prog.encaixar(livre, 100) is None   # não cabe na semana
+
+
+def test_distribuir_poe_prometida_no_dia_e_avisa_quando_adianta():
+    # Técnico de 35,2 h.
+    #   P (3 h) prometida para quarta: fica na quarta.
+    #   S (5 h) prometida para sábado: 3,2 h no sábado + 1,8 h na sexta -> aviso de adiantada.
+    #   L (10 h) solta: ocupa os primeiros horários livres, 6,4 h na segunda e 3,6 h na terça.
+    detalhe = pd.DataFrame({
+        "id_tecnico": "T01", "numero_os": ["L", "P", "S"], "tag": "B-101",
+        "horas_estimadas": [10.0, 3.0, 5.0], "descricao": "x", "dia_fixo": [float("nan"), 2, 5],
+    })
+    tecnicos = montar_tecnicos([{"id_tecnico": "T01", "capacidade_h": 35.2}])
+    por_dia = prog.distribuir_por_dia(detalhe, tecnicos, SEGUNDA)
+
+    obtido = list(zip(por_dia["dia"], por_dia["numero_os"]))
+    assert obtido == [("Seg", "L"), ("Ter", "L"), ("Qua", "P"), ("Sex", "S"), ("Sáb", "S")]
+
+    candidatas = montar_candidatas([{"numero_os": n} for n in ["L", "P", "S"]])
+    avisos = prog.avisos_de_data(por_dia, candidatas).set_index("numero_os")["detalhe"]
+    assert list(avisos.index) == ["S"]
+    assert avisos["S"].startswith("adiantada para 07/02")
 
 
 def test_regra_atende_primeiro_a_prioridade():
@@ -153,7 +220,7 @@ def test_distribuir_por_dia():
     # OS 2 (3 h): 2,8 h na terça (completa o dia) e 0,2 h na quarta.
     detalhe = pd.DataFrame({
         "id_tecnico": ["T01", "T01"], "numero_os": ["1", "2"], "tag": "B-101",
-        "horas_estimadas": [10.0, 3.0], "descricao": "x",
+        "horas_estimadas": [10.0, 3.0], "descricao": "x", "dia_fixo": float("nan"),
     })
     tecnicos = montar_tecnicos([{"id_tecnico": "T01", "capacidade_h": 35.2}])
     por_dia = prog.distribuir_por_dia(detalhe, tecnicos, SEGUNDA)
