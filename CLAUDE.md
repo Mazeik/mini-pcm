@@ -272,3 +272,10 @@ Anotar aqui toda decisão de regra de negócio tomada durante o projeto (data, d
 | 2026-12-18 | Plano com OS de preventiva já aberta **entra na lista** (com o nº da OS) e nas horas, mas **não** vai para o CSV de OS a abrir. | Mostra toda a carga sem criar OS duplicada. |
 | 2026-12-18 | Plano sem nenhuma execução registrada aparece como "Sem execução registrada" e conta como atrasado nas horas. | Não há como calcular o vencimento; precisa de atenção. |
 | 2026-12-18 | No CSV de OS a abrir, atrasada é programada para o 1º dia da semana às 7h; vencendo, para o dia do vencimento às 7h. | Atrasada deve ser feita o quanto antes. |
+| 2026-12-18 | Valor da OS (Fase 3) = peso da prioridade (P1=8, P2=4, P3=2, P4=1) × peso da criticidade (A=3, B=2, C=1). | Simples de explicar; a urgência pesa mais que o equipamento. |
+| 2026-12-18 | Capacidade programável = **80%** das horas semanais de cada técnico (35,2 h); 20% de reserva. | Prática de PCM: deixar espaço para as emergências da semana. |
+| 2026-12-18 | Uma OS vai para **um técnico só**; OS maior que a semana de um técnico fica fora, com o motivo "dividir em etapas". | Programação mais fácil de ler e de executar. |
+| 2026-12-18 | Candidatas: OS Aberta, Programada ou Em execução (horas estimadas inteiras) + preventivas novas da Fase 2. Aguardando peça fica fora. | Restrição da seção 8; não há registro de horas já gastas nas OS em execução. |
+| 2026-12-18 | Versão 1: entre os técnicos da especialidade, a OS vai para o que tem **mais horas livres**; empate fica com o primeiro da lista. | Equilibra a carga da equipe. |
+| 2026-12-18 | Distribuição por dia: jornada de 8 h de segunda a sexta e 4 h no sábado (× 80%); as OS entram em ordem e podem continuar no dia seguinte. O turno do técnico não é usado. | 44 h em 6 dias, como na planta; turno não muda a alocação semanal. |
+| 2026-12-18 | `pulp` fixado em versão 2.x (`pulp<3`). | A 2.x já traz o solver CBC; as versões novas exigem instalar outra biblioteca de solver. |
