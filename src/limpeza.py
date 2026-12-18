@@ -218,8 +218,18 @@ def problemas_para_correcao(tratada, removidas):
     duplicadas["detalhe"] = "linha repetida (removida na limpeza)"
     partes.append(duplicadas)
 
-    colunas = ["numero_os", "tag", "tipo", "status", "problema", "detalhe"]
+    colunas = ["numero_os", "tag", "tipo", "status", "data_abertura", "data_fim", "problema", "detalhe"]
     return pd.concat(partes)[colunas].sort_values(["problema", "numero_os"]).reset_index(drop=True)
+
+
+def problemas_novos(problemas, inicio, fim):
+    """Problemas de OS abertas ou concluídas na semana [inicio, fim).
+
+    São os que o programador ainda não viu: os anteriores já apareceram em relatórios passados.
+    """
+    abertas = (problemas["data_abertura"] >= inicio) & (problemas["data_abertura"] < fim)
+    concluidas = (problemas["data_fim"] >= inicio) & (problemas["data_fim"] < fim)
+    return problemas[abertas | concluidas].reset_index(drop=True)
 
 
 def detalhar(linhas, coluna):

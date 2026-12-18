@@ -56,3 +56,18 @@ def test_marcar_descricoes_inuteis():
     })
     resultado = limpeza.marcar_descricoes_inuteis(tabela, [])
     assert list(resultado["descricao_inutil"]) == [True, True, False, True]
+
+
+def test_problemas_novos_so_da_semana():
+    # Semana de 03/02 a 09/02/2025.
+    #   1: aberta na semana -> novo
+    #   2: aberta antes, concluída na semana -> novo
+    #   3: aberta e concluída antes -> já apareceu em relatório passado
+    #   4: aberta depois da semana -> fica para o próximo relatório
+    problemas = pd.DataFrame({
+        "numero_os": [1, 2, 3, 4],
+        "data_abertura": pd.to_datetime(["2025-02-04", "2025-01-20", "2025-01-10", "2025-02-10"]),
+        "data_fim": pd.to_datetime([None, "2025-02-08", "2025-01-12", None]),
+    })
+    novos = limpeza.problemas_novos(problemas, pd.Timestamp("2025-02-03"), pd.Timestamp("2025-02-10"))
+    assert list(novos["numero_os"]) == [1, 2]
