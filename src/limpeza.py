@@ -1,0 +1,236 @@
+"""
+Fase 1 do Mini-PCM: limpeza das ordens de serviço.
+
+Lê o CSV bruto, aplica as regras de limpeza e devolve:
+  - a tabela tratada (com colunas de marcação dos problemas),
+  - as linhas removidas (duplicadas),
+  - o log de limpeza (regra, ação, linhas afetadas, exemplos).
+
+Regra de ouro: nada em dados/brutos/ é alterado. Outliers são MARCADOS, nunca excluídos.
+"""
+
+import re
+import unicodedata
+
+import pandas as pd
+
+COLUNAS_DATA = ["data_abertura", "data_programada", "data_inicio", "data_fim"]
+
+# Mesmo formato usado pelo gerador (padrão do Excel em português)
+FORMATO_LEITURA = {"sep": ";", "decimal": ",", "encoding": "utf-8-sig"}
+FORMATO_DATA = "%Y-%m-%d %H:%M"
+
+# horas_reais acima de 5 vezes a estimativa é considerado absurdo
+LIMITE_HORAS = 5
+
+# Descrições que não dizem nada (já sem acento e em minúsculas)
+DESCRICOES_GENERICAS = {"feito", "ok", "manutencao", "realizado", "servico executado", "executado", "concluido"}
+
+# Colunas de marcação criadas pela limpeza: (coluna, nome do problema na aba Qualidade)
+MARCACOES = [
+    ("tag_corrigida", "TAG fora do padrão"),
+    ("tag_desconhecida", "TAG não existe no cadastro"),
+    ("datas_invertidas", "Data de fim antes do início"),
+    ("horas_absurdas", "Horas reais absurdas"),
+    ("horas_vazias", "OS concluída sem horas reais"),
+    ("descricao_inutil", "Descrição sem informação"),
+]
+
+
+# ---------------------------------------------------------------------------
+# Leitura e diagnóstico
+# ---------------------------------------------------------------------------
+
+def ler_csv(caminho, colunas_data=None):
+    """Lê um CSV do projeto e converte as colunas de data informadas."""
+    tabela = pd.read_csv(caminho, **FORMATO_LEITURA)
+    for coluna in colunas_data or []:
+        tabela[coluna] = pd.to_datetime(tabela[coluna], format=FORMATO_DATA)
+    return tabela
+
+
+def diagnosticar(tabela):
+    """Retrato da tabela antes da limpeza: tipo e vazios de cada coluna."""
+    diagnostico = pd.DataFrame({
+        "coluna": tabela.columns,
+        "tipo": [str(t) for t in tabela.dtypes],
+        "vazios": tabela.isna().sum().to_numpy(),
+    })
+    diagnostico["pct_vazios"] = diagnostico["vazios"] / len(tabela)
+    return diagnostico
+
+
+# ---------------------------------------------------------------------------
+# Apoio ao log
+# ---------------------------------------------------------------------------
+
+def registrar(log, regra, acao, linhas_afetadas, exemplos=""):
+    """Acrescenta uma linha ao log de limpeza."""
+    log.append({
+        "regra": regra,
+        "acao": acao,
+        "linhas_afetadas": int(linhas_afetadas),
+        "exemplos": exemplos,
+    })
+
+
+def listar_os(tabela, mascara, quantidade=5):
+    """Texto com os primeiros números de OS afetados, para o log."""
+    numeros = tabela.loc[mascara, "numero_os"].head(quantidade).astype(str)
+    return ", ".join(numeros)
+
+
+def normalizar_texto(texto):
+    """Minúsculas, sem acento, sem pontuação e sem espaços repetidos."""
+    texto = unicodedata.normalize("NFKD", str(texto))
+    texto = "".join(letra for letra in texto if not unicodedata.combining(letra))
+    texto = re.sub(r"[^\w\s]", "", texto.lower())
+    return " ".join(texto.split())
+
+
+# ---------------------------------------------------------------------------
+# Regras de limpeza (cada uma recebe a tabela e o log, e devolve a tabela)
+# ---------------------------------------------------------------------------
+
+def padronizar_tags(tabela, tags_validas, log):
+    """'b-101 ', 'B101', ' B-101' -> 'B-101'. Guarda a TAG original."""
+    tabela = tabela.copy()
+    tabela["tag_original"] = tabela["tag"]
+
+    # tira espaços, passa para maiúsculas e garante o hífen entre letras e números
+    limpa = tabela["tag"].str.strip().str.upper()
+    limpa = limpa.str.replace(r"^([A-Z]+)-?(\d+)$", r"\1-\2", regex=True)
+
+    tabela["tag_corrigida"] = limpa != tabela["tag"]
+    exemplos = [
+        f"'{antes}' -> '{depois}'"
+        for antes, depois in zip(tabela.loc[tabela["tag_corrigida"], "tag"].head(4),
+                                 limpa[tabela["tag_corrigida"]].head(4))
+    ]
+    tabela["tag"] = limpa
+    registrar(log, "Padronizar TAG (maiúsculas, sem espaços, com hífen)", "corrigida",
+              tabela["tag_corrigida"].sum(), "; ".join(exemplos))
+
+    tabela["tag_desconhecida"] = ~tabela["tag"].isin(tags_validas)
+    registrar(log, "TAG que não existe no cadastro de equipamentos", "marcada",
+              tabela["tag_desconhecida"].sum(), listar_os(tabela, tabela["tag_desconhecida"]))
+    return tabela
+
+
+def remover_duplicadas(tabela, log):
+    """Remove linhas idênticas (mantém a primeira). Devolve (tabela, removidas)."""
+    duplicada = tabela.duplicated(keep="first")
+    removidas = tabela[duplicada].copy()
+    tabela = tabela[~duplicada].copy()
+    registrar(log, "OS duplicada (linha idêntica a outra)", "removida",
+              len(removidas), ", ".join(removidas["numero_os"].head(5).astype(str)))
+
+    # Conferência: depois disso, cada número de OS deve aparecer uma vez só
+    repetido = tabela["numero_os"].duplicated(keep=False)
+    registrar(log, "Número de OS repetido com conteúdo diferente", "marcada",
+              repetido.sum(), listar_os(tabela, repetido))
+    tabela["numero_os_repetido"] = repetido
+    return tabela, removidas
+
+
+def corrigir_datas_invertidas(tabela, log):
+    """data_fim antes de data_inicio: as duas foram digitadas trocadas."""
+    tabela = tabela.copy()
+    invertida = tabela["data_fim"] < tabela["data_inicio"]
+    inicio_digitado = tabela.loc[invertida, "data_inicio"].to_numpy()
+    tabela.loc[invertida, "data_inicio"] = tabela.loc[invertida, "data_fim"].to_numpy()
+    tabela.loc[invertida, "data_fim"] = inicio_digitado
+    tabela["datas_invertidas"] = invertida
+    registrar(log, "Data de fim antes da data de início", "corrigida (datas trocadas de volta)",
+              invertida.sum(), listar_os(tabela, invertida))
+    return tabela
+
+
+def marcar_horas_absurdas(tabela, log):
+    tabela = tabela.copy()
+    absurda = tabela["horas_reais"] > LIMITE_HORAS * tabela["horas_estimadas"]
+    tabela["horas_absurdas"] = absurda
+    exemplos = [
+        f"OS {n}: {r:g} h reais x {e:g} h estimadas"
+        for n, r, e in tabela.loc[absurda, ["numero_os", "horas_reais", "horas_estimadas"]].head(3).itertuples(index=False)
+    ]
+    registrar(log, f"Horas reais acima de {LIMITE_HORAS}x as estimadas", "marcada",
+              absurda.sum(), "; ".join(exemplos))
+    return tabela
+
+
+def marcar_horas_vazias(tabela, log):
+    tabela = tabela.copy()
+    vazia = (tabela["status"] == "Concluída") & tabela["horas_reais"].isna()
+    tabela["horas_vazias"] = vazia
+    registrar(log, "OS concluída sem horas reais", "marcada", vazia.sum(), listar_os(tabela, vazia))
+    return tabela
+
+
+def marcar_descricoes_inuteis(tabela, log):
+    tabela = tabela.copy()
+    normalizada = tabela["descricao"].map(normalizar_texto)
+    inutil = normalizada.isin(DESCRICOES_GENERICAS) | (normalizada.str.len() < 5)
+    tabela["descricao_inutil"] = inutil
+    exemplos = tabela.loc[inutil, "descricao"].drop_duplicates().head(5)
+    registrar(log, "Descrição sem informação ('feito', 'ok'...)", "marcada",
+              inutil.sum(), ", ".join(f"'{d}'" for d in exemplos))
+    return tabela
+
+
+# ---------------------------------------------------------------------------
+# Fluxo completo
+# ---------------------------------------------------------------------------
+
+def limpar_os(tabela, tags_validas):
+    """Aplica todas as regras, na ordem. Devolve (tratada, removidas, log)."""
+    log = []
+    linhas_entrada = len(tabela)
+
+    tabela = padronizar_tags(tabela, tags_validas, log)
+    tabela, removidas = remover_duplicadas(tabela, log)
+    tabela = corrigir_datas_invertidas(tabela, log)
+    tabela = marcar_horas_absurdas(tabela, log)
+    tabela = marcar_horas_vazias(tabela, log)
+    tabela = marcar_descricoes_inuteis(tabela, log)
+
+    # Conferência de totais: entrada = saída + removidas
+    linhas_saida = len(tabela)
+    if linhas_entrada != linhas_saida + len(removidas):
+        raise ValueError("Total não bate: entrada diferente de saída + removidas")
+    registrar(log, "Conferência de totais", "conferida", linhas_saida,
+              f"entrada {linhas_entrada} = saída {linhas_saida} + removidas {len(removidas)}")
+
+    return tabela.reset_index(drop=True), removidas, pd.DataFrame(log)
+
+
+def problemas_para_correcao(tratada, removidas):
+    """Lista, OS a OS, o que precisa ser corrigido no sistema de origem."""
+    partes = []
+    for coluna, problema in MARCACOES:
+        linhas = tratada[tratada[coluna]].copy()
+        linhas["problema"] = problema
+        linhas["detalhe"] = detalhar(linhas, coluna)
+        partes.append(linhas)
+
+    duplicadas = removidas.copy()
+    duplicadas["problema"] = "OS duplicada"
+    duplicadas["detalhe"] = "linha repetida (removida na limpeza)"
+    partes.append(duplicadas)
+
+    colunas = ["numero_os", "tag", "tipo", "status", "problema", "detalhe"]
+    return pd.concat(partes)[colunas].sort_values(["problema", "numero_os"]).reset_index(drop=True)
+
+
+def detalhar(linhas, coluna):
+    """Texto curto explicando o problema de cada linha."""
+    if coluna in ("tag_corrigida", "tag_desconhecida"):
+        return "digitada como '" + linhas["tag_original"] + "'"
+    if coluna == "datas_invertidas":
+        return "início e fim estavam trocados (corrigido)"
+    if coluna == "horas_absurdas":
+        return (linhas["horas_reais"].map("{:g}".format) + " h reais x "
+                + linhas["horas_estimadas"].map("{:g}".format) + " h estimadas")
+    if coluna == "horas_vazias":
+        return "preencher horas reais"
+    return "'" + linhas["descricao"] + "'"
