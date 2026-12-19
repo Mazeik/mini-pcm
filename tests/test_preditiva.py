@@ -57,3 +57,14 @@ def test_arvore_aprende_regra_simples_e_avalia():
     assert (resultado["alarmes"], resultado["alarmes_falsos"]) == (2, 1)
     assert resultado["pct_falhas_pegas"] == 0.5
     assert resultado["pct_alarmes_certos"] == 0.5
+
+
+def test_peso_extra_pega_mais_falhas_mas_gera_mais_alarmes_falsos():
+    # É a razão de a versão entregue não usar peso extra; o número do README sai daqui.
+    dados = pr.criar_variaveis(pr.marcar_inconsistencias(pr.ler_ai4i()))
+    treino, teste = pr.separar(dados)
+    variaveis = pr.VARIAVEIS_ORIGINAIS + pr.VARIAVEIS_ENGENHARIA
+    sem_peso = pr.avaliar(pr.treinar(treino, variaveis), teste, variaveis)
+    com_peso = pr.avaliar(pr.treinar(treino, variaveis, peso_nas_falhas=True), teste, variaveis)
+    assert com_peso["falhas_pegas"] >= sem_peso["falhas_pegas"]
+    assert com_peso["alarmes_falsos"] > sem_peso["alarmes_falsos"]

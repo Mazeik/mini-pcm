@@ -107,13 +107,15 @@ def separar(dados):
 # Modelo
 # ---------------------------------------------------------------------------
 
-def treinar(treino, variaveis, profundidade=PROFUNDIDADE):
-    """Árvore de decisão sem peso extra para as falhas.
+def treinar(treino, variaveis, profundidade=PROFUNDIDADE, peso_nas_falhas=False):
+    """Árvore de decisão. Por padrão, sem peso extra para as falhas.
 
-    Com peso extra ela pegaria um pouco mais de falhas, mas daria dezenas de
-    alarmes falsos: cada um seria uma inspeção que o programador programa à toa.
+    Com peso extra (peso_nas_falhas=True, que equilibra as duas classes) ela pega um pouco mais de
+    falhas, mas dá muito mais alarmes falsos: cada um seria uma inspeção que o programador programa
+    à toa. A comparação é calculada em main() e vai para o Excel; não é um número solto.
     """
-    modelo = DecisionTreeClassifier(max_depth=profundidade, random_state=SEMENTE)
+    pesos = "balanced" if peso_nas_falhas else None
+    modelo = DecisionTreeClassifier(max_depth=profundidade, class_weight=pesos, random_state=SEMENTE)
     return modelo.fit(treino[variaveis], treino["falha"])
 
 
@@ -242,6 +244,11 @@ def main():
         modelo = treinar(treino, variaveis)
         modelos[nome] = (modelo, variaveis)
         resultados.append({"versao": nome, **avaliar(modelo, teste, variaveis)})
+    # Comparação para a decisão de não usar peso extra: mesma versão, com as falhas pesando mais
+    com_peso = "Leituras + engenharia, com peso extra nas falhas (não usada)"
+    modelo_pesado = treinar(treino, versoes["Leituras + variáveis de engenharia"], peso_nas_falhas=True)
+    resultados.append({"versao": com_peso,
+                       **avaliar(modelo_pesado, teste, versoes["Leituras + variáveis de engenharia"])})
     resultados = pd.DataFrame(resultados)
 
     # A versão entregue é a com variáveis de engenharia
