@@ -285,6 +285,27 @@ def comparar_com_gabarito(classificadas, gabarito):
     return pd.DataFrame(linhas), erros
 
 
+def conferir_frases_novas(caminho):
+    """Acerto em frases escritas à mão, fora do dicionário (a medida de generalização).
+
+    O arquivo tem as colunas descricao, componente, problema e acao (veja tests/dados/LEIA-ME.md).
+    Devolve (tabela de acerto, frases erradas), ou None se o arquivo não tiver nenhuma frase.
+    """
+    frases = pd.read_csv(caminho, sep=";", encoding="utf-8-sig").fillna(SEM_INFORMACAO)
+    if frases.empty:
+        return None
+    previstas = pd.DataFrame([classificar(d) for d in frases["descricao"]])
+    certo = {campo: previstas[campo].to_numpy() == frases[campo].to_numpy()
+             for campo in ["componente", "problema", "acao"]}
+    certo["os três campos"] = certo["componente"] & certo["problema"] & certo["acao"]
+    acerto = pd.DataFrame([{"campo": campo, "frases": len(frases), "acertos": int(valor.sum()),
+                            "acerto": valor.mean()} for campo, valor in certo.items()])
+    erros = frases[~certo["os três campos"]].copy()
+    for campo in ["componente", "problema", "acao"]:
+        erros[f"{campo}_previsto"] = previstas.loc[erros.index, campo]
+    return acerto, erros
+
+
 # ---------------------------------------------------------------------------
 # O que mais quebra: o resumo que o programador usa
 # ---------------------------------------------------------------------------

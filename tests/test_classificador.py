@@ -1,5 +1,7 @@
 """Testes do classificador de texto das OS: cada caso foi conferido à mão."""
 
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
@@ -99,3 +101,42 @@ def test_o_que_mais_quebra():
     assert tabela.iloc[1]["repetida"] == "Não"
     assert len(tabela) == 2
     assert sem_componente == 1
+
+
+# ---------------------------------------------------------------------------
+# Frases novas, escritas à mão (medida de generalização)
+# ---------------------------------------------------------------------------
+
+def test_conferir_frases_novas_calcula_o_acerto(tmp_path):
+    # Duas frases: na primeira a resposta é a que o classificador dá; na segunda, uma errada de propósito.
+    frase_certa = "bomba B-101 vazando no selo, trocado selo mecanico"
+    previsto = cl.classificar(frase_certa)
+    arquivo = tmp_path / "frases.csv"
+    pd.DataFrame([
+        {"descricao": frase_certa, **previsto},
+        {"descricao": frase_certa, "componente": "componente que nao existe",
+         "problema": previsto["problema"], "acao": previsto["acao"]},
+    ]).to_csv(arquivo, sep=";", index=False, encoding="utf-8-sig")
+
+    acerto, erros = cl.conferir_frases_novas(arquivo)
+    por_campo = acerto.set_index("campo")
+    assert por_campo.loc["componente", "acerto"] == pytest.approx(0.5)
+    assert por_campo.loc["problema", "acerto"] == pytest.approx(1.0)
+    assert por_campo.loc["os três campos", "acertos"] == 1
+    assert len(erros) == 1
+
+
+def test_arquivo_de_frases_novas_vazio_nao_tem_medida(tmp_path):
+    arquivo = tmp_path / "vazio.csv"
+    arquivo.write_text("descricao;componente;problema;acao\n", encoding="utf-8-sig")
+    assert cl.conferir_frases_novas(arquivo) is None
+
+
+def test_frases_novas_do_projeto():
+    # Quando o John preencher tests/dados/frases_novas.csv, este teste mostra o acerto (sem exigir um valor).
+    resultado = cl.conferir_frases_novas(Path(__file__).parent / "dados" / "frases_novas.csv")
+    if resultado is None:
+        pytest.skip("tests/dados/frases_novas.csv está vazio: ainda não há medida em texto novo")
+    acerto, _ = resultado
+    print("\n", acerto.to_string(index=False))
+    assert acerto["frases"].iloc[0] >= 1
