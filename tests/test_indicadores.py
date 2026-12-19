@@ -238,3 +238,24 @@ def test_fim_da_ultima_semana_e_rotulo():
     fim = ind.fim_da_ultima_semana(os_)
     assert fim == pd.Timestamp("2025-01-13 00:00")
     assert ind.rotulo_semana(fim - pd.Timedelta(days=7)) == "2025-02"
+
+
+# ---------------------------------------------------------------------------
+# Base do MTBF (poucas falhas)
+# ---------------------------------------------------------------------------
+
+def test_base_do_mtbf():
+    # 0 falhas: sem falhas ; 1 a 9: pouco confiável ; 10 ou mais: ok
+    falhas = pd.Series([0, 1, 9, 10, 25])
+    assert list(ind.base_do_mtbf(falhas)) == [
+        ind.BASE_SEM_FALHAS, ind.BASE_POUCAS_FALHAS, ind.BASE_POUCAS_FALHAS,
+        ind.BASE_CONFIAVEL, ind.BASE_CONFIAVEL,
+    ]
+
+
+def test_tabela_por_equipamento_traz_a_base_do_mtbf():
+    os_ = montar_os([{"parada_equipamento": "S", "tempo_parado_h": 2.0,
+                      "data_abertura": T0 + pd.Timedelta(days=1, hours=8)}])
+    tabela = ind.indicadores_por_equipamento(os_, EQUIPAMENTOS, T0, T0 + pd.Timedelta(days=7)).set_index("tag")
+    assert tabela.loc["B-101", "base_mtbf"] == ind.BASE_POUCAS_FALHAS   # 1 falha
+    assert tabela.loc["B-102", "base_mtbf"] == ind.BASE_SEM_FALHAS      # nenhuma

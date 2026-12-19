@@ -49,7 +49,14 @@ def salvar(gravar, caminho):
 
 
 def comparar_com_gabarito(por_tipo):
-    """Põe lado a lado o MTBF/MTTR calculado e o realizado do gabarito."""
+    """Põe lado a lado o MTBF/MTTR calculado e as duas referências do gabarito.
+
+    São duas conferências diferentes, e só a segunda diz se o indicador está certo:
+      - "realizado": o gerador calcula com a mesma fórmula, nos dados SEM defeitos. A diferença
+        pequena mostra que a limpeza não distorceu os dados; não prova que a fórmula é boa.
+      - "verdadeiro": o parâmetro que sorteou as falhas. A diferença mostra o erro de estimar o MTBF
+        com poucas falhas (por isso o limite de MINIMO_FALHAS_MTBF).
+    """
     with open(BRUTOS / "gabarito.json", encoding="utf-8") as arquivo:
         gabarito = json.load(arquivo)["por_tipo_de_equipamento"]
     comparacao = por_tipo[["tipo", "falhas", "mtbf_h", "mttr_h"]].copy()
@@ -58,6 +65,8 @@ def comparar_com_gabarito(por_tipo):
     comparacao["mtbf_verdadeiro"] = comparacao["tipo"].map(lambda t: gabarito[t]["mtbf_verdadeiro_h"])
     comparacao["dif_mtbf_%"] = (comparacao["mtbf_h"] / comparacao["mtbf_gabarito"] - 1) * 100
     comparacao["dif_mttr_%"] = (comparacao["mttr_h"] / comparacao["mttr_gabarito"] - 1) * 100
+    comparacao["dif_vs_verdadeiro_%"] = (comparacao["mtbf_h"] / comparacao["mtbf_verdadeiro"] - 1) * 100
+    comparacao["base_mtbf"] = indicadores.base_do_mtbf(comparacao["falhas"])
     return comparacao.round(2)
 
 
@@ -191,6 +200,8 @@ def main():
     print("\n--- Conferência técnica ---")
     print(comparacao_prog.to_string(index=False))
     print("\nMTBF e MTTR calculados x gabarito (histórico completo):")
+    print("  dif_mtbf_%: contra o que o gerador calculou nos dados limpos (prova que a limpeza não distorce).")
+    print("  dif_vs_verdadeiro_%: contra o parâmetro do sorteio (mostra o erro de estimar com poucas falhas).")
     print(comparacao.to_string(index=False))
 
     gabarito_texto = pd.read_csv(BRUTOS / "gabarito_descricoes.csv", sep=";", encoding="utf-8-sig")

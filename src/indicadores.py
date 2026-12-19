@@ -18,6 +18,13 @@ try:
 except ModuleNotFoundError:
     import calendario
 
+# MTBF com menos falhas que isto é pouco confiável: com poucas falhas, uma ou duas a mais ou a menos
+# mudam muito o resultado (no gabarito, a paletizadora, com 9 falhas, ficou 62% acima do valor verdadeiro).
+MINIMO_FALHAS_MTBF = 10
+BASE_SEM_FALHAS = "sem falhas"
+BASE_POUCAS_FALHAS = f"pouco confiável (menos de {MINIMO_FALHAS_MTBF} falhas)"
+BASE_CONFIAVEL = "ok"
+
 UMA_HORA = pd.Timedelta(hours=1)
 UMA_SEMANA = pd.Timedelta(days=7)
 
@@ -64,6 +71,12 @@ def tempo_parado_na_janela(falhas, fim):
     return calendario.horas_de_operacao_entre(falhas["data_abertura"], volta_a_operar)
 
 
+def base_do_mtbf(falhas):
+    """Diz se o MTBF tem falhas suficientes para ser levado a sério (aceita um número ou uma Series)."""
+    return np.where(falhas == 0, BASE_SEM_FALHAS,
+                    np.where(falhas < MINIMO_FALHAS_MTBF, BASE_POUCAS_FALHAS, BASE_CONFIAVEL))
+
+
 def indicadores_por_equipamento(os_, equipamentos, inicio, fim):
     """Tabela com falhas, tempo parado, MTBF, MTTR e disponibilidade de cada equipamento.
 
@@ -89,6 +102,7 @@ def indicadores_por_equipamento(os_, equipamentos, inicio, fim):
     tabela["mttr_h"] = (tabela["tempo_parado_h"] / tabela["falhas"]).where(tem_falha)
     # MTBF / (MTBF + MTTR) dá o mesmo que a conta abaixo, que vale também sem falha
     tabela["disponibilidade"] = (horas_periodo - tabela["tempo_parado_h"]) / horas_periodo
+    tabela["base_mtbf"] = base_do_mtbf(tabela["falhas"])
     return tabela
 
 

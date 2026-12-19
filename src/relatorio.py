@@ -15,6 +15,8 @@ from openpyxl.drawing.line import LineProperties
 from openpyxl.styles import Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
+from src import indicadores
+
 COR_DESTAQUE = "1F4E79"   # azul escuro: a única cor de destaque
 CINZA = "A6A6A6"
 CINZA_GRADE = "D9D9D9"
@@ -35,7 +37,7 @@ NOMES = {
     "perc_preventiva": "% preventiva", "aderencia_preventiva": "Aderência à preventiva",
     "cumprimento_programacao": "Cumprimento da programação",
     "posicao": "Posição", "tag": "TAG", "descricao": "Descrição", "tipo": "Tipo",
-    "criticidade": "Criticidade", "tempo_parado_h": "Tempo parado (h)",
+    "criticidade": "Criticidade", "tempo_parado_h": "Tempo parado (h)", "base_mtbf": "Base do MTBF",
     "numero_os": "Nº OS", "prioridade": "Prioridade", "especialidade": "Especialidade",
     "status": "Status", "data_abertura": "Abertura", "idade_dias": "Idade (dias)",
     "horas_estimadas": "Horas estimadas", "problema": "Problema", "detalhe": "Detalhe",
@@ -253,17 +255,20 @@ def aba_equipamentos(writer, ranking, periodo):
     tabela = ranking.sort_values(["disponibilidade", "falhas"], ascending=[True, False]).reset_index(drop=True)
     tabela.insert(0, "posicao", range(1, len(tabela) + 1))
     colunas = ["posicao", "tag", "descricao", "tipo", "criticidade", "falhas",
-               "mtbf_h", "mttr_h", "tempo_parado_h", "disponibilidade"]
+               "mtbf_h", "mttr_h", "tempo_parado_h", "disponibilidade", "base_mtbf"]
     tabela = tabela[colunas]
-    ultima = escrever_tabela(writer, aba, tabela, linha=4, titulo="Ranking por disponibilidade (pior primeiro)")
+    ultima = escrever_tabela(writer, aba, tabela, linha=5, titulo="Ranking por disponibilidade (pior primeiro)")
     ws = writer.sheets[aba]
     escrever_titulo(ws, 1, "Equipamentos", tamanho=14)
     escrever_nota(ws, 2, f"Período: {periodo[0]:%d/%m/%Y} a {periodo[1] - pd.Timedelta(days=1):%d/%m/%Y} "
-                         "(histórico completo). Falha = corretiva com parada.")
+                         "(histórico completo). Falha = corretiva com parada. "
+                         "Horas e tempo parado em horas de operação (segunda a sábado, 06h às 22h).")
+    escrever_nota(ws, 3, f"MTBF com menos de {indicadores.MINIMO_FALHAS_MTBF} falhas é pouco confiável: "
+                         "uma falha a mais ou a menos muda muito o número. Veja a coluna Base do MTBF.")
     # Gráfico dos 10 piores, pelo tempo parado, à direita da tabela
     grafico_barras(ws, "10 equipamentos com mais horas paradas", colunas.index("tag") + 1,
-                   colunas.index("tempo_parado_h") + 1, 4, min(4 + 10, ultima),
-                   f"{get_column_letter(len(colunas) + 2)}4")
+                   colunas.index("tempo_parado_h") + 1, 5, min(5 + 10, ultima),
+                   f"{get_column_letter(len(colunas) + 2)}5")
     ajustar_larguras(ws)
 
 
