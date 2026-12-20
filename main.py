@@ -8,9 +8,15 @@ Entrega ao programador:
   - saidas/preventivas_para_abrir_AAAA-SS.csv: OS de preventiva para abrir no sistema.
 
 Como rodar, na pasta do projeto:
-    python main.py
+    python main.py                     # foto = segunda-feira desta semana (uso real, agendado)
+    python main.py --foto 2026-12-14   # foto numa data escolhida (os dados sintéticos do repositório)
+
+A "foto" é a segunda-feira 00:00 do dia da exportação dos dados (ou antes dele).
+O relatório mostra a semana completa que termina na foto, e a programação é a
+da semana que começa nela.
 """
 
+import argparse
 import json
 from datetime import datetime
 from pathlib import Path
@@ -18,6 +24,7 @@ from pathlib import Path
 import pandas as pd
 
 from src import classificador, indicadores, limpeza, preventivas, programacao, relatorio
+from src.arquivos import salvar
 
 RAIZ = Path(__file__).resolve().parent
 BRUTOS = RAIZ / "dados" / "brutos"
@@ -33,35 +40,34 @@ FORMATO_CSV = {"sep": ";", "decimal": ",", "encoding": "utf-8-sig", "index": Fal
 VERSAO_RECOMENDADA = "Otimização"
 
 
-def salvar(gravar, caminho):
-    """Grava o arquivo. Se ele estiver aberto no Excel, grava com outro nome e avisa.
-
-    Sem isso, um relatório esquecido aberto derruba a execução semanal inteira.
-    """
-    try:
-        gravar(caminho)
-        return caminho
-    except PermissionError:
-        alternativo = caminho.with_name(f"{caminho.stem}_{datetime.now():%Hh%M}{caminho.suffix}")
-        gravar(alternativo)
-        print(f"AVISO: {caminho.name} está aberto (provavelmente no Excel). Salvo como {alternativo.name}.")
-        return alternativo
-
-
 def comparar_com_gabarito(por_tipo):
-    """Põe lado a lado o MTBF/MTTR calculado e o realizado do gabarito."""
+    """Duas conferências diferentes do MTBF por tipo de equipamento.
+
+    - x realizado do gerador (mesma fórmula, dados sem defeitos): diferença perto de 0
+      prova que a LIMPEZA não distorce os dados. Não prova que o método acerta.
+    - x verdadeiro (parâmetro do sorteio): mostra o erro de estimar o MTBF com poucas
+      falhas. Com menos de 10 falhas a diferença pode passar de 30%.
+    """
     with open(BRUTOS / "gabarito.json", encoding="utf-8") as arquivo:
         gabarito = json.load(arquivo)["por_tipo_de_equipamento"]
-    comparacao = por_tipo[["tipo", "falhas", "mtbf_h", "mttr_h"]].copy()
-    comparacao["mtbf_gabarito"] = comparacao["tipo"].map(lambda t: gabarito[t]["mtbf_realizado_h"])
-    comparacao["mttr_gabarito"] = comparacao["tipo"].map(lambda t: gabarito[t]["mttr_realizado_h"])
+    comparacao = por_tipo[["tipo", "falhas", "base_mtbf", "mtbf_h", "mttr_h"]].copy()
+    comparacao["mtbf_realizado"] = comparacao["tipo"].map(lambda t: gabarito[t]["mtbf_realizado_h"])
+    comparacao["mttr_realizado"] = comparacao["tipo"].map(lambda t: gabarito[t]["mttr_realizado_h"])
     comparacao["mtbf_verdadeiro"] = comparacao["tipo"].map(lambda t: gabarito[t]["mtbf_verdadeiro_h"])
-    comparacao["dif_mtbf_%"] = (comparacao["mtbf_h"] / comparacao["mtbf_gabarito"] - 1) * 100
-    comparacao["dif_mttr_%"] = (comparacao["mttr_h"] / comparacao["mttr_gabarito"] - 1) * 100
+    comparacao["dif_x_realizado_%"] = (comparacao["mtbf_h"] / comparacao["mtbf_realizado"] - 1) * 100
+    comparacao["dif_mttr_%"] = (comparacao["mttr_h"] / comparacao["mttr_realizado"] - 1) * 100
+    comparacao["dif_x_verdadeiro_%"] = (comparacao["mtbf_h"] / comparacao["mtbf_verdadeiro"] - 1) * 100
     return comparacao.round(2)
 
 
+def ler_argumentos():
+    leitor = argparse.ArgumentParser(description="Rotina semanal do programador de PCM.")
+    leitor.add_argument("--foto", help="data da exportação dos dados (AAAA-MM-DD). Padrão: agora.")
+    return leitor.parse_args()
+
+
 def main():
+    argumentos = ler_argumentos()
     TRATADOS.mkdir(parents=True, exist_ok=True)
     SAIDAS.mkdir(parents=True, exist_ok=True)
 
@@ -84,17 +90,22 @@ def main():
     # 3. Indicadores da última semana completa
     capacidade = tecnicos["horas_semana"].sum()
     capacidade_por_esp = tecnicos.groupby("especialidade")["horas_semana"].sum()
-    fim_semana = indicadores.fim_da_ultima_semana(tratada)
+    exportacao = pd.Timestamp(argumentos.foto) if argumentos.foto else pd.Timestamp(datetime.now())
+    fim_semana = indicadores.momento_da_foto(exportacao)
+    if indicadores.dados_parecem_antigos(tratada, fim_semana):
+        print(f"AVISO: nenhuma OS aberta nos 7 dias antes de {fim_semana:%d/%m/%Y}. "
+              "A exportação está atualizada? Para os dados de exemplo, use --foto 2026-12-14.")
     inicio_semana = fim_semana - indicadores.UMA_SEMANA
     rotulo = indicadores.rotulo_semana(inicio_semana)
 
     serie = indicadores.serie_semanal(tratada, equipamentos, capacidade, fim_semana, semanas=12)
+    periodo_12 = indicadores.indicadores_do_periodo(tratada, equipamentos, capacidade, fim_semana, semanas=12)
 
     # Histórico completo: da segunda-feira da primeira OS até o fim da última semana
     primeira = tratada["data_abertura"].min().normalize()
     inicio_hist = primeira - pd.Timedelta(days=primeira.weekday())
     ranking = indicadores.indicadores_por_equipamento(tratada, equipamentos, inicio_hist, fim_semana)
-    por_tipo = indicadores.indicadores_por_tipo(ranking, indicadores.horas_entre(inicio_hist, fim_semana))
+    por_tipo = indicadores.indicadores_por_tipo(ranking, indicadores.horas_de_operacao(inicio_hist, fim_semana))
 
     backlog_lista = indicadores.lista_backlog(tratada, fim_semana)
     backlog_resumo = indicadores.backlog_por_especialidade(backlog_lista, capacidade_por_esp)
@@ -156,6 +167,7 @@ def main():
             c,
             semana={"rotulo": rotulo, "inicio": inicio_semana, "fim": fim_semana},
             serie=serie,
+            periodo_12=periodo_12,
             ranking=ranking,
             periodo=(inicio_hist, fim_semana),
             backlog_resumo=backlog_resumo,

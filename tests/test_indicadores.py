@@ -74,51 +74,63 @@ def test_falha_e_so_corretiva_com_parada():
 # MTBF, MTTR e disponibilidade
 # ---------------------------------------------------------------------------
 
-def test_mtbf_mttr_disponibilidade():
-    # Janela de 100 h. B-101 teve 2 falhas (4 h e 6 h paradas).
-    # MTBF = (100 - 10) / 2 = 45 h ; MTTR = 10 / 2 = 5 h
-    # Disponibilidade = 45 / (45 + 5) = 0,90
+def test_mtbf_mttr_disponibilidade_em_horas_de_operacao():
+    # Janela de 2 semanas (segunda 06/01 a segunda 20/01) = 2 x 96 = 192 h de operação.
+    # B-101 teve 2 falhas:
+    #   - terça 20:00, parada de 10 h de relógio (até quarta 06:00): só 20h-22h contam = 2 h;
+    #   - sábado 18:00, parada de 40 h (até segunda 10:00): 4 h no sábado + 0 no domingo
+    #     + 4 h na segunda = 8 h.
+    # Tempo parado em operação = 10 h.
+    # MTBF = (192 - 10) / 2 = 91 h ; MTTR = 10 / 2 = 5 h ; disponibilidade = 182 / 192
     # B-102 não falhou: MTBF e MTTR vazios, disponibilidade 100%.
     os_ = montar_os([
-        {"parada_equipamento": "S", "tempo_parado_h": 4.0, "data_abertura": t(10)},
-        {"parada_equipamento": "S", "tempo_parado_h": 6.0, "data_abertura": t(60)},
-        {"parada_equipamento": "N", "data_abertura": t(30)},
-        {"tipo": "Preventiva", "parada_equipamento": "S", "tempo_parado_h": 3.0, "data_abertura": t(40)},
+        {"parada_equipamento": "S", "tempo_parado_h": 10.0, "data_abertura": t(24 + 20)},
+        {"parada_equipamento": "S", "tempo_parado_h": 40.0, "data_abertura": t(5 * 24 + 18)},
+        {"parada_equipamento": "N", "data_abertura": t(30)},                       # não é falha
+        {"tipo": "Preventiva", "parada_equipamento": "S", "tempo_parado_h": 3.0,   # parada planejada
+         "data_abertura": t(40)},
         {"tag": "B-102", "parada_equipamento": "N", "data_abertura": t(20)},
     ])
-    tabela = ind.indicadores_por_equipamento(os_, EQUIPAMENTOS, t(0), t(100)).set_index("tag")
+    tabela = ind.indicadores_por_equipamento(os_, EQUIPAMENTOS, t(0), t(14 * 24)).set_index("tag")
 
     assert tabela.loc["B-101", "falhas"] == 2
-    assert tabela.loc["B-101", "mtbf_h"] == pytest.approx(45.0)
+    assert tabela.loc["B-101", "tempo_parado_h"] == pytest.approx(10.0)
+    assert tabela.loc["B-101", "mtbf_h"] == pytest.approx(91.0)
     assert tabela.loc["B-101", "mttr_h"] == pytest.approx(5.0)
-    assert tabela.loc["B-101", "disponibilidade"] == pytest.approx(0.90)
+    assert tabela.loc["B-101", "disponibilidade"] == pytest.approx(182 / 192)
+    assert tabela.loc["B-101", "base_mtbf"] == "poucas falhas"   # menos de 10 falhas (D4)
 
     assert tabela.loc["B-102", "falhas"] == 0
     assert np.isnan(tabela.loc["B-102", "mtbf_h"])
     assert tabela.loc["B-102", "disponibilidade"] == pytest.approx(1.0)
+    assert tabela.loc["B-102", "base_mtbf"] == "sem falhas"
 
 
 def test_falha_aberta_conta_ate_o_fim_da_janela():
-    # Falha aberta em 95 h, ainda sem tempo parado: conta 100 - 95 = 5 h.
-    # Falha em 90 h que durou 20 h: é cortada no fim da janela, conta 10 h.
-    # MTTR = (5 + 10) / 2 = 7,5 h ; MTBF = (100 - 15) / 2 = 42,5 h
+    # Janela de 1 semana = 96 h de operação.
+    # Falha aberta no sábado 20:00, ainda sem tempo parado: conta até o fim da janela
+    #   (segunda 00:00), mas só 20h-22h de sábado são de operação = 2 h.
+    # Falha na quarta 12:00 que durou 300 h: cortada no fim da janela.
+    #   Quarta 12h-22h = 10 h, quinta, sexta e sábado = 3 x 16 = 48 h. Total 58 h.
+    # MTTR = (2 + 58) / 2 = 30 h ; MTBF = (96 - 60) / 2 = 18 h
     os_ = montar_os([
-        {"parada_equipamento": "S", "tempo_parado_h": np.nan, "status": "Em execução", "data_abertura": t(95)},
-        {"parada_equipamento": "S", "tempo_parado_h": 20.0, "data_abertura": t(90)},
+        {"parada_equipamento": "S", "tempo_parado_h": np.nan, "status": "Em execução",
+         "data_abertura": t(5 * 24 + 20)},
+        {"parada_equipamento": "S", "tempo_parado_h": 300.0, "data_abertura": t(2 * 24 + 12)},
     ])
-    tabela = ind.indicadores_por_equipamento(os_, EQUIPAMENTOS, t(0), t(100)).set_index("tag")
-    assert tabela.loc["B-101", "mttr_h"] == pytest.approx(7.5)
-    assert tabela.loc["B-101", "mtbf_h"] == pytest.approx(42.5)
+    tabela = ind.indicadores_por_equipamento(os_, EQUIPAMENTOS, t(0), t(7 * 24)).set_index("tag")
+    assert tabela.loc["B-101", "mttr_h"] == pytest.approx(30.0)
+    assert tabela.loc["B-101", "mtbf_h"] == pytest.approx(18.0)
 
 
 def test_resumo_por_tipo_soma_as_horas_dos_equipamentos():
-    # 2 bombas x 100 h = 200 h. Uma falha de 10 h na B-101.
-    # MTBF do tipo = (200 - 10) / 1 = 190 h ; disponibilidade = 190 / 200 = 0,95
-    os_ = montar_os([{"parada_equipamento": "S", "tempo_parado_h": 10.0, "data_abertura": t(10)}])
-    tabela = ind.indicadores_por_equipamento(os_, EQUIPAMENTOS, t(0), t(100))
-    por_tipo = ind.indicadores_por_tipo(tabela, 100).set_index("tipo")
-    assert por_tipo.loc["bomba", "mtbf_h"] == pytest.approx(190.0)
-    assert por_tipo.loc["bomba", "disponibilidade"] == pytest.approx(0.95)
+    # 2 bombas x 96 h = 192 h. Uma falha de 10 h na B-101, segunda das 08:00 às 18:00.
+    # MTBF do tipo = (192 - 10) / 1 = 182 h ; disponibilidade = 182 / 192
+    os_ = montar_os([{"parada_equipamento": "S", "tempo_parado_h": 10.0, "data_abertura": t(8)}])
+    tabela = ind.indicadores_por_equipamento(os_, EQUIPAMENTOS, t(0), t(7 * 24))
+    por_tipo = ind.indicadores_por_tipo(tabela, ind.horas_de_operacao(t(0), t(7 * 24))).set_index("tipo")
+    assert por_tipo.loc["bomba", "mtbf_h"] == pytest.approx(182.0)
+    assert por_tipo.loc["bomba", "disponibilidade"] == pytest.approx(182 / 192)
 
 
 # ---------------------------------------------------------------------------
@@ -198,9 +210,30 @@ def test_cumprimento_programacao():
 # Semana do relatório
 # ---------------------------------------------------------------------------
 
-def test_fim_da_ultima_semana_e_rotulo():
-    # Última abertura num domingo (12/01/2025) -> a semana termina na segunda 13/01
-    os_ = montar_os([{"data_abertura": pd.Timestamp("2025-01-12 15:30")}])
-    fim = ind.fim_da_ultima_semana(os_)
-    assert fim == pd.Timestamp("2025-01-13 00:00")
-    assert ind.rotulo_semana(fim - pd.Timedelta(days=7)) == "2025-02"
+def test_momento_da_foto_e_rotulo():
+    # Exportado na quarta 15/01/2025 às 15h -> foto na segunda 13/01 00:00.
+    # A semana do relatório é a de 06/01 a 12/01 (semana ISO 2025-02); a de 13/01 não acabou.
+    foto = ind.momento_da_foto(pd.Timestamp("2025-01-15 15:00"))
+    assert foto == pd.Timestamp("2025-01-13 00:00")
+    assert ind.rotulo_semana(foto - pd.Timedelta(days=7)) == "2025-02"
+    # Exportado exatamente na segunda 00:00: a foto é a própria segunda
+    assert ind.momento_da_foto(pd.Timestamp("2025-01-13 00:00")) == pd.Timestamp("2025-01-13 00:00")
+
+
+def test_doze_semanas_somam_em_vez_de_tirar_media():
+    # 2 semanas, 1 bomba (B-101): 2 x 96 = 192 h de operação.
+    # Semana 1: 1 falha de 2 h (segunda 08:00); 3 OS programadas e cumpridas.
+    # Semana 2: nenhuma falha; 1 OS programada e não cumprida.
+    # Período inteiro: MTBF = (192 - 2) / 1 = 190 h ; falhas por semana = 0,5 ;
+    #   cumprimento = (3 + 0) / (3 + 1) = 0,75.
+    # (A média das semanas daria MTBF 94 h, porque a semana sem falha some, e cumprimento 0,5.)
+    linhas = [{"parada_equipamento": "S", "tempo_parado_h": 2.0, "data_abertura": t(8)}]
+    linhas += [{"data_programada": t(10 + i), "data_fim": t(20 + i)} for i in range(3)]
+    linhas += [{"data_programada": t(8 * 24), "status": "Programada"}]
+    os_ = montar_os(linhas)
+    uma_bomba = EQUIPAMENTOS[EQUIPAMENTOS["tag"] == "B-101"]
+
+    periodo = ind.indicadores_do_periodo(os_, uma_bomba, 44, t(14 * 24), semanas=2)
+    assert periodo["mtbf_h"] == pytest.approx(190.0)
+    assert periodo["falhas"] == pytest.approx(0.5)
+    assert periodo["cumprimento_programacao"] == pytest.approx(0.75)

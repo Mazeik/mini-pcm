@@ -52,7 +52,7 @@ NOMES = {
     "valor": "Valor", "motivo": "Motivo", "versao": "Versão",
     "data_fim": "Fim", "novos_semana": "Novos na semana", "historico": "No histórico",
     "assunto": "Assunto", "data_prometida": "Data prometida", "dia_fixo": "Dia prometido",
-    "onde_ver": "Onde ver",
+    "onde_ver": "Onde ver", "base_mtbf": "Base do MTBF",
     "componente": "Componente", "corretivas": "Corretivas", "ultima": "Última", "repetida": "Falha repetida",
     "os_conferidas": "OS conferidas", "acertos": "Acertos", "acerto": "% de acerto", "campo": "Campo",
     "falhas_no_teste": "Falhas no teste", "falhas_pegas": "Falhas pegas", "falhas_perdidas": "Falhas perdidas",
@@ -197,7 +197,7 @@ def grafico_barras(ws, titulo, col_categorias, col_dados, linha_cab, linha_fim, 
 # ---------------------------------------------------------------------------
 
 INDICADORES_RESUMO = [
-    ("falhas", "Falhas (nº)", INTEIRO),
+    ("falhas", "Falhas (nº; 12 semanas = média por semana)", INTEIRO),
     ("mtbf_h", "MTBF da planta (h)", HORAS),
     ("mttr_h", "MTTR da planta (h)", HORAS),
     ("disponibilidade", "Disponibilidade", PCT),
@@ -208,14 +208,14 @@ INDICADORES_RESUMO = [
 ]
 
 
-def aba_resumo(writer, semana, serie):
+def aba_resumo(writer, semana, serie, periodo_12):
+    """periodo_12: indicadores das 12 semanas JUNTAS (somando falhas e horas), não a média das semanas."""
     aba = "Resumo"
     atual = serie.iloc[-1]
-    media = serie.mean(numeric_only=True)
     quadro = pd.DataFrame({
         "Indicador": [nome for _, nome, _ in INDICADORES_RESUMO],
         "Semana": [atual[chave] for chave, _, _ in INDICADORES_RESUMO],
-        "Média 12 semanas": [media[chave] for chave, _, _ in INDICADORES_RESUMO],
+        "Últimas 12 semanas": [periodo_12[chave] for chave, _, _ in INDICADORES_RESUMO],
     })
     escrever_tabela(writer, aba, quadro, linha=5, titulo="Indicadores")
     ws = writer.sheets[aba]
@@ -228,6 +228,8 @@ def aba_resumo(writer, semana, serie):
     fim = semana["fim"] - pd.Timedelta(days=1)
     escrever_nota(ws, 2, f"Semana {semana['rotulo']}: {semana['inicio']:%d/%m/%Y} a {fim:%d/%m/%Y}. "
                          "Dados 100% sintéticos.")
+    escrever_nota(ws, 3, "MTBF e disponibilidade em horas de operação (seg a sáb, 06h às 22h). Numa semana há "
+                         "poucas falhas: para tendência, use a coluna das 12 semanas.")
 
     linha_serie = 17
     ultima = escrever_tabela(writer, aba, serie, linha=linha_serie, titulo="Últimas 12 semanas")
@@ -252,14 +254,15 @@ def aba_equipamentos(writer, ranking, periodo):
     aba = "Equipamentos"
     tabela = ranking.sort_values(["disponibilidade", "falhas"], ascending=[True, False]).reset_index(drop=True)
     tabela.insert(0, "posicao", range(1, len(tabela) + 1))
-    colunas = ["posicao", "tag", "descricao", "tipo", "criticidade", "falhas",
+    colunas = ["posicao", "tag", "descricao", "tipo", "criticidade", "falhas", "base_mtbf",
                "mtbf_h", "mttr_h", "tempo_parado_h", "disponibilidade"]
     tabela = tabela[colunas]
     ultima = escrever_tabela(writer, aba, tabela, linha=4, titulo="Ranking por disponibilidade (pior primeiro)")
     ws = writer.sheets[aba]
     escrever_titulo(ws, 1, "Equipamentos", tamanho=14)
     escrever_nota(ws, 2, f"Período: {periodo[0]:%d/%m/%Y} a {periodo[1] - pd.Timedelta(days=1):%d/%m/%Y} "
-                         "(histórico completo). Falha = corretiva com parada.")
+                         "(histórico completo). Falha = corretiva com parada. Horas de operação.")
+    escrever_nota(ws, 3, "Base do MTBF = 'poucas falhas' quando há menos de 10: o número pode errar mais de 30%.")
     # Gráfico dos 10 piores, pelo tempo parado, à direita da tabela
     grafico_barras(ws, "10 equipamentos com mais horas paradas", colunas.index("tag") + 1,
                    colunas.index("tempo_parado_h") + 1, 4, min(4 + 10, ultima),
@@ -431,7 +434,7 @@ def gerar_programacao(caminho, rotulo, inicio, versao, decisoes, outros, resumo,
 # Relatório completo
 # ---------------------------------------------------------------------------
 
-def gerar_relatorio(caminho, semana, serie, ranking, periodo, backlog_resumo, backlog_lista,
+def gerar_relatorio(caminho, semana, serie, periodo_12, ranking, periodo, backlog_resumo, backlog_lista,
                     preventivas_horas, preventivas_lista, problemas, problemas_semana, log, diagnostico, totais,
                     mais_quebra):
     """Cria o arquivo Excel com as 8 abas.
@@ -439,7 +442,7 @@ def gerar_relatorio(caminho, semana, serie, ranking, periodo, backlog_resumo, ba
     mais_quebra: (tabela, sem_componente, dias, minimo) da Fase 4.
     """
     with pd.ExcelWriter(caminho, engine="openpyxl") as writer:
-        aba_resumo(writer, semana, serie)
+        aba_resumo(writer, semana, serie, periodo_12)
         aba_equipamentos(writer, ranking, periodo)
         tabela, sem_componente, dias, minimo = mais_quebra
         aba_o_que_mais_quebra(writer, tabela, sem_componente, semana["fim"], dias, minimo)
