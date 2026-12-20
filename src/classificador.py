@@ -36,7 +36,7 @@ ABREVIACOES = {
 
 COMPONENTES = {
     "válvula de fundo": ["valvula de fundo"],
-    "sensor de nível": ["sensor de nivel"],
+    "sensor de nível": ["sensor de nivel", "indicador de nivel"],
     "respiro": ["respiro"],
     "boca de visita": ["boca de visita"],
     "selo mecânico": ["selo mecanico", "selo"],
@@ -77,6 +77,17 @@ COMPONENTES = {
     "garra": ["garra", "garras"],
     "sensor": ["sensor"],
     "mancal": ["mancal", "mancais"],
+    # Acrescentados depois da medição com as 30 frases novas (2026-12-20)
+    "retentor": ["retentor", "retentores"],
+    "radiador": ["radiador"],
+    "dreno": ["dreno", "dreno automatico"],
+    "o-ring": ["oring", "o ring", "anel de vedacao"],
+    "lâmina de corte": ["lamina de corte", "lamina"],
+    "mangueira pneumática": ["mangueira pneumatica", "mangueira"],
+    "inversor de frequência": ["inversor de frequencia", "inversor"],
+    "placas": ["placas", "pacote de placas"],
+    "filtro de sucção": ["filtro de succao"],
+    "válvula solenoide": ["valvula solenoide", "solenoide"],
     # Componentes elétricos que aparecem na ação
     "contator": ["contator", "contatora"],
     "bornes do painel": ["bornes do painel", "bornes"],
@@ -84,15 +95,15 @@ COMPONENTES = {
 }
 
 PROBLEMAS = {
-    "vazamento": ["vazando", "vazamento", "vaza"],
+    "vazamento": ["vazando", "vazamento", "vaza", "pingando", "dando passagem", "furada", "furado"],
     "ruído": ["ruido", "barulho", "rangendo", "rangido"],
     "vibração": ["vibrando", "vibracao"],
-    "folga": ["folga", "folgado", "folgada"],
-    "aquecimento": ["aquecendo", "aquecido", "aquecida", "superaquecendo", "esquentando"],
-    "travamento": ["travado", "travada", "travou", "travando"],
+    "folga": ["folga", "folgado", "folgada", "frouxa", "frouxo"],
+    "aquecimento": ["aquecendo", "aquecido", "aquecida", "superaquecendo", "esquentando", "alta temperatura"],
+    "travamento": ["travado", "travada", "travou", "travando", "agarrando", "preso", "presa", "sem retorno"],
     "desalinhamento": ["desalinhado", "desalinhada", "desalinhamento"],
     "dano": ["danificado", "danificada", "quebrado", "quebrada"],
-    "não liga": ["nao liga", "nao ligou"],
+    "não liga": ["nao liga", "nao ligou", "nao acende", "nao parte"],
     "desarme do disjuntor": ["desarmando", "desarmou", "desarme"],
     "mau contato": ["mau contato"],
     "parada sem causa aparente": ["sem motivo aparente", "parou sem motivo"],
@@ -103,23 +114,34 @@ PROBLEMAS = {
     "entupimento": ["entupido", "entupida", "entupimento", "obstruido"],
     "rompimento": ["rasgada", "rasgado", "rompida", "rompido", "partida", "partido"],
     "perda de pressão": ["sem pressao", "baixa pressao", "perdendo pressao"],
-    "descarregada": ["descarregada", "descarregado", "sem carga"],
-    "desregulado": ["torta", "torto", "desregulado", "desregulada", "fora de posicao"],
+    "descarregada": ["descarregada", "descarregado", "sem carga", "nao segura carga"],
+    "desregulado": ["torta", "torto", "desregulado", "desregulada", "fora de posicao", "fora do volume",
+                    "abrindo antes"],
+    "falha de leitura": ["nao detecta", "nao le", "sem leitura"],
+    "sobrecorrente": ["sobrecorrente", "sobrecarga"],
+    "incrustação": ["incrustacao", "incrustado", "perda de eficiencia"],
+    "cavitação": ["cavitando", "cavitacao"],
+    "empeno": ["empenado", "empenada", "empeno"],
+    "desgaste": ["desgastado", "desgastada", "gasto", "gasta"],
 }
 
 ACOES = {
     "troca": ["trocado", "trocada", "trocou", "troca", "substituido", "substituida", "substituicao"],
-    "lubrificação": ["lubrificado", "lubrificada", "lubrificacao", "engraxado", "engraxada"],
-    "ajuste": ["ajustado", "ajustada", "ajuste"],
+    "lubrificação": ["lubrificado", "lubrificada", "lubrificacao", "engraxado", "engraxada",
+                     "completado nivel", "completado oleo"],
+    "ajuste": ["ajustado", "ajustada", "ajuste", "regulado", "regulada", "regulagem", "realinhado",
+               "realinhada", "esticamento", "esticada"],
+    "calibração": ["calibrado", "calibrada", "calibracao", "recalibracao", "recalibrado"],
     "reaperto": ["reapertados", "reapertado", "reaperto"],
     "reparo de conexão": ["refeita conexao", "conexao refeita"],
     "reset": ["resetado", "resetada", "reset"],
     "teste": ["feito teste", "testado", "testada"],
     "inspeção": ["inspecionado", "inspecionada", "inspecao"],
     "limpeza": ["limpeza", "limpo", "limpa", "desentupido"],
-    "recuperação": ["rebobinado", "rebobinada", "recuperado", "recuperada", "soldado", "soldada"],
+    "recuperação": ["rebobinado", "rebobinada", "recuperado", "recuperada", "soldado", "soldada", "usinagem",
+                    "usinado"],
     "balanceamento": ["balanceado", "balanceada", "balanceamento"],
-    "recarga": ["carregada", "carregado", "recarregada", "recarga"],
+    "recarga": ["carregada", "carregado", "recarregada", "recarga", "equalizacao"],
 }
 
 # Palavras comuns que NÃO devem ser "corrigidas" para uma palavra do dicionário
@@ -130,6 +152,8 @@ PALAVRAS_COMUNS = {
     "liberado", "liberada", "operacao", "motivo", "aparente", "anormalidade",
     "apresentando", "parou", "feito", "falha", "teste", "contato", "painel",
     "disjuntor", "liga", "erro", "sem", "com",
+    # 'isolamento' virava 'rolamento' pela semelhança; estas não devem ser corrigidas
+    "isolamento", "patinando", "nivel", "oleo", "temperatura", "pressao", "frasco", "corrente", "medido", "medida",
 }
 
 SEM_INFORMACAO = ""   # o texto não diz (ex.: "feito", ou falha sem componente citado)
@@ -206,17 +230,22 @@ def depois_da_tag(palavras):
 
 
 def preparar_texto(descricao):
-    """'BBA B-102 vazndo no SELO MEC.' -> (texto inteiro corrigido, texto depois da TAG).
+    """'BBA B-102 vazndo no SELO MEC., TROC. SELO' -> (texto inteiro, depois da TAG, último trecho).
 
     O componente é procurado no texto inteiro ('Motor do misturador M-201 queimado'
     cita o motor antes da TAG); problema e ação, só depois da TAG.
+    O último trecho (depois da última vírgula) costuma dizer o que o técnico FEZ.
     """
     palavras = normalizar_texto(descricao).split()
     resto = depois_da_tag(palavras)
     inicio = palavras[:len(palavras) - len(resto)]
     corrigidas = [corrigir_palavra(p) for p in resto]
     inteiro = " ".join([corrigir_palavra(p) for p in inicio if not PADRAO_TAG.match(p)] + corrigidas)
-    return inteiro, " ".join(corrigidas)
+
+    trechos = [t for t in str(descricao).split(",") if normalizar_texto(t)]
+    ultimo = trechos[-1] if len(trechos) > 1 else ""
+    ultimo = " ".join(corrigir_palavra(p) for p in normalizar_texto(ultimo).split() if not PADRAO_TAG.match(p))
+    return inteiro, " ".join(corrigidas), ultimo
 
 
 # ---------------------------------------------------------------------------
@@ -244,12 +273,17 @@ def encontrar(texto, dicionario, mais_longo=False):
 
 def classificar(descricao):
     """Uma descrição -> {'componente', 'problema', 'acao'} (vazio quando o texto não diz)."""
-    inteiro, depois = preparar_texto(descricao)
-    return {
-        "componente": encontrar(inteiro, COMPONENTES, mais_longo=True),
-        "problema": encontrar(depois, PROBLEMAS),
-        "acao": encontrar(depois, ACOES),
-    }
+    inteiro, depois, ultimo = preparar_texto(descricao)
+    # Componente e ação: primeiro no último trecho ("..., subst. retentor"), onde está o que
+    # foi feito; se ele não citar nenhum, no resto do texto.
+    no_ultimo = encontrar(ultimo, COMPONENTES, mais_longo=True)
+    no_inteiro = encontrar(inteiro, COMPONENTES, mais_longo=True)
+    componente = no_ultimo or no_inteiro
+    # 'sensor' no fim e 'sensor de presença' no texto: fica o nome mais específico
+    if no_ultimo and no_inteiro.startswith(no_ultimo + " "):
+        componente = no_inteiro
+    acao = encontrar(ultimo, ACOES) or encontrar(depois, ACOES)
+    return {"componente": componente, "problema": encontrar(depois, PROBLEMAS), "acao": acao}
 
 
 def classificar_os(os_):
@@ -324,3 +358,33 @@ def o_que_mais_quebra(classificadas, fim, dias=JANELA_REPETICAO_DIAS, minimo=MIN
     tabela["repetida"] = (tabela["corretivas"] >= minimo).map({True: "Sim", False: "Não"})
     tabela = tabela.sort_values(["corretivas", "tempo_parado_h", "tag"], ascending=[False, False, True])
     return tabela.reset_index(drop=True), len(janela) - len(com_componente)
+
+
+# ---------------------------------------------------------------------------
+# Conferência em texto novo (decisão D5)
+# ---------------------------------------------------------------------------
+
+FRASES_NOVAS = "tests/dados/frases_novas.csv"
+
+
+def conferir_frases_novas(caminho=FRASES_NOVAS):
+    """Acerto do classificador em descrições que o gerador não produz.
+
+    O gabarito do gerador usa as mesmas palavras do dicionário (acerto de 100% "de graça").
+    Estas 30 frases foram escritas no estilo de técnicos e planejadores, com palavras
+    que o gerador não usa. Devolve (acerto por campo, tabela frase a frase).
+    """
+    frases = pd.read_csv(caminho, sep=";", encoding="utf-8-sig")
+    resultado = pd.DataFrame([classificar(d) for d in frases["descricao"]])
+    tabela = frases.join(resultado, rsuffix="_classificador")
+    linhas = []
+    for campo in ["componente", "problema", "acao"]:
+        certo = tabela[campo] == tabela[f"{campo}_classificador"]
+        linhas.append({"campo": campo, "os_conferidas": len(tabela), "acertos": int(certo.sum()),
+                       "acerto": certo.mean()})
+    tudo = ((tabela["componente"] == tabela["componente_classificador"])
+            & (tabela["problema"] == tabela["problema_classificador"])
+            & (tabela["acao"] == tabela["acao_classificador"]))
+    linhas.append({"campo": "os três campos", "os_conferidas": len(tabela), "acertos": int(tudo.sum()),
+                   "acerto": tudo.mean()})
+    return pd.DataFrame(linhas), tabela

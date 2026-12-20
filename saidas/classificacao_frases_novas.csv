@@ -1,0 +1,31 @@
+﻿descricao;componente;problema;acao;componente_classificador;problema_classificador;acao_classificador
+B-103 com vazamento pelo retentor do mancal LA, subst. retentor;retentor;vazamento;troca;retentor;vazamento;troca
+MOTOR DA BBA B-104 C/ AQUECIMENTO EXCESSIVO, MEDIDA CORRENTE E TROCADO ROLAMENTO LOA;rolamento;aquecimento;troca;rolamento;aquecimento;troca
+Esteira ES-402 patinando, correia frouxa, feito esticamento;correia;folga;ajuste;correia;folga;ajuste
+misturador M-203 com vibração alta no redutor, realinhado acoplamento;acoplamento;vibração;ajuste;acoplamento;vibração;ajuste
+CA-301 nao acende, limpeza do eletrodo de ignição do queimador e regulagem;queimador;não liga;limpeza;queimador;não liga;limpeza
+Compressor C-301 desarmando por alta temperatura, limpo radiador de óleo;radiador;aquecimento;limpeza;radiador;desarme do disjuntor;limpeza
+C-302 com dreno automático travado aberto, desmontado e limpo;dreno;travamento;limpeza;dreno;travamento;limpeza
+torre TR-301 ventilador com ruido anormal, engraxado mancais;mancal;ruído;lubrificação;mancal;ruído;lubrificação
+EV-401 bico 3 pingando após envase, trocado o-ring do bico;o-ring;vazamento;troca;o-ring;vazamento;troca
+envasadora EV-402 dosando fora do volume, calibrada valvula dosadora;válvula dosadora;desregulado;calibração;válvula dosadora;desregulado;calibração
+EV-403 sensor de presença nao detecta frasco, ajustado posição do sensor e limpa a lente;sensor de presença;falha de leitura;ajuste;sensor de presença;falha de leitura;ajuste
+RT-401 etiqueta saindo torta, regulado cabeçote;cabeçote;desregulado;ajuste;cabeçote;desregulado;ajuste
+Rotuladora RT-401 rasgando etiqueta, trocada lâmina de corte;lâmina de corte;rompimento;troca;lâmina de corte;rompimento;troca
+paletizadora PA-501 garra nao fecha, sem ar no cilindro, trocada mangueira pneumatica furada;mangueira pneumática;vazamento;troca;mangueira pneumática;vazamento;troca
+PA-501 inversor em falha F0001 sobrecorrente, resetado e liberado;inversor de frequência;sobrecorrente;reset;inversor de frequência;sobrecorrente;reset
+Empilhadeira EM-501 nao sobe o garfo, vazamento de oleo no cilindro hidraulico, trocado kit de vedação;cilindro hidráulico;vazamento;troca;cilindro hidráulico;vazamento;troca
+EM-501 bateria nao segura carga, feita equalização;bateria;descarregada;recarga;bateria;descarregada;recarga
+TQ-102 indicador de nivel travado, limpeza da boia do sensor;sensor de nível;travamento;limpeza;sensor de nível;travamento;limpeza
+valv. de fundo TQ-104 dando passagem, substituida gaxeta da haste;válvula de fundo;vazamento;troca;gaxeta;vazamento;troca
+P-201 trocador de placas com perda de eficiência, feita limpeza química das placas;placas;incrustação;limpeza;placas;incrustação;limpeza
+P-202 vazando entre placas, reapertado pacote de placas conforme cota;gaxeta;vazamento;reaperto;placas;vazamento;reaperto
+bomba de alimentação da caldeira CA-301 cavitando, limpo filtro de sucção;filtro de sucção;cavitação;limpeza;filtro de sucção;cavitação;limpeza
+CA-301 PSV abrindo antes da pressão de ajuste, enviada para recalibração;válvula de segurança;desregulado;calibração;válvula de segurança;desregulado;calibração
+M-201 agitador com eixo empenado, retirado para usinagem;agitador;empeno;recuperação;agitador;empeno;recuperação
+M-204 motor desarmando termico, reapertado bornes e medido isolamento ok;motor;desarme do disjuntor;reaperto;bornes do painel;desarme do disjuntor;reaperto
+B-101 acoplamento com borracha desgastada, trocado elemento elastico;acoplamento;desgaste;troca;acoplamento;desgaste;troca
+ES-401 rolete travado gerando ruido, substituido rolete;rolete;travamento;troca;rolete;travamento;troca
+ES-403 motorredutor com vazamento de oleo pelo retentor, completado nivel de oleo;redutor;vazamento;lubrificação;retentor;vazamento;lubrificação
+EV-402 cilindro pneumatico do empurrador sem retorno, trocada valvula solenoide;válvula solenoide;travamento;troca;válvula solenoide;travamento;troca
+TR-301 boia de reposição agarrando, nivel da bacia baixo, ajustada boia;boia;travamento;ajuste;boia;travamento;ajuste

@@ -211,6 +211,12 @@ def main():
     print("\nClassificador de texto x gabarito (corretivas com descrição útil):")
     print(acerto.to_string(index=False))
 
+    # Texto novo: 30 frases no estilo de técnicos, com palavras que o gerador não usa
+    acerto_novas, frase_a_frase = classificador.conferir_frases_novas(RAIZ / classificador.FRASES_NOVAS)
+    salvar(lambda c: frase_a_frase.to_csv(c, **FORMATO_CSV), SAIDAS / "classificacao_frases_novas.csv")
+    print("\nClassificador x 30 frases novas (escritas fora do gerador):")
+    print(acerto_novas.to_string(index=False))
+
 
 if __name__ == "__main__":
     main()

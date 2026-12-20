@@ -21,6 +21,13 @@ from src import classificador as cl
     ("ESTEIRA ES-401 COM MAU CONTATO NO PAINEL, TROCADO CONTATOR", ("contator", "mau contato", "troca")),
     # Sem acento e sinônimo ('barulho' = ruído)
     ("bomba B-101 com barulho no rolamento, substituido", ("rolamento", "ruído", "troca")),
+    # Dois componentes: vale o do último trecho, onde o técnico diz o que fez
+    ("B-103 com vazamento pelo retentor do mancal LA, subst. retentor", ("retentor", "vazamento", "troca")),
+    # 'sensor' no fim, 'sensor de presença' antes: fica o mais específico
+    ("EV-403 sensor de presença nao detecta frasco, ajustado posição do sensor",
+     ("sensor de presença", "falha de leitura", "ajuste")),
+    # 'isolamento' não pode virar 'rolamento' pela correção de digitação
+    ("M-204 motor desarmando termico, medido isolamento ok", ("motor", "desarme do disjuntor", "")),
     # Texto que não diz nada
     ("feito", ("", "", "")),
 ])
@@ -99,3 +106,10 @@ def test_o_que_mais_quebra():
     assert tabela.iloc[1]["repetida"] == "Não"
     assert len(tabela) == 2
     assert sem_componente == 1
+
+
+def test_conferir_frases_novas():
+    # As 30 frases escritas no estilo de técnicos (tests/dados/frases_novas.csv)
+    acerto, tabela = cl.conferir_frases_novas()
+    assert len(tabela) == 30
+    assert list(acerto["campo"]) == ["componente", "problema", "acao", "os três campos"]
