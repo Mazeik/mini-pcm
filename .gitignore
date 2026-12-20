@@ -18,3 +18,7 @@ __pycache__/
 
 # Configurações locais do Claude Code
 .claude/settings.local.json
+
+# Plano de trabalho e anotações de estudo (ficam só no computador)
+PLANO_MELHORIAS.md
+estudo/
