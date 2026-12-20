@@ -23,8 +23,17 @@ FORMATO_DATA = "%Y-%m-%d %H:%M"
 # horas_reais acima de 5 vezes a estimativa é considerado absurdo
 LIMITE_HORAS = 5
 
-# Descrições que não dizem nada (já sem acento e em minúsculas)
-DESCRICOES_GENERICAS = {"feito", "ok", "manutencao", "realizado", "servico executado", "executado", "concluido"}
+# Palavras que, sozinhas, não dizem nada (já sem acento e em minúsculas).
+# Descrição feita SÓ dessas palavras é inútil: "feito", "executado ok", "serviço realizado".
+PALAVRAS_GENERICAS = {"feito", "feita", "ok", "manutencao", "realizado", "realizada", "servico",
+                      "executado", "executada", "concluido", "concluida", "na", "nd"}
+
+# Colunas numéricas: se vierem como texto (ex.: "8.5" num arquivo com vírgula decimal), são convertidas
+COLUNAS_NUMERICAS = ["horas_estimadas", "horas_reais", "tempo_parado_h", "custo_material"]
+
+# TAG: letras, um separador qualquer (ou nenhum) e números, com uma letra opcional no fim.
+# Separadores aceitos: hífen, travessão, espaço, sublinhado e ponto. 'b.101' -> 'B-101'
+PADRAO_TAG = r"^([A-Z]+)\s*[-–—_.\s]?\s*(\d+[A-Z]?)$"
 
 # Colunas de marcação criadas pela limpeza: (coluna, nome do problema na aba Qualidade)
 MARCACOES = [
@@ -99,7 +108,7 @@ def padronizar_tags(tabela, tags_validas, log):
 
     # tira espaços, passa para maiúsculas e garante o hífen entre letras e números
     limpa = tabela["tag"].str.strip().str.upper()
-    limpa = limpa.str.replace(r"^([A-Z]+)-?(\d+)$", r"\1-\2", regex=True)
+    limpa = limpa.str.replace(PADRAO_TAG, r"\1-\2", regex=True)
 
     tabela["tag_corrigida"] = limpa != tabela["tag"]
     exemplos = [
@@ -108,12 +117,30 @@ def padronizar_tags(tabela, tags_validas, log):
                                  limpa[tabela["tag_corrigida"]].head(4))
     ]
     tabela["tag"] = limpa
-    registrar(log, "Padronizar TAG (maiúsculas, sem espaços, com hífen)", "corrigida",
+    registrar(log, "Padronizar TAG (maiúsculas, sem espaços, separador vira hífen)", "corrigida",
               tabela["tag_corrigida"].sum(), "; ".join(exemplos))
 
     tabela["tag_desconhecida"] = ~tabela["tag"].isin(tags_validas)
     registrar(log, "TAG que não existe no cadastro de equipamentos", "marcada",
               tabela["tag_desconhecida"].sum(), listar_os(tabela, tabela["tag_desconhecida"]))
+    return tabela
+
+
+def corrigir_numeros(tabela, log):
+    """Números que vieram como texto: '8.5' (ponto) ou '8,5' viram 8.5.
+
+    Acontece quando alguém digita com ponto num arquivo com vírgula decimal: o pandas
+    não reconhece e a coluna inteira vira texto.
+    """
+    tabela = tabela.copy()
+    for coluna in COLUNAS_NUMERICAS:
+        if coluna not in tabela.columns or pd.api.types.is_numeric_dtype(tabela[coluna]):
+            continue
+        texto = tabela[coluna].astype("string").str.strip()
+        com_ponto = texto.str.contains(".", regex=False, na=False)
+        tabela[coluna] = pd.to_numeric(texto.str.replace(",", ".", regex=False), errors="coerce")
+        registrar(log, f"Número com ponto decimal em '{coluna}'", "corrigida",
+                  com_ponto.sum(), listar_os(tabela, com_ponto))
     return tabela
 
 
@@ -170,7 +197,8 @@ def marcar_horas_vazias(tabela, log):
 def marcar_descricoes_inuteis(tabela, log):
     tabela = tabela.copy()
     normalizada = tabela["descricao"].map(normalizar_texto)
-    inutil = normalizada.isin(DESCRICOES_GENERICAS) | (normalizada.str.len() < 5)
+    so_genericas = normalizada.map(lambda texto: set(texto.split()) <= PALAVRAS_GENERICAS)
+    inutil = so_genericas | (normalizada.str.len() < 5)
     tabela["descricao_inutil"] = inutil
     exemplos = tabela.loc[inutil, "descricao"].drop_duplicates().head(5)
     registrar(log, "Descrição sem informação ('feito', 'ok'...)", "marcada",
@@ -187,6 +215,7 @@ def limpar_os(tabela, tags_validas):
     log = []
     linhas_entrada = len(tabela)
 
+    tabela = corrigir_numeros(tabela, log)
     tabela = padronizar_tags(tabela, tags_validas, log)
     tabela, removidas = remover_duplicadas(tabela, log)
     tabela = corrigir_datas_invertidas(tabela, log)
