@@ -13,14 +13,14 @@ O programador de PCM repete, toda semana, uma rotina manual antes de poder tomar
 1. **Arrumar os dados**: exportar as ordens de serviço (OS) do sistema, corrigir TAGs digitadas de formas diferentes, apagar OS duplicadas e caçar horas lançadas erradas.
 2. **Montar os indicadores**: MTBF, MTTR, disponibilidade, backlog, aderência à preventiva e cumprimento da programação, numa planilha.
 3. **Controlar as preventivas**: descobrir, plano a plano, o que venceu e o que vai vencer, e abrir as OS que faltam sem duplicar as que já existem.
-4. **Programar a semana**: decidir qual técnico faz qual OS, conferindo especialidade, horas disponíveis e prioridade, e distribuir tudo pelos dias.
-5. **Descobrir o que mais quebra**: ler as descrições livres das corretivas ("BBA B-102 VAZANDO NO SELO MEC., TROC. SELO") para achar as falhas que se repetem.
+4. **Programar a semana**: decidir qual técnico (ou dupla) faz qual OS, conferindo especialidade, horas disponíveis e prioridade, e distribuir tudo pelos dias.
+5. **Descobrir o que mais quebra**: ler as descrições livres das corretivas ("BBA B-102 VAZANDO NO SELO MEC., TROC. SELO MEC.") para achar as falhas que se repetem.
 
-São horas por semana de trabalho repetitivo, que depende de quem faz e em que os erros de digitação passam despercebidos. Sobra pouco tempo para a parte que só ele pode fazer: analisar, negociar paradas com a produção e decidir o que fica para depois.
+É trabalho repetitivo, que depende de quem faz e em que os erros de digitação passam despercebidos. Sobra pouco tempo para a parte que só ele pode fazer: analisar, negociar paradas com a produção e decidir o que fica para depois. *Quanto tempo isso leva ainda não foi medido (ver Próximos passos).*
 
 ## 2. Solução
 
-Um comando (`python main.py`) faz a rotina inteira e entrega ao programador só o que precisa da decisão dele:
+Um comando faz a rotina inteira e entrega ao programador só o que precisa da decisão dele:
 
 ```
 dados brutos (CSV) -> limpeza -> indicadores -> preventivas -> programação -> relatórios Excel
@@ -29,17 +29,18 @@ dados brutos (CSV) -> limpeza -> indicadores -> preventivas -> programação -> 
 | Tarefa do programador | Antes, à mão | Agora | O que continua sendo decisão dele |
 |---|---|---|---|
 | Arrumar os dados | corrigir TAG por TAG, procurar duplicadas e horas erradas | a limpeza corrige ou marca tudo e registra no log | corrigir na origem só os problemas **novos da semana** |
-| Indicadores da semana | montar a planilha e os gráficos | relatório pronto com 12 semanas de tendência | interpretar e agir sobre os piores equipamentos |
+| Indicadores da semana | montar a planilha e os gráficos | relatório pronto, com a semana e as 12 últimas semanas | interpretar e agir sobre os piores equipamentos |
 | Preventivas | conferir plano a plano o vencimento | lista de atrasadas e vencendo + CSV de OS a abrir | aprovar a abertura das OS e negociar paradas |
-| Programação | encaixar OS por técnico e por dia | semana montada, **mantendo as datas que ele já prometeu**, sem violar restrições | resolver os itens da aba "Para decidir" |
+| Programação | encaixar OS por técnico e por dia | semana montada, **mantendo as datas que ele já prometeu**, com duplas nos mesmos dias, sem violar restrições | resolver os itens da aba "Para decidir" |
 | O que mais quebra | ler descrição por descrição | cada corretiva vira componente + problema + ação; falhas repetidas listadas | analisar a causa das falhas repetidas |
 
-Na segunda-feira, o programador abre **um arquivo** (`programacao_AAAA-SS.xlsx`) e começa pela aba **"Para decidir"**, que reúne só o que a ferramenta não resolve: OS grandes demais para um técnico, datas prometidas que precisaram mudar, preventivas a abrir no sistema, OS que ficam para a próxima semana, quantas falhas repetidas pedem análise e quantos problemas de dados novos há para corrigir.
+Na segunda-feira, o programador abre **um arquivo** (`programacao_AAAA-SS.xlsx`) e começa pela aba **"Para decidir"**, que reúne só o que a ferramenta não resolve: datas prometidas que precisaram mudar, duplas sem horário comum, OS sem técnicos suficientes, preventivas a abrir no sistema, OS que ficam para a próxima semana, quantas falhas repetidas pedem análise e quantos problemas de dados novos há para corrigir.
 
-- **Limpeza** ([src/limpeza.py](src/limpeza.py)): padroniza TAGs, remove duplicadas, corrige datas trocadas e **marca** (sem excluir) horas absurdas, horas vazias e descrições sem informação. Cada regra fica registrada num log.
+- **Calendário da planta** ([src/calendario.py](src/calendario.py)): a planta opera de segunda a sábado, das 06h às 22h (96 h por semana). Os indicadores contam só as horas de operação.
+- **Limpeza** ([src/limpeza.py](src/limpeza.py)): padroniza TAGs, converte números digitados com ponto, remove duplicadas, corrige datas trocadas e **marca** (sem excluir) horas absurdas, horas vazias e descrições sem informação. Cada regra fica registrada num log.
 - **Indicadores** ([src/indicadores.py](src/indicadores.py)): uma função por indicador, testada com exemplos calculados à mão ([tests/](tests/)).
 - **Preventivas** ([src/preventivas.py](src/preventivas.py)): cruza o plano de preventiva com a última execução de cada plano e lista o que está atrasado e o que vence na próxima semana, com as horas por especialidade. Gera um CSV pronto para virar OS, sem duplicar OS que já estão abertas.
-- **Programação semanal** ([src/programacao.py](src/programacao.py)): põe primeiro as OS já prometidas, no dia prometido, e preenche o resto das horas com uma otimização (`pulp`). Uma regra simples roda junto, só para comparação. Gera a aba "Para decidir", a programação por técnico e por dia.
+- **Programação semanal** ([src/programacao.py](src/programacao.py)): põe primeiro as OS já prometidas, no dia prometido, e preenche o resto das horas com uma otimização (`pulp`). Uma regra simples roda junto, só para comparação.
 - **Classificador de texto** ([src/classificador.py](src/classificador.py)): transforma a descrição livre de cada corretiva em componente + problema + ação, por regras (abreviações, sinônimos e erros de digitação), e lista as falhas repetidas.
 - **Relatório** ([src/relatorio.py](src/relatorio.py)): Excel com 8 abas (Resumo, Equipamentos, O que mais quebra, Backlog, Preventivas, Qualidade dos dados da semana, Qualidade histórico e Log), com gráficos de tendência e ranking.
 - **Execução sem susto**: se um relatório estiver aberto no Excel na hora da execução agendada, o arquivo novo é salvo com a hora no nome e um aviso aparece, em vez de a rotina parar.
@@ -48,106 +49,134 @@ Na segunda-feira, o programador abre **um arquivo** (`programacao_AAAA-SS.xlsx`)
 
 Com um comando, o programador recebe a semana pronta: relatório de indicadores, preventivas a abrir e programação dos técnicos. O que sobra para ele são as decisões listadas na tabela acima.
 
-Relatório da semana 2026-50 ([saidas/relatorio_pcm_2026-50.xlsx](saidas/relatorio_pcm_2026-50.xlsx)):
+Relatório da semana 2026-50 ([saidas/relatorio_pcm_2026-50.xlsx](saidas/relatorio_pcm_2026-50.xlsx)), em horas de operação:
 
-| Indicador | Semana 2026-50 | Média de 12 semanas |
+| Indicador | Semana 2026-50 | Últimas 12 semanas |
 |---|---:|---:|
-| Falhas | 2 | 2,3 |
-| MTBF da planta (h) | 2.433 | 2.654 |
-| MTTR da planta (h) | 2,9 | 3,6 |
-| Disponibilidade | 99,9% | 99,8% |
-| Backlog (semanas) | 1,70 | 2,02 |
-| % preventiva | 39,8% | 22,9% |
-| Aderência à preventiva | 91,4% | 86,2% |
-| Cumprimento da programação | 88,0% | 82,3% |
+| Falhas | 3 | 3,8 por semana |
+| MTBF da planta (h) | 923 | 738 |
+| MTTR da planta (h) | 4,9 | 4,2 |
+| Disponibilidade | 99,5% | 99,4% |
+| Backlog (semanas) | 2,06 | 2,02 |
+| % preventiva | 36,8% | 20,7% |
+| Aderência à preventiva | 88,9% | 86,3% |
+| Cumprimento da programação | 88,7% | 84,1% |
+
+A coluna das 12 semanas **soma** falhas, horas e OS do período inteiro. A média de 12 MTBFs semanais engana: uma semana com 1 falha dá um MTBF enorme, e a semana sem falha some da média (na versão anterior, isso inflava o MTBF de 12 semanas em 27%). Numa semana só há 1 a 6 falhas, então o MTBF semanal oscila muito; para tendência, vale a coluna das 12 semanas.
 
 ![Aderência, cumprimento e % preventiva](docs/img/aderencia_cumprimento.png)
 
 ![Ranking de horas paradas](docs/img/ranking_horas_paradas.png)
 
-**O que os números mostram:** a planta é reativa. Só 23% das horas, em média, vão para preventiva; as envasadoras (EV-401 a EV-403) lideram o tempo parado e são o primeiro alvo de melhoria.
+**O que os números mostram:** com os parâmetros escolhidos no gerador, a planta sai reativa: só 21% das horas das últimas 12 semanas foram para preventiva, e as envasadoras (EV-401 a EV-403) lideram o tempo parado. Isso não é uma descoberta sobre uma planta real; é o tipo de leitura que o relatório entrega ao programador.
 
-**Os indicadores conferem com a verdade.** O gerador guarda os valores verdadeiros num gabarito. Depois da limpeza, o MTBF e o MTTR calculados por tipo de equipamento batem com o gabarito com diferença máxima de 0,17% (só arredondamento), e a limpeza encontrou exatamente os defeitos inseridos de propósito:
+### O que as conferências provam (e o que não provam)
+
+O gerador guarda num gabarito os parâmetros que usou. Isso permite duas conferências diferentes do MTBF:
+
+1. **Contra o MTBF realizado do gerador** (mesma fórmula, aplicada aos dados antes dos defeitos): a diferença é de no máximo 0,01% no MTBF e 0,14% no MTTR. Isso prova que **a limpeza não distorce os dados**. Não prova que o método acerta, porque é a mesma conta dos dois lados.
+2. **Contra o parâmetro verdadeiro do sorteio**: mostra quanto erra uma estimativa de MTBF feita com poucas falhas, mesmo com a conta certa.
+
+| Tipo | Falhas em 2 anos | MTBF calculado (h) | MTBF verdadeiro (h) | Diferença |
+|---|---:|---:|---:|---:|
+| envasadora | 78 | 380 | 400 | −5% |
+| bomba | 52 | 764 | 629 | +21% |
+| esteira | 34 | 878 | 857 | +2% |
+| misturador | 33 | 1.204 | 1.143 | +5% |
+| rotuladora | 18 | 552 | 514 | +7% |
+| compressor | 16 | 1.243 | 857 | +45% |
+| tanque | 15 | 3.989 | 5.006 | −20% |
+| caldeira | 10 | 993 | 1.714 | −42% |
+| paletizadora | 9 | 1.106 | 686 | +61% |
+| empilhadeira | 8 | 1.245 | 1.143 | +9% |
+| torre de resfriamento | 8 | 1.242 | 2.286 | −46% |
+| trocador de calor | 8 | 2.490 | 2.286 | +9% |
+
+**Lição:** com menos de 10 falhas, o MTBF pode errar mais de 40%, e mesmo com 10 a 20 falhas o erro de ±40% ainda é normal (num processo de falhas aleatórias, o erro típico é de cerca de 1 ÷ √falhas). Por isso, a aba Equipamentos mostra a coluna **"Base do MTBF"**, com "poucas falhas" quando há menos de 10.
+
+**Limpeza.** A limpeza encontrou exatamente os defeitos inseridos de propósito:
 
 | Defeito inserido | Inseridos | Encontrados |
 |---|---:|---:|
 | OS duplicadas | 54 | 54 removidas |
-| TAG fora do padrão | 270 | 270 corrigidas |
+| TAG fora do padrão | 270 OS | 271 linhas corrigidas (uma das OS também foi duplicada; a cópia é corrigida antes de ser removida) |
 | Data de fim antes do início | 26 | 26 corrigidas |
 | Horas reais absurdas | 15 | 15 marcadas |
 | OS concluída sem horas | 104 | 104 marcadas |
-| Descrição sem informação | 157 | 157 marcadas |
+| Descrição sem informação | 156 | 156 marcadas |
 
-Total conferido: 5.464 linhas na entrada = 5.410 na saída + 54 duplicadas removidas.
+Total conferido: 5.462 linhas na entrada = 5.408 na saída + 54 duplicadas removidas.
 
-**Preventivas da semana 2026-51** (aba Preventivas e [saidas/preventivas_para_abrir_2026-51.csv](saidas/preventivas_para_abrir_2026-51.csv)): 3 planos atrasados (o mais antigo com 9 dias) e 24 vencendo, somando 36 h de preventiva (30 h de mecânica e 6 h de lubrificação). 25 desses planos já têm OS aberta; só 2 viram OS novas.
+Esses 100% são um **teste de regressão**: as regras foram escritas para os defeitos que o próprio gerador insere (o limite de 5 × as horas estimadas, por exemplo, foi calibrado no erro de vírgula esquecida, que multiplica por 100). Para medir se a limpeza generaliza, [tests/test_limpeza_variantes_novas.py](tests/test_limpeza_variantes_novas.py) tem 9 erros que o gerador **não** produz (`B 101`, `B_101`, `b.101`, `B–101`, `TQ - 103`, horas digitadas com ponto, "executado ok", "serviço realizado", "N/A"). **Antes do ajuste, a limpeza acertou 1 de 9.** Depois do ajuste, 9 de 9; esse segundo número não é teste, porque as regras foram ajustadas para esses casos.
+
+**Preventivas da semana 2026-51** (aba Preventivas e [saidas/preventivas_para_abrir_2026-51.csv](saidas/preventivas_para_abrir_2026-51.csv)): 7 planos atrasados (o mais antigo com 23 dias) e 24 vencendo, somando 45 h de preventiva (34 h de mecânica, 6 h de lubrificação e 5 h de instrumentação). 29 desses planos já têm OS aberta; só 2 viram OS novas.
 
 ### Programação semanal: o que chega pronto e o que fica para o programador
 
-Semana 2026-51 ([saidas/programacao_2026-51.xlsx](saidas/programacao_2026-51.xlsx)): 78 OS candidatas (591,5 h estimadas) para 10 técnicos com 35,2 h programáveis cada (80% de 44 h). Não cabe tudo, então alguém precisa escolher. **Antes, essa escolha e o encaixe de cada OS por técnico e por dia eram feitos à mão pelo programador; agora a semana chega montada e conferida contra as restrições** (especialidade, horas do técnico, OS aguardando peça) a cada execução.
+Semana 2026-51 ([saidas/programacao_2026-51.xlsx](saidas/programacao_2026-51.xlsx)): 85 OS candidatas para 10 técnicos com 35,2 h programáveis cada (80% de 44 h). Não cabe tudo, então alguém precisa escolher. **Antes, essa escolha e o encaixe de cada OS por técnico e por dia eram feitos à mão pelo programador; agora a semana chega montada e conferida contra as restrições** (especialidade, horas do técnico, número de executantes, OS aguardando peça) a cada execução.
 
-**As datas que ele já prometeu são mantidas.** As 46 OS com status "Programada" (145 h) entram primeiro, no dia combinado, antes de qualquer outra. Só 14 delas precisaram de ajuste, e cada ajuste vai para a aba "Para decidir" com o motivo:
+**As datas que ele já prometeu são mantidas.** As 45 OS com status "Programada" entram primeiro, no dia combinado, antes de qualquer outra. 15 delas precisaram de ajuste, e cada ajuste vai para a aba "Para decidir" com o motivo: 7 tinham data que já passou e foram para a segunda-feira; 8 começam um dia depois porque o dia prometido já estava cheio.
 
-- 5 tinham data que já passou: foram para a segunda-feira;
-- 6 caíam no domingo, quando a planta não trabalha: foram para o sábado;
-- as demais começam um dia depois (dia já cheio) ou foram adiantadas para terminar dentro da semana.
+**OS de dupla.** O homem-hora (HH) da OS é dividido entre os executantes: uma melhoria de 46 HH feita por 2 técnicos ocupa 23 h de cada um, nos **mesmos dias**. Antes, ela ia inteira para um técnico só e voltava como "dividir em etapas", o que era a recomendação errada.
 
-**O que sobra para ele decidir** (aba "Para decidir"): 26 itens, mais 10 problemas de dados novos da semana.
+**Envelhecimento.** A cada 4 semanas na fila, a OS sobe um nível de prioridade, até no máximo P2 (P1 continua sendo só emergência). Sem isso, uma OS de prioridade 4 nunca ganhava de outra: uma melhoria aberta havia 277 dias aparecia em "Fica para a próxima semana" toda semana. O envelhecimento não garante a vaga: nesta semana, duas melhorias elétricas de cerca de 46 HH, abertas há mais de 200 dias, já valem como P2 e mesmo assim ficam de fora, porque os eletricistas estão com 92% a 99% das horas tomadas. Aí a decisão é do programador.
+
+**O que sobra para ele decidir** (aba "Para decidir"): 36 itens com lista, mais 18 falhas repetidas e 13 problemas de dados novos da semana (67 no total).
 
 | Assunto | Itens |
 |---|---:|
-| Dividir em etapas (melhorias de 45 a 47 h, maiores que a semana de um técnico) | 3 |
-| Data prometida ajustada | 14 |
+| Sem técnicos suficientes (corretiva de dupla em lubrificação, que só tem uma técnica) | 1 |
+| Dupla sem horário comum (melhoria elétrica de 34,5 HH) | 1 |
+| Data prometida ajustada | 15 |
 | Abrir preventiva nova no sistema | 2 |
-| Fica para a próxima semana (todas prioridade 4) | 7 |
-| Corrigir dados no sistema de origem (relatório, aba Qualidade dos dados) | 10 |
+| Fica para a próxima semana (prioridade original 3 ou 4) | 17 |
+| Analisar falha repetida (relatório, aba O que mais quebra) | 18 |
+| Corrigir dados no sistema de origem (relatório, aba Qualidade dos dados) | 13 |
 
 **Regra simples x otimização.** Depois das OS prometidas, o resto das horas é preenchido de duas formas. A otimização é a versão entregue; a regra simples aparece só na aba Comparação.
 
 | | Versão 1: regra simples | Versão 2: otimização (`pulp`), entregue |
 |---|---:|---:|
-| Como decide | ordena por prioridade, criticidade e idade; dá cada OS ao técnico mais livre | escolhe o conjunto de OS de maior valor que cabe nas horas que sobraram |
-| OS prometidas mantidas | 46 de 46 | 46 de 46 |
-| OS programadas | 66 | 68 |
-| Horas programadas | 288,5 h | 294,5 h |
-| Valor programado | 289 (92,6%) | 292 (93,6%) |
-| OS prioridade 1 e 2 | 3 de 3 | 3 de 3 |
-| OS que voltam para o programador decidir | 12 | 10 |
+| Como decide | ordena por prioridade (com idade), criticidade e idade; dá cada OS ao(s) técnico(s) mais livre(s) | escolhe o conjunto de OS de maior valor que cabe nas horas que sobraram |
+| OS prometidas mantidas | 45 de 45 | 45 de 45 |
+| OS programadas | 62 | 67 |
+| Horas programadas | 317,0 h | 320,5 h |
+| Valor programado | 342 (76,5%) | 356 (79,6%) |
+| OS prioridade 1 e 2 | 1 de 1 | 1 de 1 |
+| OS que voltam para o programador | 23 | 18 |
 
-Valor da OS = peso da prioridade (P1=8 ... P4=1) × peso da criticidade (A=3, B=2, C=1).
+Valor da OS = peso da prioridade com idade (P1=8 ... P4=1) × peso da criticidade (A=3, B=2, C=1).
 
 **Por que a otimização é a entregue:** ela devolve menos OS para o programador resolver e encaixa mais horas. A regra simples é mais fácil de explicar ("urgente primeiro, equipamento crítico primeiro, mais antiga primeiro"), mas "dar ao técnico mais livre" espalha as OS pequenas e deixa buracos que nenhuma OS grande preenche: é o problema clássico de "encher caixas" (*bin packing*). Num caso pequeno montado nos testes, a diferença aparece inteira: com um técnico de 10 h e as OS A (10 h, valor 12), B e C (5 h, valor 8 cada), a regra pega A e para (valor 12), e a otimização pega B + C (valor 16).
 
-Com as datas prometidas fixas, a diferença entre as duas diminui (antes da revisão, a otimização encaixava 25 h a mais; agora, 6 h), porque quase metade das horas já tem dia marcado.
-
-**Perguntas que a programação levanta e só o programador (ou a gestão) responde:** a lubrificação (T10) fica com 37% de ocupação, porque só há 13 h de lubrificação em aberto, e a regra "só a própria especialidade" impede que essas horas ajudem a mecânica. A melhoria de 34,5 h da EV-403 não cabe em nenhum eletricista depois das OS prometidas: dividir em etapas ou passar para a semana seguinte é escolha dele.
+**Perguntas que a programação levanta e só o programador (ou a gestão) responde:** a mecânica fica com 98% a 99% de ocupação e é o gargalo da semana (12 das 17 OS que ficam para a próxima semana são mecânicas). A lubrificação fica com 40%, e a regra "só a própria especialidade" impede que essas horas ajudem a mecânica.
 
 ### O que mais quebra: classificador de texto das OS
 
-O técnico escreve do jeito dele: `BBA B-102 VAZANDO NO SELO MEC., TROC. SELO MEC.`, `rotuladora RT-401 aquecendo no orlo, lburif. e liberado`. **Antes, para saber o que mais quebra, o programador lia essas descrições uma a uma.** Agora cada corretiva vira três campos padronizados, e a aba "O que mais quebra" do relatório lista as **falhas repetidas**: mesmo equipamento e mesmo componente com 3 ou mais corretivas em 90 dias.
-
-Nos 90 dias até 13/12/2026 são **18 falhas repetidas**, que entram na aba "Para decidir" como "Analisar falha repetida". A primeira é a válvula dosadora da EV-401: 10 corretivas, 3 delas com parada.
+O técnico escreve do jeito dele: `BBA B-102 VAZANDO NO SELO MEC., TROC. SELO MEC.`, `rotuladora RT-401 aquecendo no orlo, lburif. e liberado`. **Antes, para saber o que mais quebra, o programador lia essas descrições uma a uma.** Agora cada corretiva vira três campos padronizados, e a aba "O que mais quebra" do relatório lista as **falhas repetidas**: mesmo equipamento e mesmo componente com 3 ou mais corretivas em 90 dias. Nos 90 dias até 13/12/2026 são **18 falhas repetidas**, que entram na aba "Para decidir" como "Analisar falha repetida".
 
 Como o classificador lê o texto (versão por regras):
 
 1. normaliza: minúsculas, sem acento, sem pontuação;
 2. expande abreviações (`rolam.` → rolamento, `bba` → bomba);
 3. corrige erros de digitação: duas letras vizinhas invertidas (`orlo` → rolo) e palavras muito parecidas;
-4. procura cada categoria num dicionário de sinônimos (`barulho`, `rangendo` → ruído). O componente é procurado no texto inteiro; problema e ação, só depois da TAG, para o nome do equipamento não ser lido como ação.
+4. procura cada categoria num dicionário de sinônimos (`barulho`, `rangendo` → ruído). O componente e a ação são procurados **primeiro no último trecho da frase** (depois da última vírgula), onde o técnico diz o que fez: em "B-103 vazando pelo retentor do mancal, subst. retentor", o componente é o retentor.
 
-| Conferência | OS | Acerto nos 3 campos |
+| Conferência | Frases | Acerto nos 3 campos |
 |---|---:|---:|
-| Gabarito do gerador (todas as corretivas com descrição útil) | 1.740 | 100% |
-| 12 frases escritas à mão, com palavras que o gerador não usa (antes de ampliar o dicionário) | 12 | 3 de 12 |
-| As mesmas 12 frases, depois de ampliar o dicionário | 12 | 11 de 12 |
+| Gabarito do gerador (todas as corretivas com descrição útil) | 1.719 | 100% |
+| 30 frases novas, no estilo de técnicos, **antes** de ajustar o dicionário | 30 | 3 de 30 (10%) |
+| As mesmas 30 frases, depois de ajustar o dicionário com elas (não é teste) | 30 | 25 de 30 |
+
+As 30 frases estão em [tests/dados/frases_novas.csv](tests/dados/frases_novas.csv), com o componente, o problema e a ação certos. Antes do ajuste, o acerto por campo foi de 50% no componente, 43% no problema e 73% na ação. **Ressalva:** as frases foram escritas pelo Claude, que já conhecia o dicionário; a medição tende a ser otimista. Uma medição mais justa usaria descrições reais ou escritas por quem nunca viu o código.
 
 **Onde a versão por regras erra (e por que o 100% não basta):**
 
-- **O gabarito é generoso.** O gerador monta as descrições com as mesmas listas de palavras que o dicionário conhece, então 100% mostra que as regras tratam bem abreviação, maiúscula, falta de acento e erro de digitação, mas não que elas entendem qualquer texto.
-- **Palavra nova não é reconhecida.** Nas frases escritas à mão, *entupido*, *rasgada*, *sem pressão*, *engraxado*, *balanceado* e *mancal* passaram em branco até serem acrescentadas ao dicionário. Numa planta real, o dicionário cresce assim, uma palavra por vez: esse é o custo de manter a versão por regras.
-- **A correção de digitação pode inventar.** *queimado* chegou a virar *queimador* (um componente da caldeira) antes de *queimado* entrar no dicionário como problema.
-- **Frase sem verbo conhecido fica sem problema.** Em "garra não fecha", nenhuma palavra indica o problema.
-- **39 corretivas dos últimos 90 dias não citam o componente** ("parou sem motivo aparente, resetado"). O classificador não inventa: deixa em branco e conta à parte.
+- **O gabarito é generoso.** O gerador monta as descrições com as mesmas listas de palavras que o dicionário conhece, então 100% mostra que as regras tratam bem abreviação, maiúscula, falta de acento e erro de digitação, mas não que elas entendem qualquer texto. O 10% das frases novas é o número de generalização.
+- **Palavra nova não é reconhecida.** *Retentor*, *inversor*, *cavitando*, *calibrada*, *incrustação* e *empenado* passaram em branco até serem acrescentadas. Numa planta real, o dicionário cresce assim, uma palavra por vez: esse é o custo de manter a versão por regras.
+- **A correção de digitação pode inventar.** *isolamento* virava *rolamento*, *patinando* virava *pingando* e *queimado* virava *queimador*, até essas palavras entrarem na lista de palavras comuns.
+- **Peça x conjunto é ambíguo.** Em "válvula de fundo dando passagem, substituída gaxeta da haste", o técnico trocou a gaxeta, mas o planejador quer saber que a válvula falhou. 4 dos 5 erros que restam são desse tipo; o quinto é "desarmando por alta temperatura" (o problema é o aquecimento, e não o desarme).
+- **33 corretivas dos últimos 90 dias não citam o componente** ("parou sem motivo aparente, resetado"). O classificador não inventa: deixa em branco e conta à parte.
 
 A versão com IA (modelo de linguagem por API) ficou de fora por decisão do projeto. Ela seria o próximo passo natural para as palavras novas que o dicionário não conhece.
 
@@ -157,16 +186,17 @@ A versão com IA (modelo de linguagem por API) ficou de fora por decisão do pro
 
 São 10.000 processos de uma máquina, com temperatura do ar e do processo, rotação, torque e desgaste da ferramenta, e 339 falhas (3,4%) em 5 modos. Uma **árvore de decisão** aprende quando alertar e devolve **regras em português**, que o programador entende e pode usar para antecipar uma OS. Um modelo caixa-preta daria só uma nota de risco.
 
-**A lição principal: conhecimento de engenharia vale mais que o algoritmo.** Com as leituras cruas, a árvore pega 39% das falhas. Com três variáveis que um engenheiro calcularia (diferença de temperatura, potência = torque × rotação e esforço = desgaste × torque), pega 84%, com quase nenhum alarme falso:
+**A lição: conhecendo a física da falha, uma árvore simples recupera as regras.** A página da base publica as regras que geraram as falhas, e as três variáveis acrescentadas (diferença de temperatura, potência = torque × rotação e esforço = desgaste × torque) foram escolhidas a partir delas. Com as leituras cruas, a árvore pega 39% das falhas; com essas variáveis, pega 84%. Numa planta real não há essa "cola": as variáveis certas vêm do conhecimento de engenharia sobre como cada equipamento falha.
 
 | Teste (30% da base, que o modelo não viu) | Falhas pegas | Alarmes falsos | Alarmes certos |
 |---|---:|---:|---:|
 | Leituras dos sensores | 40 de 102 (39%) | 17 | 70% |
-| Leituras + variáveis de engenharia | **86 de 102 (84%)** | **4** | **96%** |
+| Leituras + variáveis de engenharia (entregue) | **86 de 102 (84%)** | **4** | **96%** |
+| Engenharia + peso extra para falhas (não entregue) | 92 de 102 (90%) | 137 | 40% |
 
-Dar peso extra às falhas pegaria 6 a mais, mas com 137 alarmes falsos: cada um é uma inspeção programada à toa. Por isso a versão entregue não usa esse peso.
+Dar peso extra às falhas pega 6 a mais, mas com 137 alarmes falsos: cada um é uma inspeção programada à toa. Por isso a versão entregue não usa esse peso. As três versões saem do mesmo comando (`python -m src.preditiva`).
 
-**A árvore redescobriu as regras reais.** A página da base publica as regras que geraram as falhas, e elas servem de gabarito:
+**A árvore redescobriu as regras reais:**
 
 | Modo de falha | Regra real | Limite que a árvore achou | Pegas no teste |
 |---|---|---|---:|
@@ -184,16 +214,19 @@ O resultado sai em `saidas/preditiva_ai4i.xlsx`: resultado, regras de alerta, re
 
 ## 4. Como rodar
 
-Requer Python 3.12 no Windows.
+Requer Python 3.12 ou mais novo, no Windows.
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python src\gerar_dados.py   # gera os dados (só na primeira vez)
-.venv\Scripts\python main.py              # limpa, calcula e gera o relatório
-.venv\Scripts\python -m pytest            # roda os testes
-.venv\Scripts\python -m src.preditiva     # Fase 5 (opcional): estudo de preditiva na base AI4I 2020
+.venv\Scripts\python src\gerar_dados.py                    # gera os dados (só na primeira vez)
+.venv\Scripts\python main.py --foto 2026-12-14             # limpa, calcula e gera os relatórios
+.venv\Scripts\python -m pytest                             # roda os testes
+.venv\Scripts\python -m src.preditiva                      # Fase 5 (opcional): estudo na base AI4I 2020
+.venv\Scripts\python -m src.graficos_readme --foto 2026-12-14   # refaz os gráficos deste README
 ```
+
+**A data da foto.** `--foto` é a data em que os dados foram exportados do sistema. O relatório mostra a última semana completa (segunda a domingo) antes dela, e a programação é da semana que começa na segunda dessa data. Sem `--foto`, vale a data de hoje: é o uso real, com a exportação feita na hora. Os dados de exemplo foram "exportados" na segunda 14/12/2026; se a exportação parecer antiga (nenhuma OS aberta nos 7 dias antes da foto), o programa avisa.
 
 O programador começa por `saidas/programacao_AAAA-SS.xlsx` (aba "Para decidir"). O relatório de indicadores sai em `saidas/relatorio_pcm_AAAA-SS.xlsx`, a lista de preventivas a abrir em `saidas/preventivas_para_abrir_AAAA-SS.csv` e os dados tratados em `dados/tratados/`. O terminal mostra primeiro um resumo para o programador e, no fim, a conferência técnica (comparação das versões e com o gabarito).
 
@@ -205,32 +238,47 @@ Pelo PowerShell, trocando `C:\caminho\mini-pcm` pela pasta do projeto:
 schtasks /Create /SC WEEKLY /D MON /ST 07:00 /TN "Mini-PCM relatorio semanal" /TR "\"C:\caminho\mini-pcm\.venv\Scripts\python.exe\" \"C:\caminho\mini-pcm\main.py\""
 ```
 
-Isso roda o relatório toda segunda-feira às 7h. Os caminhos do projeto são resolvidos a partir do `main.py`, então não é preciso definir a pasta de trabalho.
+Isso roda o relatório toda segunda-feira às 7h, com a foto na própria segunda. Os caminhos do projeto são resolvidos a partir do `main.py`, então não é preciso definir a pasta de trabalho.
 
 Pela interface: abra o **Agendador de Tarefas** > **Criar Tarefa Básica** > gatilho **Semanalmente** (segunda, 07:00) > ação **Iniciar um programa**, com o `python.exe` do `.venv` em *Programa* e o caminho do `main.py` em *Argumentos*. Nas propriedades da tarefa, marque **"Executar a tarefa o mais cedo possível após uma inicialização agendada ter sido perdida"**, para o relatório sair mesmo se o computador estiver desligado no horário.
 
 ## 5. Premissas
 
-- **Dados sintéticos**: 104 semanas (16/12/2024 a 13/12/2026), 29 equipamentos, 10 técnicos de 44 h/semana. Falhas sorteadas por distribuição exponencial (MTBF por tipo de equipamento) e reparos por lognormal. Ver [src/gerar_dados.py](src/gerar_dados.py).
+- **Dados sintéticos**: 104 semanas (16/12/2024 a 13/12/2026), 29 equipamentos, 10 técnicos de 44 h/semana. Ver [src/gerar_dados.py](src/gerar_dados.py).
+- **Calendário da planta**: segunda a sábado, das 06h às 22h (2 turnos, 96 h por semana); domingo parado. As falhas são sorteadas por distribuição exponencial em **horas de operação** (a planta parada não desgasta o equipamento), com MTBF por tipo de equipamento; os reparos de emergência, por lognormal, em horas de relógio (podem atravessar a noite). O trabalho planejado acontece só no horário da planta.
+- **Executantes**: cada OS tem 1 ou 2 executantes. As horas estimadas e reais são homem-hora (HH); numa dupla, cada técnico faz metade.
 - **Definições dos indicadores**:
 
 | Indicador | Fórmula |
 |---|---|
 | Falha | OS corretiva com parada do equipamento |
-| MTBF (h) | (horas corridas do período − tempo parado) ÷ nº de falhas |
-| MTTR (h) | tempo parado ÷ nº de falhas |
-| Disponibilidade | (horas do período − tempo parado) ÷ horas do período |
+| MTBF (h) | (horas de operação do período − tempo parado em operação) ÷ nº de falhas |
+| MTTR (h) | tempo parado em operação ÷ nº de falhas |
+| Disponibilidade | (horas de operação − tempo parado em operação) ÷ horas de operação |
 | Backlog (semanas) | horas estimadas das OS não concluídas ÷ capacidade semanal da equipe |
 | % preventiva | horas em preventiva ÷ horas executadas (sem horas absurdas) |
 | Aderência à preventiva | preventivas concluídas até o dia programado ÷ preventivas vencidas |
 | Cumprimento da programação | OS programadas e concluídas na semana ÷ OS programadas (sem emergências) |
 
+"Tempo parado em operação" conta só a parte da parada que caiu dentro do horário da planta: um reparo que atravessa a noite só tirou produção até as 22h e depois das 6h. Por isso o MTTR daqui é menor que a duração do reparo no relógio.
+
 - **Vencimento da preventiva**: dia da última execução concluída + periodicidade do plano. Atrasada = venceu antes da segunda-feira da semana; Vencendo = vence de segunda a domingo.
 
 As decisões por trás de cada definição estão no registro de decisões do [CLAUDE.md](CLAUDE.md).
 
-## 6. Próximos passos
+## 6. Como foi feito
 
-- **Medir o tempo economizado**: cronometrar a rotina manual de uma semana e comparar com o tempo de revisão das saídas, para trocar "horas por semana" por um número.
-- **Classificador com IA**: comparar com a versão por regras nas descrições com palavras novas.
-- **Preditiva com dados da planta**: as regras de alerta só ajudam o programador de verdade com sensores dos equipamentos da Serra Azul; a AI4I mostra o método, não a planta.
+> *Rascunho para o John reescrever com as palavras dele.*
+
+Eu defini o escopo, a planta fictícia, as regras de negócio (cada uma está no registro de decisões do [CLAUDE.md](CLAUDE.md)) e conferi os resultados de cada fase. O código foi escrito com o **Claude Code**, seguindo as regras de trabalho do `CLAUDE.md`: uma fase por vez, código comentado em português, testes com contas feitas à mão, dados brutos intocáveis e nenhuma regra de negócio decidida sem a minha confirmação.
+
+Depois das 5 fases, uma revisão do projeto inteiro encontrou problemas que mudaram os números deste README: a planta operava 24 h por dia nos dados, a média de 12 semanas do MTBF estava errada, as OS de dupla viravam "dividir em etapas" e algumas validações conferiam o código contra ele mesmo. As correções estão no histórico de commits.
+
+O que eu aprendi: [preencher]. O que eu decidiria diferente numa planta real: [preencher].
+
+## 7. Próximos passos
+
+- **Medir o tempo economizado**: cronometrar a rotina manual de uma semana e comparar com o tempo de revisão das saídas, para trocar "trabalho repetitivo" por um número de horas.
+- **Classificador com IA**: comparar com a versão por regras nas descrições com palavras novas, de preferência descrições reais.
+- **Programação mais fina**: misturar especialidades numa dupla (mecânico + lubrificador), usar o turno de cada técnico e descontar as horas já gastas nas OS em execução.
+- **Preditiva com dados da planta**: as regras de alerta só ajudam o programador de verdade com sensores dos próprios equipamentos; a AI4I mostra o método, não a planta.

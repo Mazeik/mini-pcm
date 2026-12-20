@@ -48,13 +48,16 @@ mini-pcm/
 ├── README.md               # vitrine do projeto (escrito ao fim de cada fase)
 ├── requirements.txt
 ├── .gitignore
-├── main.py                 # roda a rotina semanal completa do programador
+├── main.py                 # roda a rotina semanal completa do programador (--foto AAAA-MM-DD)
 ├── dados/
 │   ├── brutos/             # gerados pelo gerar_dados.py; nunca editados
 │   ├── tratados/           # saída da limpeza
 │   └── externos/           # bases públicas baixadas (AI4I 2020); nunca editadas
 ├── saidas/                 # relatórios Excel e gráficos gerados
+├── docs/img/               # gráficos do README
 ├── src/
+│   ├── calendario.py       # horário de operação da planta (seg a sáb, 06h-22h)
+│   ├── arquivos.py         # gravação segura (arquivo aberto no Excel)
 │   ├── gerar_dados.py      # fase 0
 │   ├── limpeza.py          # fase 1
 │   ├── indicadores.py      # fase 1
@@ -62,9 +65,10 @@ mini-pcm/
 │   ├── preventivas.py      # fase 2
 │   ├── programacao.py      # fase 3
 │   ├── classificador.py    # fase 4
-│   └── preditiva.py        # fase 5 (opcional), roda à parte
+│   ├── preditiva.py        # fase 5 (opcional), roda à parte
+│   └── graficos_readme.py  # refaz os gráficos do README, roda à parte
 ├── notebooks/              # exploração livre, não faz parte do fluxo
-└── tests/                  # testes dos cálculos de indicadores
+└── tests/                  # testes (dados/frases_novas.csv: 30 descrições para o classificador)
 ```
 
 Bibliotecas: `pandas`, `numpy`, `openpyxl`, `matplotlib`, `pytest`. Na fase 3, `pulp`. Na fase 5, `scikit-learn` (autorizado pelo John). Nada além disso sem perguntar.
@@ -73,7 +77,7 @@ Bibliotecas: `pandas`, `numpy`, `openpyxl`, `matplotlib`, `pytest`. Na fase 3, `
 
 ## 4. A planta fictícia
 
-**Lubrificantes Serra Azul (fictícia)**: planta de mistura e envase de óleos lubrificantes, operação em 2 turnos, 6 dias por semana.
+**Lubrificantes Serra Azul (fictícia)**: planta de mistura e envase de óleos lubrificantes, operação em 2 turnos, 6 dias por semana: **segunda a sábado, das 06:00 às 22:00 (96 h por semana)**; domingo parado.
 
 ### Áreas e equipamentos (cerca de 30)
 
@@ -116,6 +120,7 @@ Gera 2 anos de histórico. **Usar semente fixa** (`numpy.random.default_rng(42)`
 | descricao | texto livre, como um técnico escreveria |
 | data_abertura, data_programada, data_inicio, data_fim | datas e horas |
 | horas_estimadas, horas_reais | homem-hora |
+| executantes | técnicos necessários na OS (1 ou 2); cada um faz homem-hora ÷ executantes |
 | status | Aberta, Programada, Em execução, Aguardando peça, Concluída, Cancelada |
 | parada_equipamento | S ou N |
 | tempo_parado_h | horas de equipamento parado |
@@ -166,8 +171,8 @@ Definições usadas no projeto. Se alguma for alterada, registrar aqui.
 | Indicador | Fórmula |
 |---|---|
 | Falha | OS corretiva com `parada_equipamento = S` |
-| MTBF (h) | (horas do período − tempo parado) ÷ nº de falhas, por equipamento |
-| MTTR (h) | soma do tempo parado por falha ÷ nº de falhas |
+| MTBF (h) | (horas de operação do período − tempo parado em operação) ÷ nº de falhas, por equipamento |
+| MTTR (h) | tempo parado em operação ÷ nº de falhas |
 | Disponibilidade | MTBF ÷ (MTBF + MTTR) |
 | Backlog (semanas) | horas estimadas das OS abertas ÷ capacidade semanal da equipe |
 | % preventiva | horas em preventiva ÷ horas totais executadas |
@@ -317,3 +322,16 @@ Anotar aqui toda decisão de regra de negócio tomada durante o projeto (data, d
 | 2026-12-18 | 27 linhas incoerentes da AI4I (falha sem modo, modo sem falha) **marcadas, não excluídas**; o alvo é a coluna `Machine failure` original. | Regra 6 do projeto: marcar, não excluir. |
 | 2026-12-18 | Repositório `Mazeik/mini-pcm` tornado **público**, depois das Fases 0 a 5. Antes, conferido: nenhum segredo, chave ou caminho local no histórico; só o e-mail noreply do GitHub. | Pedido do John: vitrine para o portfólio. |
 | 2026-12-18 | Arquivo de saída aberto no Excel: grava com sufixo de hora (`_15h36`) e avisa, em vez de parar. | Um relatório esquecido aberto derrubava a execução agendada. |
+| 2026-12-20 | **D1** Calendário da planta: segunda a sábado, das 06:00 às 22:00 (96 h por semana); domingo parado. Gerador e indicadores usam `src/calendario.py`. | Os dados tinham OS programadas no domingo e falhas às 3 h da manhã numa planta de 2 turnos. |
+| 2026-12-20 | **D2** MTBF do gerador convertido para horas de operação (parâmetro × 96/168); as falhas são sorteadas em horas de operação e o reparo de emergência em horas de relógio. Trabalho planejado só no horário da planta. Dados brutos regerados (5.408 OS, antes 5.410; mesmas quantidades de defeitos, exceto 156 descrições inúteis, antes 157). Carga continua em 43% da equipe; backlog no corte subiu de 1,70 para 2,06 semanas (o trabalho planejado agora para à noite e no domingo). Não recalibrado. | Mantém o número de falhas por semana e a carga da equipe. |
+| 2026-12-20 | **D3** Nos indicadores, o tempo parado conta só a parte dentro do horário de operação. **Substitui** a decisão de 2026-12-18 de usar horas corridas. No CSV, `tempo_parado_h` continua sendo o tempo de relógio. | É o que de fato tirou produção. |
+| 2026-12-20 | **D4** Menos de 10 falhas = "poucas falhas" na coluna "Base do MTBF". O equipamento continua no ranking. | Contra o parâmetro verdadeiro, MTBF com menos de 10 falhas errou até 61%. |
+| 2026-12-20 | **D5** Classificador medido também em 30 frases novas (`tests/dados/frases_novas.csv`), escritas pelo Claude no estilo de técnicos, a pedido do John. Medido **antes** de ajustar o dicionário (3 de 30) e depois (25 de 30, não é teste). | O gabarito do gerador usa as mesmas palavras do dicionário. |
+| 2026-12-20 | **D6** README ganha a seção "Como foi feito": rascunho do Claude, revisado pelo John antes do merge. `CLAUDE.md` continua público. | Transparência: o histórico mostra que o código foi escrito com o Claude Code. |
+| 2026-12-20 | Indicadores das 12 semanas **somam** falhas, horas e OS do período (MTBF, MTTR, disponibilidade, % preventiva, aderência, cumprimento); falhas = média por semana; backlog = média das fotos semanais. | A média de 12 MTBFs semanais inflava o MTBF em 27% e ignorava a semana sem falha. |
+| 2026-12-20 | Foto = segunda-feira 00:00 do dia da exportação (ou antes); `main.py --foto AAAA-MM-DD`, padrão = hoje. **Substitui** a decisão de 2026-12-18 (semana pela última abertura de OS). | Com exportação no meio da semana, a regra antiga pegava a semana corrente incompleta. |
+| 2026-12-20 | Coluna `executantes` (1 ou 2) no `ordens_servico.csv`. A OS vai para esse número de técnicos da especialidade, cada um com HH ÷ executantes, nos mesmos dias; sem horário comum, aviso "Dupla em dias diferentes". **Substitui** a decisão "uma OS vai para um técnico só". | Melhorias de dupla viravam "dividir em etapas", a recomendação errada. |
+| 2026-12-20 | Envelhecimento: a OS sobe 1 nível de prioridade a cada 28 dias na fila, até P2; o valor da OS usa essa prioridade. "Urgente fora da semana" continua olhando a prioridade original. | Sem isso, OS de prioridade 4 nunca era programada (uma tinha 277 dias). |
+| 2026-12-20 | Limpeza: TAG aceita espaço, sublinhado, ponto e travessão como separador e uma letra no fim (`M-201A`); números digitados com ponto são convertidos; descrição feita só de palavras genéricas é inútil. Antes do ajuste: 1 de 9 variantes novas. | Erros comuns em exportações reais que o gerador não produz. |
+| 2026-12-20 | Classificador: componente e ação procurados primeiro no último trecho da frase (depois da última vírgula); termo genérico no fim ("sensor") cede ao específico do texto ("sensor de presença"). | É no último trecho que o técnico diz o que fez. |
+| 2026-12-20 | Preditiva: versão com peso extra calculada no código e mostrada (137 alarmes falsos), sem ser entregue. Números no formato brasileiro. | Todo número do README sai de um comando. |
