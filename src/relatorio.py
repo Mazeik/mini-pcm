@@ -53,6 +53,8 @@ NOMES = {
     "data_fim": "Fim", "novos_semana": "Novos na semana", "historico": "No histórico",
     "assunto": "Assunto", "data_prometida": "Data prometida", "dia_fixo": "Dia prometido",
     "onde_ver": "Onde ver", "base_mtbf": "Base do MTBF",
+    "prioridade_efetiva": "Prioridade com idade", "executantes": "Técnicos na OS",
+    "horas_por_tecnico": "Horas por técnico",
     "componente": "Componente", "corretivas": "Corretivas", "ultima": "Última", "repetida": "Falha repetida",
     "os_conferidas": "OS conferidas", "acertos": "Acertos", "acerto": "% de acerto", "campo": "Campo",
     "falhas_no_teste": "Falhas no teste", "falhas_pegas": "Falhas pegas", "falhas_perdidas": "Falhas perdidas",
@@ -72,7 +74,7 @@ FORMATOS = {
     "ultima_execucao": DATA_HORA, "vencimento": DATA, "dias_atraso": INTEIRO, "os_aberta": INTEIRO,
     "horas_atrasadas": HORAS, "horas_vencendo": HORAS, "horas_necessarias": HORAS,
     "capacidade_h": HORAS, "ocupacao": PCT,
-    "horas_programadas": HORAS, "horas": HORAS, "data": DATA, "valor": INTEIRO,
+    "horas_programadas": HORAS, "horas": HORAS, "horas_por_tecnico": HORAS, "data": DATA, "valor": INTEIRO,
     "pct_falhas_pegas": PCT, "pct_alarmes_certos": PCT, "pct_falha": PCT,
     "corretivas": INTEIRO, "ultima": DATA_HORA, "acertos": INTEIRO, "acerto": PCT, "os_conferidas": INTEIRO,
     "data_fim": DATA_HORA, "novos_semana": INTEIRO, "historico": INTEIRO, "data_prometida": DATA,
@@ -378,8 +380,10 @@ def aba_por_tecnico(writer, aba, resumo, detalhe):
     ultima = escrever_tabela(writer, aba, resumo, linha=4, titulo="Carga por técnico")
     ws = writer.sheets[aba]
     escrever_titulo(ws, 1, aba, tamanho=14)
-    escrever_nota(ws, 2, "OS de cada técnico na ordem da regra: prioridade, criticidade e idade. "
+    escrever_nota(ws, 2, "OS de cada técnico na ordem da regra: prioridade com idade, criticidade e idade. "
                          "'Dia prometido' preenchido = OS que já tinha data combinada.")
+    escrever_nota(ws, 3, "Prioridade com idade: a OS sobe 1 nível a cada 4 semanas na fila, até P2. "
+                         "OS de dupla aparece nos dois técnicos, cada um com metade das horas.")
     escrever_tabela(writer, aba, detalhe, linha=ultima + 4, titulo="OS programadas por técnico")
     ajustar_larguras(ws)
 

@@ -189,11 +189,13 @@ def main():
     print(f"\n=== Para o programador: semana {rotulo_proxima} ===")
     print(f"Programação pronta ({VERSAO_RECOMENDADA}): {len(programadas)} OS, "
           f"{programadas['horas_estimadas'].sum():.1f} h, sem violar restrições.")
-    print(f"Itens para decidir: {len(decisoes)} (aba 'Para decidir' de {caminho_prog.name}).")
+    total = len(decisoes) + repetidas + len(problemas_semana)
+    print(f"Itens para decidir: {total} ({len(decisoes)} com lista na aba 'Para decidir' de {caminho_prog.name}, "
+          f"{repetidas} falhas repetidas e {len(problemas_semana)} problemas de dados).")
     for assunto, quantidade in decisoes["assunto"].value_counts(sort=False).items():
         print(f"  - {assunto}: {quantidade}")
     print(f"  - Analisar falha repetida: {repetidas} (aba 'O que mais quebra' do relatório)")
-    print(f"  - Corrigir dados no sistema de origem: {len(problemas_semana)}")
+    print(f"  - Corrigir dados no sistema de origem: {len(problemas_semana)} (aba 'Qualidade dos dados')")
     print(f"Preventivas para abrir: {len(prev_abrir)} ({caminho_prev.name}).")
     print(f"Indicadores da semana {rotulo}: {caminho_rel.name}.")
 

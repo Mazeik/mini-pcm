@@ -12,11 +12,11 @@ def montar_candidatas(linhas):
     """Candidatas prontas, com o valor calculado pelos pesos do módulo."""
     padrao = {"tag": "B-101", "tipo": "Corretiva", "prioridade": 3, "criticidade": "B",
               "especialidade": "mecânica", "status": "Aberta", "idade_dias": 0,
-              "horas_estimadas": 1.0, "descricao": "teste", "dia_fixo": float("nan"), "aviso_data": ""}
+              "horas_estimadas": 1.0, "descricao": "teste", "dia_fixo": float("nan"), "aviso_data": "",
+              "executantes": 1}
     tabela = pd.DataFrame([{**padrao, **linha} for linha in linhas])
-    tabela["valor"] = (tabela["prioridade"].map(prog.PESO_PRIORIDADE)
-                       * tabela["criticidade"].map(prog.PESO_CRITICIDADE))
-    return tabela
+    # valor, prioridade com idade e horas por técnico, calculados pelo próprio módulo
+    return prog.completar_colunas(tabela)
 
 
 def montar_tecnicos(linhas):
@@ -101,6 +101,7 @@ def test_distribuir_poe_prometida_no_dia_e_avisa_quando_adianta():
         "id_tecnico": "T01", "numero_os": ["L", "P", "S"], "tag": "B-101",
         "horas_estimadas": [10.0, 3.0, 5.0], "descricao": "x", "dia_fixo": [float("nan"), 2, 5],
     })
+    detalhe["horas_por_tecnico"] = detalhe["horas_estimadas"]
     tecnicos = montar_tecnicos([{"id_tecnico": "T01", "capacidade_h": 35.2}])
     por_dia = prog.distribuir_por_dia(detalhe, tecnicos, SEGUNDA)
 
@@ -210,7 +211,7 @@ def test_verificacao_encontra_violacoes():
 
     assert any("especialidade elétrica" in p for p in problemas)       # OS 3
     assert any("aguardando peça" in p for p in problemas)              # OS 4
-    assert any("mais de um técnico" in p for p in problemas)           # OS 4 duas vezes
+    assert any("precisa de 1" in p for p in problemas)                 # OS 4 com dois técnicos
     assert any(p.startswith("Técnico T01") for p in problemas)         # 8 + 8 + 1 > 10
 
 
@@ -222,6 +223,7 @@ def test_distribuir_por_dia():
         "id_tecnico": ["T01", "T01"], "numero_os": ["1", "2"], "tag": "B-101",
         "horas_estimadas": [10.0, 3.0], "descricao": "x", "dia_fixo": float("nan"),
     })
+    detalhe["horas_por_tecnico"] = detalhe["horas_estimadas"]
     tecnicos = montar_tecnicos([{"id_tecnico": "T01", "capacidade_h": 35.2}])
     por_dia = prog.distribuir_por_dia(detalhe, tecnicos, SEGUNDA)
 
@@ -230,3 +232,65 @@ def test_distribuir_por_dia():
     assert [(d, n) for d, n, _ in obtido] == [(d, n) for d, n, _ in esperado]
     assert [h for _, _, h in obtido] == pytest.approx([h for _, _, h in esperado])
     assert por_dia["data"].iloc[-1] == pd.Timestamp("2025-02-05")
+
+
+# ---------------------------------------------------------------------------
+# Dupla e envelhecimento (decisões de 2026-12-20)
+# ---------------------------------------------------------------------------
+
+def test_prioridade_sobe_com_a_idade():
+    # A cada 28 dias na fila, sobe 1 nível, até P2. P1 e P2 não mudam.
+    assert prog.prioridade_com_idade(4, 27) == 4
+    assert prog.prioridade_com_idade(4, 28) == 3
+    assert prog.prioridade_com_idade(4, 56) == 2
+    assert prog.prioridade_com_idade(4, 277) == 2      # nunca vira emergência
+    assert prog.prioridade_com_idade(3, 30) == 2
+    assert prog.prioridade_com_idade(1, 300) == 1
+
+
+def test_os_antiga_ganha_da_nova_de_mesma_prioridade():
+    # Técnico de 10 h, duas OS P4 de 8 h. A de 60 dias vale como P2 (4 x 2 = 8); a nova vale 1 x 2 = 2.
+    candidatas = montar_candidatas([
+        {"numero_os": "NOVA", "prioridade": 4, "idade_dias": 1, "horas_estimadas": 8},
+        {"numero_os": "VELHA", "prioridade": 4, "idade_dias": 60, "horas_estimadas": 8},
+    ])
+    tecnicos = montar_tecnicos([{"id_tecnico": "T01"}])
+    for programar in (prog.programar_por_regra, prog.programar_otimizado):
+        alocadas, _ = programar(candidatas, tecnicos)
+        assert list(alocadas["numero_os"]) == ["VELHA"]
+
+
+def test_dupla_vai_para_dois_tecnicos_com_metade_das_horas():
+    # Melhoria de 16 HH feita por 2 técnicos: 8 h para cada um. Com 1 técnico só (16 h > 10 h)
+    # ela ficaria fora como "dividir em etapas"; em dupla, cabe.
+    candidatas = montar_candidatas([{"numero_os": "D", "horas_estimadas": 16, "executantes": 2}])
+    tecnicos = montar_tecnicos([{"id_tecnico": "T01"}, {"id_tecnico": "T02"}])
+    for programar in (prog.programar_por_regra, prog.programar_otimizado):
+        alocadas, nao = programar(candidatas, tecnicos)
+        assert sorted(alocadas["id_tecnico"]) == ["T01", "T02"]
+        assert nao.empty
+        assert prog.verificar_restricoes(alocadas, candidatas, tecnicos) == []
+
+
+def test_dupla_sem_segundo_tecnico_fica_fora_com_motivo():
+    candidatas = montar_candidatas([{"numero_os": "D", "horas_estimadas": 4, "executantes": 2}])
+    tecnicos = montar_tecnicos([{"id_tecnico": "T01"}])
+    for programar in (prog.programar_por_regra, prog.programar_otimizado):
+        alocadas, nao = programar(candidatas, tecnicos)
+        assert alocadas.empty
+        assert nao.loc[0, "motivo"] == "precisa de 2 técnicos e a especialidade só tem 1"
+
+
+def test_dupla_trabalha_nos_mesmos_dias():
+    # T01 tem a OS A prometida para segunda (6,4 h: o dia inteiro). A dupla D (8 HH = 4 h para
+    # cada um) não pode começar na segunda: o horário comum começa na terça, 4 h para os dois.
+    detalhe = pd.DataFrame({
+        "id_tecnico": ["T01", "T01", "T02"], "numero_os": ["A", "D", "D"], "tag": "B-101",
+        "horas_estimadas": [6.4, 8.0, 8.0], "horas_por_tecnico": [6.4, 4.0, 4.0],
+        "descricao": "x", "dia_fixo": [0, float("nan"), float("nan")],
+    })
+    tecnicos = montar_tecnicos([{"id_tecnico": "T01", "capacidade_h": 35.2},
+                                {"id_tecnico": "T02", "capacidade_h": 35.2}])
+    por_dia = prog.distribuir_por_dia(detalhe, tecnicos, SEGUNDA)
+    dupla = por_dia[por_dia["numero_os"] == "D"]
+    assert list(zip(dupla["id_tecnico"], dupla["dia"], dupla["horas"])) == [("T01", "Ter", 4.0), ("T02", "Ter", 4.0)]
