@@ -268,13 +268,11 @@ As decisões por trás de cada definição estão no registro de decisões do [C
 
 ## 6. Como foi feito
 
-> *Rascunho para o John reescrever com as palavras dele.*
-
 Eu defini o escopo, a planta fictícia, as regras de negócio (cada uma está no registro de decisões do [CLAUDE.md](CLAUDE.md)) e conferi os resultados de cada fase. O código foi escrito com o **Claude Code**, seguindo as regras de trabalho do `CLAUDE.md`: uma fase por vez, código comentado em português, testes com contas feitas à mão, dados brutos intocáveis e nenhuma regra de negócio decidida sem a minha confirmação.
 
 Depois das 5 fases, uma revisão do projeto inteiro encontrou problemas que mudaram os números deste README: a planta operava 24 h por dia nos dados, a média de 12 semanas do MTBF estava errada, as OS de dupla viravam "dividir em etapas" e algumas validações conferiam o código contra ele mesmo. As correções estão no histórico de commits.
 
-O que eu aprendi: [preencher]. O que eu decidiria diferente numa planta real: [preencher].
+O projeto é um **modelo**: a planta, os dados e as regras são fictícios de propósito, para que a estrutura (limpeza, indicadores, preventivas, programação e classificação de texto) possa ser adaptada às necessidades de uma empresa ou de uma pessoa. Cada regra de negócio está isolada numa função e registrada no `CLAUDE.md`, justamente para ser trocada.
 
 ## 7. Próximos passos
 
