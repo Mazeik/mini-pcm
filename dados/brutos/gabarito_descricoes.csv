@@ -1,1785 +1,1782 @@
 ﻿numero_os;componente;problema;acao;descricao_inutil
-10047;válvula dosadora;ruído;lubrificação;N
-10052;válvula dosadora;dano;ajuste;N
-10053;motor;ruído;troca;N
-10054;rolamento;dano;ajuste;N
-10058;rolamento;folga;troca;N
-10065;válvula dosadora;vazamento;troca;N
-10066;bico de envase;ruído;lubrificação;N
-10067;motor;vibração;troca;N
-10068;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-10071;selo mecânico;ruído;troca;N
-10072;selo mecânico;vazamento;troca;N
-10078;selo mecânico;travamento;ajuste;N
-10079;pneu;ruído;lubrificação;N
-10083;rolamento;ruído;lubrificação;N
-10084;selo mecânico;folga;troca;N
-10085;redutor;vibração;troca;N
-10086;conexão elétrica;mau contato;reparo de conexão;N
-10093;;parada sem causa aparente;teste;N
-10094;rolamento;desalinhamento;ajuste;N
-10099;motor;travamento;ajuste;N
-10100;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-10101;redutor;vazamento;troca;N
-10107;impelidor;ruído;troca;N
-10108;sensor de nível;ruído;lubrificação;N
-10109;conexão elétrica;não liga;reparo de conexão;N
-10125;cilindro pneumático;ruído;troca;N
-10126;bornes do painel;mau contato;reaperto;N
-10127;;parada sem causa aparente;inspeção;N
-10128;válvula de controle;ruído;troca;N
-10133;acoplamento;desalinhamento;ajuste;N
-10134;;parada sem causa aparente;teste;N
-10135;conexão elétrica;não liga;reparo de conexão;N
-10136;contator;desarme do disjuntor;troca;N
-10141;selo mecânico;aquecimento;lubrificação;N
-10148;selo mecânico;vibração;troca;N
-10149;unidade compressora;vazamento;troca;N
-10150;cilindro pneumático;ruído;troca;N
-10157;motor;aquecimento;lubrificação;N
-10161;bico de envase;ruído;troca;N
-10167;correia;vazamento;troca;N
-10169;;falha intermitente;reset;S
-10170;selo mecânico;vazamento;troca;N
-10175;redutor;folga;troca;N
-10176;bornes do painel;desarme do disjuntor;reaperto;N
-10181;acoplamento;folga;troca;N
-10190;contator;não liga;troca;N
-10191;correia;ruído;troca;N
-10192;correia;dano;ajuste;N
-10193;rolo;ruído;lubrificação;N
-10199;bico de envase;dano;ajuste;N
-10200;válvula dosadora;aquecimento;lubrificação;N
-10201;selo mecânico;desalinhamento;ajuste;N
-10208;bico de envase;dano;ajuste;N
-10210;selo mecânico;dano;ajuste;N
-10215;contator;desarme do disjuntor;troca;N
-10216;contator;desarme do disjuntor;troca;N
-10217;selo mecânico;vibração;troca;N
-10226;conexão elétrica;não liga;reparo de conexão;N
-10234;;alarme;inspeção;N
-10237;sensor;folga;troca;N
-10244;selo mecânico;travamento;ajuste;N
-10252;motor;ruído;lubrificação;N
-10260;acoplamento;ruído;troca;N
-10261;;falha intermitente;inspeção;N
-10262;motor;ruído;lubrificação;N
-10263;bico de envase;aquecimento;lubrificação;N
-10267;válvula de alívio;desalinhamento;ajuste;N
-10268;cilindro hidráulico;ruído;troca;N
-10276;motor;aquecimento;lubrificação;N
-10280;sensor de etiqueta;folga;troca;N
-10281;;falha intermitente;teste;N
-10292;motor;folga;troca;N
-10293;sensor de presença;aquecimento;lubrificação;N
-10300;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-10301;rolamento;vazamento;troca;S
-10306;rolamento;desalinhamento;ajuste;N
-10307;respiro;vazamento;troca;N
-10308;;parada sem causa aparente;inspeção;N
-10310;contator;mau contato;troca;N
-10312;rolamento;ruído;lubrificação;N
-10318;agitador;ruído;troca;N
-10323;contator;desarme do disjuntor;troca;N
-10324;rolamento;vibração;troca;N
-10325;motor;folga;troca;N
-10332;unidade compressora;aquecimento;lubrificação;N
-10333;impelidor;vibração;troca;N
-10338;impelidor;ruído;troca;N
-10339;contator;mau contato;troca;N
-10340;rolamento;ruído;troca;N
-10341;respiro;dano;ajuste;N
-10343;contator;desarme do disjuntor;troca;N
-10349;conexão elétrica;não liga;reparo de conexão;N
-10350;;falha intermitente;teste;N
-10351;válvula dosadora;vibração;troca;N
-10352;conexão elétrica;não liga;reparo de conexão;N
-10358;;falha intermitente;inspeção;N
-10362;motor de passo;vazamento;troca;N
-10363;sensor de nível;ruído;lubrificação;N
-10365;cilindro pneumático;vibração;troca;S
-10369;motor;folga;troca;N
-10370;bico de envase;travamento;ajuste;N
-10371;contator;mau contato;troca;N
-10391;correia;vibração;troca;N
-10392;;alarme;reset;N
-10399;cilindro pneumático;travamento;ajuste;N
-10400;redutor;aquecimento;lubrificação;N
-10401;redutor;ruído;troca;N
-10402;;alarme;reset;N
-10403;válvula de controle;ruído;troca;N
-10404;sensor de temperatura;desalinhamento;ajuste;N
-10409;motor;aquecimento;lubrificação;N
-10416;acoplamento;vazamento;troca;N
-10417;;parada sem causa aparente;teste;N
-10425;contator;mau contato;troca;N
-10434;rolamento;vazamento;troca;N
-10435;conexão elétrica;não liga;reparo de conexão;N
-10436;motor;ruído;lubrificação;S
-10437;contator;desarme do disjuntor;troca;N
-10438;unidade compressora;aquecimento;lubrificação;N
-10441;;parada sem causa aparente;inspeção;N
-10442;;alarme;teste;N
-10443;redutor;vibração;troca;N
-10444;bornes do painel;não liga;reaperto;N
-10453;rolamento;vibração;troca;N
-10454;impelidor;folga;troca;N
-10456;;parada sem causa aparente;teste;N
-10462;bornes do painel;não liga;reaperto;N
-10463;válvula dosadora;ruído;troca;N
-10464;sensor de presença;vibração;troca;N
-10465;válvula dosadora;desalinhamento;ajuste;N
-10470;contator;não liga;troca;N
-10476;impelidor;vazamento;troca;N
-10477;motor;vazamento;troca;N
-10481;motor;vazamento;troca;N
-10482;bomba de recirculação;aquecimento;lubrificação;N
-10491;contator;não liga;troca;N
-10492;;parada sem causa aparente;inspeção;N
-10493;conexão elétrica;mau contato;reparo de conexão;N
-10494;sensor de temperatura;vazamento;troca;N
-10495;;alarme;reset;N
-10505;contator;desarme do disjuntor;troca;N
-10509;acoplamento;ruído;troca;N
-10510;motor;vazamento;troca;N
-10511;válvula dosadora;ruído;lubrificação;N
-10512;válvula de fundo;travamento;ajuste;N
-10513;;parada sem causa aparente;reset;N
-10521;;parada sem causa aparente;reset;N
-10526;;falha intermitente;inspeção;N
-10527;agitador;vazamento;troca;N
-10528;rolamento;aquecimento;lubrificação;N
-10529;garra;travamento;ajuste;N
-10530;motor;ruído;troca;N
-10534;unidade compressora;ruído;troca;S
-10535;motor;ruído;lubrificação;N
-10544;;falha intermitente;teste;N
-10550;válvula dosadora;ruído;troca;N
-10551;correia;folga;troca;N
-10552;agitador;dano;ajuste;N
-10553;respiro;dano;ajuste;N
-10561;;alarme;teste;N
-10562;bornes do painel;não liga;reaperto;N
-10565;conexão elétrica;mau contato;reparo de conexão;N
-10569;selo mecânico;vazamento;troca;N
-10570;unidade compressora;aquecimento;lubrificação;N
-10571;sensor de presença;vazamento;troca;N
-10577;;alarme;teste;N
-10578;;alarme;reset;N
-10579;;parada sem causa aparente;teste;N
-10584;sensor de etiqueta;vazamento;troca;N
-10589;bornes do painel;não liga;reaperto;N
-10590;contator;mau contato;troca;N
-10596;selo mecânico;vibração;troca;N
-10597;;falha intermitente;inspeção;N
-10598;;parada sem causa aparente;teste;N
-10599;impelidor;vazamento;troca;N
-10604;filtro de ar;travamento;ajuste;N
-10605;;parada sem causa aparente;inspeção;N
-10606;;alarme;inspeção;N
-10607;motor;vazamento;troca;N
-10611;motor;folga;troca;N
-10612;agitador;folga;troca;N
-10613;cabeçote;folga;troca;N
-10614;bico de envase;folga;troca;N
-10619;rolete;vibração;troca;N
-10620;bico de envase;folga;troca;N
-10627;motor;vazamento;troca;N
-10635;válvula dosadora;ruído;troca;N
-10636;motor;vazamento;troca;N
-10637;válvula dosadora;aquecimento;lubrificação;N
-10638;filtro de ar;vibração;troca;N
+10042;;parada sem causa aparente;teste;N
+10048;bico de envase;vibração;troca;N
+10049;;falha intermitente;inspeção;N
+10054;correia;aquecimento;lubrificação;N
+10055;válvula de alívio;travamento;ajuste;N
+10056;contator;desarme do disjuntor;troca;N
+10057;contator;não liga;troca;S
+10061;;alarme;inspeção;N
+10062;cilindro pneumático;vibração;troca;N
+10063;acoplamento;aquecimento;lubrificação;N
+10064;sensor de nível;ruído;lubrificação;N
+10065;válvula dosadora;aquecimento;lubrificação;N
+10073;;falha intermitente;reset;N
+10074;contator;não liga;troca;N
+10075;impelidor;folga;troca;N
+10076;conexão elétrica;mau contato;reparo de conexão;N
+10077;conexão elétrica;mau contato;reparo de conexão;N
+10080;bico de envase;desalinhamento;ajuste;N
+10081;redutor;folga;troca;N
+10082;selo mecânico;folga;troca;N
+10088;válvula dosadora;desalinhamento;ajuste;N
+10089;rolete;travamento;ajuste;N
+10099;queimador;vibração;troca;N
+10100;motor;ruído;troca;N
+10105;motor;ruído;troca;N
+10106;bico de envase;vazamento;troca;S
+10107;sensor de temperatura;vibração;troca;N
+10108;sensor de presença;vibração;troca;N
+10113;conexão elétrica;mau contato;reparo de conexão;N
+10114;motor;aquecimento;lubrificação;N
+10115;válvula dosadora;desalinhamento;ajuste;N
+10116;bico de envase;travamento;ajuste;N
+10117;impelidor;ruído;lubrificação;N
+10125;bico de envase;vibração;troca;N
+10130;;parada sem causa aparente;reset;N
+10131;pneu;folga;troca;N
+10136;motor;ruído;troca;N
+10137;válvula de alívio;ruído;troca;N
+10138;válvula dosadora;vibração;troca;N
+10147;gaxeta;aquecimento;lubrificação;N
+10148;motor;ruído;troca;N
+10149;sensor;folga;troca;N
+10150;acoplamento;vazamento;troca;N
+10158;;alarme;reset;N
+10159;;alarme;teste;N
+10160;;parada sem causa aparente;teste;N
+10161;cabeçote;folga;troca;N
+10162;rolo;ruído;lubrificação;N
+10169;selo mecânico;dano;ajuste;S
+10173;cilindro pneumático;travamento;ajuste;N
+10174;válvula dosadora;folga;troca;N
+10181;correia;desalinhamento;ajuste;N
+10182;bateria;ruído;lubrificação;N
+10187;sensor de presença;aquecimento;lubrificação;N
+10188;motor;ruído;troca;N
+10189;garfo;dano;ajuste;N
+10203;acoplamento;dano;ajuste;N
+10204;respiro;desalinhamento;ajuste;N
+10205;motor;vibração;troca;N
+10217;;parada sem causa aparente;teste;N
+10218;motor;dano;ajuste;N
+10219;rolamento;vibração;troca;N
+10220;cabeçote;folga;troca;N
+10221;redutor;folga;troca;N
+10228;bico de envase;ruído;troca;N
+10229;selo mecânico;vazamento;troca;N
+10230;selo mecânico;ruído;troca;N
+10231;bornes do painel;mau contato;reaperto;N
+10232;;parada sem causa aparente;inspeção;N
+10241;impelidor;ruído;lubrificação;N
+10242;motor;travamento;ajuste;N
+10250;;alarme;teste;N
+10251;cilindro pneumático;aquecimento;lubrificação;N
+10252;bornes do painel;desarme do disjuntor;reaperto;N
+10261;bico de envase;travamento;ajuste;N
+10262;bomba de recirculação;vibração;troca;N
+10263;;alarme;reset;N
+10264;motor de passo;ruído;lubrificação;N
+10265;selo mecânico;vazamento;troca;N
+10267;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+10274;;alarme;reset;N
+10280;bico de envase;vibração;troca;N
+10281;impelidor;ruído;lubrificação;N
+10282;ventilador;vazamento;troca;N
+10283;rolamento;dano;ajuste;N
+10284;rolamento;vibração;troca;N
+10290;conexão elétrica;não liga;reparo de conexão;N
+10298;cilindro pneumático;folga;troca;N
+10309;;parada sem causa aparente;inspeção;N
+10313;acoplamento;ruído;lubrificação;N
+10314;contator;mau contato;troca;N
+10315;;falha intermitente;inspeção;N
+10322;garfo;vibração;troca;N
+10323;válvula dosadora;dano;ajuste;N
+10328;contator;desarme do disjuntor;troca;N
+10329;pressostato;vazamento;troca;N
+10331;bico de envase;ruído;lubrificação;N
+10332;sensor de presença;folga;troca;N
+10353;freio;ruído;troca;N
+10354;;parada sem causa aparente;inspeção;N
+10357;bornes do painel;mau contato;reaperto;N
+10363;válvula dosadora;ruído;lubrificação;N
+10364;impelidor;vazamento;troca;S
+10365;queimador;ruído;lubrificação;S
+10374;cabeçote;desalinhamento;ajuste;N
+10379;bornes do painel;desarme do disjuntor;reaperto;N
+10380;sensor de presença;vibração;troca;N
+10381;cilindro hidráulico;ruído;lubrificação;N
+10391;;alarme;teste;N
+10392;bico de envase;ruído;lubrificação;N
+10393;;alarme;teste;N
+10394;válvula dosadora;ruído;lubrificação;N
+10395;sensor de presença;dano;ajuste;N
+10400;válvula dosadora;vibração;troca;N
+10401;;parada sem causa aparente;inspeção;N
+10402;conexão elétrica;mau contato;reparo de conexão;N
+10403;válvula dosadora;vazamento;troca;N
+10404;acoplamento;folga;troca;N
+10411;sensor de presença;vibração;troca;N
+10417;;falha intermitente;teste;N
+10418;contator;mau contato;troca;N
+10423;;alarme;inspeção;S
+10424;;falha intermitente;inspeção;N
+10425;motor;travamento;ajuste;N
+10426;conexão elétrica;não liga;reparo de conexão;N
+10427;;alarme;reset;N
+10434;rolo;vibração;troca;N
+10435;sensor de presença;aquecimento;lubrificação;S
+10436;rolamento;ruído;lubrificação;N
+10437;garra;travamento;ajuste;N
+10438;selo mecânico;travamento;ajuste;N
+10439;;falha intermitente;inspeção;N
+10455;bico de envase;vibração;troca;N
+10456;válvula de fundo;vazamento;troca;N
+10457;agitador;vazamento;troca;N
+10458;bornes do painel;desarme do disjuntor;reaperto;N
+10461;contator;mau contato;troca;N
+10462;conexão elétrica;mau contato;reparo de conexão;N
+10471;sensor de presença;vibração;troca;N
+10472;selo mecânico;ruído;troca;N
+10479;pneu;ruído;troca;S
+10480;bornes do painel;não liga;reaperto;N
+10481;pneu;dano;ajuste;N
+10482;motor;dano;ajuste;N
+10483;cilindro pneumático;folga;troca;N
+10488;sensor de presença;vibração;troca;N
+10489;rolamento;folga;troca;N
+10490;bomba de alimentação;desalinhamento;ajuste;N
+10491;;falha intermitente;reset;N
+10497;válvula de alívio;ruído;troca;N
+10498;conexão elétrica;mau contato;reparo de conexão;N
+10510;acoplamento;vazamento;troca;N
+10511;;parada sem causa aparente;reset;N
+10512;;parada sem causa aparente;teste;N
+10513;sensor de nível;folga;troca;N
+10517;motor;ruído;troca;N
+10518;queimador;desalinhamento;ajuste;N
+10519;impelidor;ruído;lubrificação;N
+10520;motor;travamento;ajuste;N
+10527;motor;ruído;lubrificação;N
+10528;cilindro pneumático;travamento;ajuste;N
+10529;acoplamento;desalinhamento;ajuste;N
+10530;válvula dosadora;vazamento;troca;N
+10534;cilindro pneumático;desalinhamento;ajuste;N
+10535;;parada sem causa aparente;reset;N
+10536;selo mecânico;desalinhamento;ajuste;N
+10542;redutor;vibração;troca;N
+10543;contator;desarme do disjuntor;troca;N
+10544;;alarme;inspeção;N
+10545;rolamento;vibração;troca;N
+10546;bico de envase;ruído;lubrificação;N
+10547;conexão elétrica;não liga;reparo de conexão;N
+10552;bornes do painel;desarme do disjuntor;reaperto;N
+10556;redutor;folga;troca;N
+10565;;falha intermitente;teste;N
+10566;;falha intermitente;reset;N
+10572;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+10573;motor de passo;ruído;troca;N
+10574;;parada sem causa aparente;reset;N
+10582;filtro de ar;vazamento;troca;N
+10583;sensor de etiqueta;ruído;troca;N
+10584;unidade compressora;ruído;lubrificação;N
+10585;selo mecânico;ruído;troca;N
+10586;contator;não liga;troca;N
+10589;agitador;ruído;troca;N
+10590;válvula de controle;vibração;troca;N
+10591;impelidor;vibração;troca;N
+10592;selo mecânico;travamento;ajuste;N
+10596;cilindro pneumático;folga;troca;N
+10602;;falha intermitente;teste;N
+10603;selo mecânico;folga;troca;N
+10604;motor de passo;ruído;troca;N
+10605;bornes do painel;não liga;reaperto;N
+10610;contator;desarme do disjuntor;troca;N
+10615;bico de envase;vibração;troca;N
+10616;válvula dosadora;vazamento;troca;N
+10617;acoplamento;folga;troca;N
+10623;bornes do painel;desarme do disjuntor;reaperto;S
+10624;acoplamento;vazamento;troca;N
+10629;;parada sem causa aparente;reset;N
+10630;motor de passo;dano;ajuste;S
+10631;cabeçote;folga;troca;N
+10632;válvula dosadora;folga;troca;N
+10636;redutor;vibração;troca;N
+10637;válvula dosadora;travamento;ajuste;N
+10638;motor;travamento;ajuste;N
 10639;;alarme;teste;N
-10646;;falha intermitente;inspeção;N
-10647;respiro;folga;troca;N
-10648;;parada sem causa aparente;reset;N
-10658;motor;aquecimento;lubrificação;N
-10659;boca de visita;ruído;troca;N
-10660;filtro de ar;folga;troca;N
-10661;rolamento;ruído;lubrificação;N
-10662;;parada sem causa aparente;teste;N
-10663;rolamento;folga;troca;N
-10674;;falha intermitente;teste;N
-10676;motor;aquecimento;lubrificação;N
-10677;bornes do painel;não liga;reaperto;N
-10678;cabeçote;desalinhamento;ajuste;N
-10679;cilindro pneumático;ruído;troca;N
-10680;cilindro pneumático;folga;troca;N
-10685;pneu;vibração;troca;N
-10686;contator;desarme do disjuntor;troca;N
-10694;bornes do painel;mau contato;reaperto;N
-10695;contator;não liga;troca;N
-10696;bornes do painel;mau contato;reaperto;N
-10700;válvula dosadora;vibração;troca;N
-10701;cilindro pneumático;ruído;lubrificação;N
-10702;motor de passo;travamento;ajuste;N
-10703;motor;travamento;ajuste;N
-10704;cilindro hidráulico;ruído;lubrificação;N
-10710;redutor;dano;ajuste;N
-10711;;parada sem causa aparente;reset;N
-10712;válvula dosadora;vazamento;troca;N
-10713;bornes do painel;mau contato;reaperto;N
-10716;;parada sem causa aparente;reset;N
-10717;contator;mau contato;troca;N
-10718;rolamento;folga;troca;N
-10727;selo mecânico;dano;ajuste;N
-10728;motor;vibração;troca;N
-10729;bornes do painel;não liga;reaperto;N
-10730;;parada sem causa aparente;reset;N
-10733;acoplamento;ruído;troca;N
-10734;correia;vazamento;troca;N
-10739;gaxeta;travamento;ajuste;N
-10740;;parada sem causa aparente;teste;N
-10741;boca de visita;ruído;troca;N
-10742;cilindro pneumático;folga;troca;N
-10746;queimador;desalinhamento;ajuste;N
-10747;selo mecânico;vibração;troca;N
-10748;;falha intermitente;inspeção;N
-10749;contator;desarme do disjuntor;troca;N
-10755;conexão elétrica;mau contato;reparo de conexão;S
-10756;cilindro pneumático;ruído;troca;N
-10757;filtro de ar;ruído;troca;N
-10763;rolamento;desalinhamento;ajuste;N
-10764;válvula de segurança;travamento;ajuste;N
-10765;agitador;folga;troca;N
-10766;motor;ruído;lubrificação;N
-10771;acoplamento;dano;ajuste;N
-10772;rolamento;vibração;troca;N
-10773;contator;não liga;troca;S
-10774;;falha intermitente;inspeção;N
-10775;correia;ruído;lubrificação;N
-10776;;falha intermitente;reset;N
-10784;agitador;vibração;troca;N
-10789;;parada sem causa aparente;inspeção;N
-10790;selo mecânico;dano;ajuste;N
-10794;sensor de presença;vazamento;troca;N
-10795;;alarme;inspeção;N
-10800;válvula de alívio;ruído;lubrificação;N
-10804;bico de envase;aquecimento;lubrificação;N
-10805;válvula de fundo;ruído;lubrificação;N
-10806;bornes do painel;não liga;reaperto;N
-10814;contator;desarme do disjuntor;troca;N
-10815;;alarme;reset;N
-10816;boca de visita;dano;ajuste;N
-10826;;alarme;reset;N
-10831;sensor de presença;aquecimento;lubrificação;N
-10832;bico de envase;vibração;troca;N
-10833;;falha intermitente;reset;N
-10834;rolamento;folga;troca;N
-10839;redutor;vazamento;troca;N
-10844;;alarme;reset;N
-10845;bornes do painel;desarme do disjuntor;reaperto;N
-10846;selo mecânico;aquecimento;lubrificação;N
-10854;sensor de presença;ruído;lubrificação;N
-10862;bornes do painel;mau contato;reaperto;N
-10863;pressostato;folga;troca;N
-10869;cilindro pneumático;aquecimento;lubrificação;N
-10870;;alarme;reset;N
-10878;impelidor;vibração;troca;N
-10879;bornes do painel;mau contato;reaperto;N
-10887;;falha intermitente;teste;N
-10888;correia;aquecimento;lubrificação;N
-10894;queimador;travamento;ajuste;N
-10895;agitador;vazamento;troca;N
-10898;filtro de ar;vibração;troca;N
-10904;bornes do painel;desarme do disjuntor;reaperto;N
-10906;contator;mau contato;troca;N
+10640;válvula dosadora;travamento;ajuste;N
+10645;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+10652;rolete;vazamento;troca;N
+10666;redutor;dano;ajuste;N
+10667;contator;desarme do disjuntor;troca;S
+10668;;alarme;inspeção;N
+10669;;parada sem causa aparente;teste;N
+10679;conexão elétrica;mau contato;reparo de conexão;N
+10680;;falha intermitente;inspeção;N
+10681;contator;mau contato;troca;N
+10682;acoplamento;vibração;troca;N
+10683;correia;ruído;lubrificação;N
+10693;contator;desarme do disjuntor;troca;N
+10694;contator;desarme do disjuntor;troca;N
+10696;agitador;vazamento;troca;N
+10697;bornes do painel;não liga;reaperto;N
+10699;motor;dano;ajuste;N
+10700;unidade compressora;vibração;troca;N
+10705;contator;não liga;troca;N
+10706;;alarme;reset;N
+10707;gaxeta;vazamento;troca;S
+10723;;alarme;teste;N
+10724;impelidor;ruído;lubrificação;S
+10725;;alarme;inspeção;N
+10728;;alarme;inspeção;N
+10738;correia;vibração;troca;N
+10739;;parada sem causa aparente;reset;N
+10740;motor de passo;desalinhamento;ajuste;N
+10743;sensor de presença;folga;troca;N
+10744;contator;não liga;troca;N
+10745;bornes do painel;não liga;reaperto;N
+10746;impelidor;travamento;ajuste;N
+10747;contator;mau contato;troca;N
+10748;válvula dosadora;dano;ajuste;N
+10749;válvula dosadora;ruído;lubrificação;N
+10754;agitador;ruído;troca;N
+10758;;parada sem causa aparente;reset;N
+10759;cilindro hidráulico;ruído;lubrificação;N
+10760;motor;ruído;troca;N
+10771;bornes do painel;não liga;reaperto;N
+10772;bornes do painel;mau contato;reaperto;N
+10773;conexão elétrica;mau contato;reparo de conexão;S
+10774;contator;não liga;troca;N
+10778;bornes do painel;mau contato;reaperto;N
+10779;conexão elétrica;mau contato;reparo de conexão;N
+10780;;alarme;inspeção;N
+10781;sensor de presença;dano;ajuste;N
+10782;sensor de etiqueta;dano;ajuste;N
+10783;respiro;vazamento;troca;N
+10784;;falha intermitente;inspeção;N
+10785;;parada sem causa aparente;teste;N
+10793;válvula dosadora;folga;troca;N
+10794;motor;desalinhamento;ajuste;N
+10795;rolamento;ruído;lubrificação;N
+10796;cilindro pneumático;ruído;troca;N
+10801;válvula dosadora;ruído;troca;N
+10805;;alarme;reset;N
+10806;sensor de presença;vazamento;troca;N
+10807;;alarme;teste;N
+10812;conexão elétrica;mau contato;reparo de conexão;N
+10813;conexão elétrica;não liga;reparo de conexão;N
+10825;;alarme;teste;N
+10826;cilindro pneumático;ruído;troca;N
+10827;cilindro pneumático;desalinhamento;ajuste;N
+10828;unidade compressora;ruído;troca;N
+10833;;falha intermitente;inspeção;N
+10834;rolamento;ruído;troca;N
+10835;contator;desarme do disjuntor;troca;N
+10836;;falha intermitente;inspeção;N
+10837;;alarme;teste;N
+10842;contator;mau contato;troca;N
+10843;;alarme;inspeção;N
+10849;unidade compressora;dano;ajuste;N
+10850;acoplamento;travamento;ajuste;N
+10851;cilindro pneumático;ruído;troca;N
+10852;;alarme;inspeção;N
+10857;bico de envase;desalinhamento;ajuste;N
+10858;bornes do painel;mau contato;reaperto;N
+10864;boca de visita;vibração;troca;N
+10865;;parada sem causa aparente;inspeção;N
+10880;bomba de alimentação;vibração;troca;N
+10881;;falha intermitente;inspeção;N
+10882;pressostato;travamento;ajuste;N
+10883;rolamento;folga;troca;N
+10884;cilindro pneumático;vibração;troca;N
+10890;motor;ruído;lubrificação;N
+10891;;falha intermitente;inspeção;N
+10892;pneu;folga;troca;N
+10901;sensor de presença;aquecimento;lubrificação;N
+10902;rolamento;vibração;troca;N
+10903;bico de envase;ruído;troca;N
+10904;bico de envase;vazamento;troca;N
+10912;bico de envase;dano;ajuste;N
+10913;válvula dosadora;aquecimento;lubrificação;N
 10914;contator;não liga;troca;N
-10915;sensor de presença;ruído;lubrificação;N
-10919;garfo;vazamento;troca;N
-10920;válvula dosadora;ruído;lubrificação;N
-10926;garfo;vibração;troca;N
-10930;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-10931;rolamento;ruído;troca;N
-10932;válvula dosadora;ruído;lubrificação;N
-10943;sensor de nível;vibração;troca;N
-10944;boca de visita;ruído;lubrificação;N
-10945;cabeçote;folga;troca;N
-10946;selo mecânico;ruído;troca;N
-10957;sensor de presença;travamento;ajuste;N
-10958;redutor;ruído;lubrificação;N
-10964;sensor de nível;ruído;lubrificação;N
-10965;cilindro pneumático;vibração;troca;N
-10966;sensor de nível;ruído;lubrificação;N
-10973;;falha intermitente;reset;N
-10974;motor;travamento;ajuste;N
-10976;contator;desarme do disjuntor;troca;N
-10977;impelidor;dano;ajuste;N
-10978;motor;dano;ajuste;N
-10979;;parada sem causa aparente;teste;N
-10980;sensor de presença;vazamento;troca;N
-10981;selo mecânico;ruído;lubrificação;N
-10987;bornes do painel;não liga;reaperto;N
-10988;válvula de controle;ruído;lubrificação;N
-10994;gaxeta;aquecimento;lubrificação;N
-11000;bornes do painel;mau contato;reaperto;N
-11001;cilindro pneumático;folga;troca;N
-11002;válvula dosadora;folga;troca;N
-11003;motor;vazamento;troca;N
-11004;freio;vazamento;troca;N
-11005;contator;desarme do disjuntor;troca;N
-11006;;falha intermitente;reset;N
-11007;gaxeta;vibração;troca;N
-11013;bornes do painel;desarme do disjuntor;reaperto;N
-11019;motor;vazamento;troca;N
-11020;rolo;vibração;troca;N
-11021;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-11022;conexão elétrica;mau contato;reparo de conexão;N
-11032;conexão elétrica;não liga;reparo de conexão;N
-11033;redutor;ruído;lubrificação;N
-11036;correia;ruído;lubrificação;N
-11037;acoplamento;folga;troca;N
-11038;garfo;folga;troca;N
-11039;bornes do painel;mau contato;reaperto;N
-11040;válvula de alívio;travamento;ajuste;N
-11046;motor;ruído;troca;S
-11047;garfo;vibração;troca;N
-11048;redutor;ruído;lubrificação;N
-11049;filtro de ar;ruído;troca;N
-11050;selo mecânico;folga;troca;N
-11055;contator;desarme do disjuntor;troca;N
-11061;sensor de presença;vazamento;troca;N
-11062;;parada sem causa aparente;teste;N
-11068;sensor de presença;desalinhamento;ajuste;N
-11069;redutor;ruído;lubrificação;N
-11070;;alarme;inspeção;N
-11079;unidade compressora;ruído;troca;N
-11080;motor;ruído;lubrificação;N
-11085;unidade compressora;aquecimento;lubrificação;N
-11086;correia;ruído;lubrificação;N
-11087;bornes do painel;não liga;reaperto;N
-11088;redutor;desalinhamento;ajuste;N
-11089;cabeçote;desalinhamento;ajuste;N
-11090;contator;desarme do disjuntor;troca;N
-11096;sensor de presença;vazamento;troca;N
-11097;válvula de controle;vazamento;troca;N
-11098;bico de envase;folga;troca;N
-11099;bornes do painel;desarme do disjuntor;reaperto;N
-11100;sensor de presença;vazamento;troca;N
-11108;impelidor;ruído;troca;N
-11109;cilindro hidráulico;ruído;lubrificação;N
-11110;bico de envase;travamento;ajuste;N
-11111;rolamento;vibração;troca;N
-11112;válvula de segurança;travamento;ajuste;N
-11120;;parada sem causa aparente;reset;N
-11121;redutor;vazamento;troca;N
-11122;impelidor;folga;troca;N
-11123;;parada sem causa aparente;inspeção;N
-11124;rolo;ruído;lubrificação;N
-11125;bornes do painel;mau contato;reaperto;N
-11129;bico de envase;vibração;troca;N
-11130;selo mecânico;vazamento;troca;N
-11138;motor;travamento;ajuste;N
-11139;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-11140;rolo;vazamento;troca;N
-11148;contator;desarme do disjuntor;troca;N
-11153;contator;desarme do disjuntor;troca;N
-11158;cilindro pneumático;folga;troca;N
-11159;;falha intermitente;reset;N
-11170;filtro de ar;desalinhamento;ajuste;N
-11171;redutor;folga;troca;N
-11172;redutor;ruído;lubrificação;N
-11178;;falha intermitente;inspeção;N
-11179;cabeçote;folga;troca;N
-11186;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-11187;selo mecânico;ruído;lubrificação;N
-11193;cilindro pneumático;ruído;troca;S
-11194;bornes do painel;mau contato;reaperto;N
-11195;rolete;travamento;ajuste;N
-11196;;alarme;inspeção;N
-11203;cilindro pneumático;desalinhamento;ajuste;N
-11204;;alarme;teste;N
-11208;bornes do painel;desarme do disjuntor;reaperto;N
-11209;correia;aquecimento;lubrificação;N
-11210;rolete;vazamento;troca;N
-11214;motor de passo;ruído;lubrificação;N
-11215;válvula dosadora;vibração;troca;N
-11216;bornes do painel;mau contato;reaperto;N
-11217;motor;travamento;ajuste;N
-11218;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-11225;bico de envase;vazamento;troca;N
-11231;rolamento;vibração;troca;N
-11239;contator;desarme do disjuntor;troca;N
-11240;conexão elétrica;não liga;reparo de conexão;N
-11241;agitador;ruído;lubrificação;N
-11242;conexão elétrica;desarme do disjuntor;reparo de conexão;S
-11247;contator;mau contato;troca;N
-11250;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-11251;válvula dosadora;vibração;troca;N
-11252;motor;vazamento;troca;N
-11257;;falha intermitente;teste;N
-11258;acoplamento;dano;ajuste;N
-11259;válvula de segurança;vibração;troca;N
-11264;;falha intermitente;inspeção;N
-11265;filtro de ar;vibração;troca;N
-11269;;alarme;teste;N
-11276;conexão elétrica;não liga;reparo de conexão;N
-11277;sensor de presença;folga;troca;N
-11278;motor;ruído;lubrificação;N
-11282;cilindro pneumático;travamento;ajuste;N
-11288;motor;ruído;troca;N
-11293;correia;vazamento;troca;N
-11294;;alarme;inspeção;N
-11302;conexão elétrica;mau contato;reparo de conexão;N
-11303;cilindro pneumático;ruído;lubrificação;N
-11310;cilindro pneumático;folga;troca;N
-11312;válvula dosadora;ruído;lubrificação;N
-11313;bornes do painel;mau contato;reaperto;N
-11319;;falha intermitente;inspeção;N
-11320;contator;mau contato;troca;N
-11321;contator;desarme do disjuntor;troca;N
-11322;bornes do painel;mau contato;reaperto;S
-11333;;parada sem causa aparente;teste;N
-11334;queimador;ruído;lubrificação;N
-11335;selo mecânico;vazamento;troca;N
-11343;motor;dano;ajuste;N
-11344;filtro de ar;folga;troca;N
-11345;;parada sem causa aparente;teste;N
-11349;contator;não liga;troca;N
-11350;rolamento;folga;troca;N
-11351;selo mecânico;folga;troca;N
-11352;contator;desarme do disjuntor;troca;N
-11353;cabeçote;desalinhamento;ajuste;N
-11359;bico de envase;ruído;troca;N
-11367;selo mecânico;ruído;lubrificação;N
-11368;válvula dosadora;vibração;troca;N
-11369;rolamento;vazamento;troca;N
-11370;válvula dosadora;travamento;ajuste;N
-11375;agitador;vibração;troca;N
-11376;contator;mau contato;troca;N
-11377;válvula dosadora;ruído;lubrificação;N
-11378;cilindro pneumático;vazamento;troca;N
-11379;cilindro pneumático;folga;troca;N
-11384;bico de envase;ruído;troca;N
-11385;bico de envase;ruído;troca;N
-11386;cilindro pneumático;folga;troca;N
-11391;motor;folga;troca;N
-11392;;parada sem causa aparente;teste;N
-11400;contator;mau contato;troca;N
-11401;;falha intermitente;inspeção;N
-11402;motor;vibração;troca;N
-11407;bico de envase;dano;ajuste;N
-11408;contator;desarme do disjuntor;troca;N
-11413;;falha intermitente;reset;N
-11414;rolo;vibração;troca;N
+10915;motor;vazamento;troca;N
+10916;motor;ruído;troca;N
+10922;conexão elétrica;não liga;reparo de conexão;N
+10923;;alarme;reset;N
+10924;rolete;vazamento;troca;N
+10925;sensor de etiqueta;ruído;lubrificação;N
+10942;;parada sem causa aparente;reset;N
+10943;bornes do painel;mau contato;reaperto;N
+10944;impelidor;vibração;troca;N
+10948;filtro de ar;ruído;lubrificação;N
+10949;bico de envase;aquecimento;lubrificação;N
+10955;;falha intermitente;reset;N
+10956;unidade compressora;dano;ajuste;N
+10957;redutor;desalinhamento;ajuste;N
+10960;;falha intermitente;inspeção;N
+10961;;falha intermitente;reset;N
+10968;sensor de etiqueta;desalinhamento;ajuste;N
+10969;filtro de ar;vazamento;troca;N
+10970;motor;aquecimento;lubrificação;N
+10971;correia;ruído;lubrificação;N
+10972;bornes do painel;mau contato;reaperto;N
+10977;selo mecânico;desalinhamento;ajuste;N
+10978;;alarme;inspeção;N
+10979;selo mecânico;desalinhamento;ajuste;N
+10990;;alarme;teste;N
+10991;cilindro pneumático;vazamento;troca;N
+10997;cilindro pneumático;ruído;lubrificação;N
+10998;motor;ruído;lubrificação;N
+10999;impelidor;folga;troca;N
+11000;bornes do painel;desarme do disjuntor;reaperto;N
+11007;rolamento;ruído;troca;N
+11008;motor;vibração;troca;N
+11009;válvula dosadora;dano;ajuste;N
+11011;correia;desalinhamento;ajuste;N
+11012;;falha intermitente;inspeção;N
+11013;motor;vibração;troca;N
+11014;conexão elétrica;não liga;reparo de conexão;N
+11035;válvula dosadora;dano;ajuste;N
+11036;válvula dosadora;vibração;troca;N
+11042;motor;desalinhamento;ajuste;N
+11043;rolamento;vibração;troca;S
+11050;válvula de controle;travamento;ajuste;N
+11054;contator;desarme do disjuntor;troca;S
+11055;conexão elétrica;não liga;reparo de conexão;N
+11058;bico de envase;ruído;troca;N
+11064;correia;folga;troca;N
+11074;contator;desarme do disjuntor;troca;N
+11075;filtro de ar;ruído;troca;N
+11076;cilindro pneumático;vibração;troca;N
+11077;motor de passo;desalinhamento;ajuste;N
+11090;selo mecânico;folga;troca;N
+11091;cilindro pneumático;ruído;troca;N
+11092;;alarme;inspeção;N
+11097;agitador;ruído;lubrificação;N
+11098;acoplamento;vazamento;troca;N
+11099;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+11100;rolete;travamento;ajuste;S
+11101;motor;folga;troca;N
+11107;conexão elétrica;não liga;reparo de conexão;N
+11108;;alarme;teste;N
+11109;boca de visita;ruído;lubrificação;N
+11110;acoplamento;ruído;troca;N
+11128;filtro de ar;vibração;troca;N
+11136;cilindro pneumático;ruído;troca;N
+11148;filtro de ar;dano;ajuste;N
+11153;agitador;ruído;lubrificação;N
+11154;cilindro pneumático;vazamento;troca;N
+11155;válvula dosadora;ruído;troca;N
+11159;válvula dosadora;folga;troca;N
+11172;acoplamento;dano;ajuste;N
+11179;agitador;vazamento;troca;N
+11180;válvula dosadora;travamento;ajuste;N
+11181;;alarme;inspeção;N
+11182;contator;desarme do disjuntor;troca;N
+11183;cilindro pneumático;travamento;ajuste;N
+11184;rolamento;folga;troca;N
+11185;impelidor;vibração;troca;N
+11191;correia;vibração;troca;S
+11192;motor;vibração;troca;N
+11193;selo mecânico;vibração;troca;N
+11194;acoplamento;folga;troca;N
+11195;selo mecânico;vazamento;troca;N
+11196;acoplamento;aquecimento;lubrificação;N
+11201;correia;vibração;troca;N
+11202;selo mecânico;ruído;troca;N
+11203;selo mecânico;travamento;ajuste;N
+11207;conexão elétrica;mau contato;reparo de conexão;N
+11211;redutor;folga;troca;N
+11212;válvula dosadora;ruído;lubrificação;N
+11213;acoplamento;desalinhamento;ajuste;N
+11214;sensor de etiqueta;desalinhamento;ajuste;N
+11215;;alarme;inspeção;N
+11216;gaxeta;dano;ajuste;N
+11217;pressostato;vazamento;troca;N
+11229;contator;mau contato;troca;N
+11230;acoplamento;aquecimento;lubrificação;N
+11231;sensor de etiqueta;travamento;ajuste;N
+11232;motor;vazamento;troca;N
+11240;conexão elétrica;não liga;reparo de conexão;S
+11241;válvula de segurança;vazamento;troca;N
+11246;conexão elétrica;não liga;reparo de conexão;N
+11247;;alarme;teste;N
+11250;unidade compressora;desalinhamento;ajuste;N
+11251;contator;não liga;troca;N
+11252;contator;não liga;troca;N
+11253;bico de envase;ruído;troca;N
+11254;acoplamento;ruído;troca;N
+11255;;alarme;reset;N
+11256;;alarme;reset;N
+11261;;falha intermitente;inspeção;N
+11266;impelidor;vibração;troca;N
+11267;bico de envase;vazamento;troca;N
+11268;sensor de etiqueta;travamento;ajuste;N
+11269;;falha intermitente;reset;N
+11270;motor;ruído;troca;N
+11280;conexão elétrica;não liga;reparo de conexão;N
+11281;motor;travamento;ajuste;N
+11282;acoplamento;ruído;troca;N
+11283;válvula de alívio;desalinhamento;ajuste;N
+11284;;parada sem causa aparente;reset;N
+11285;;alarme;teste;N
+11286;válvula de controle;dano;ajuste;N
+11295;bomba de alimentação;desalinhamento;ajuste;N
+11300;;parada sem causa aparente;inspeção;N
+11307;conexão elétrica;não liga;reparo de conexão;N
+11308;selo mecânico;vazamento;troca;N
+11316;cilindro pneumático;vazamento;troca;N
+11317;bico de envase;ruído;troca;N
+11318;acoplamento;vazamento;troca;N
+11325;selo mecânico;folga;troca;N
+11336;bornes do painel;mau contato;reaperto;N
+11337;conexão elétrica;não liga;reparo de conexão;N
+11338;bornes do painel;não liga;reaperto;N
+11346;;alarme;teste;N
+11347;;parada sem causa aparente;reset;N
+11348;filtro de ar;dano;ajuste;N
+11349;rolete;folga;troca;N
+11353;;alarme;inspeção;N
+11359;impelidor;ruído;lubrificação;N
+11360;válvula de alívio;folga;troca;N
+11361;válvula dosadora;vazamento;troca;N
+11368;bornes do painel;não liga;reaperto;N
+11369;gaxeta;vibração;troca;N
+11375;conexão elétrica;mau contato;reparo de conexão;N
+11376;conexão elétrica;não liga;reparo de conexão;N
+11385;rolamento;vibração;troca;N
+11386;rolamento;ruído;lubrificação;N
+11387;cilindro pneumático;folga;troca;N
+11396;válvula dosadora;vazamento;troca;N
+11397;conexão elétrica;não liga;reparo de conexão;N
+11398;cilindro pneumático;ruído;lubrificação;N
+11403;cilindro pneumático;folga;troca;N
+11404;;parada sem causa aparente;reset;N
+11405;motor;ruído;lubrificação;N
+11406;redutor;dano;ajuste;N
+11411;bornes do painel;mau contato;reaperto;N
+11414;selo mecânico;vibração;troca;N
 11415;bornes do painel;não liga;reaperto;N
-11418;acoplamento;folga;troca;N
-11419;acoplamento;ruído;lubrificação;N
-11430;impelidor;vibração;troca;N
-11431;sensor de presença;desalinhamento;ajuste;N
-11432;válvula dosadora;ruído;troca;N
-11438;filtro de ar;vazamento;troca;N
-11448;pressostato;ruído;lubrificação;N
-11449;sensor de presença;travamento;ajuste;N
-11456;sensor de nível;ruído;troca;N
-11457;motor;ruído;troca;N
-11458;válvula dosadora;vazamento;troca;N
-11459;conexão elétrica;mau contato;reparo de conexão;N
-11460;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-11461;válvula dosadora;ruído;troca;N
-11469;contator;desarme do disjuntor;troca;N
-11470;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-11471;;falha intermitente;reset;N
-11472;bomba de alimentação;folga;troca;N
-11476;impelidor;vibração;troca;N
-11483;filtro de ar;vibração;troca;N
-11484;bico de envase;desalinhamento;ajuste;N
-11485;bico de envase;aquecimento;lubrificação;N
-11486;cilindro pneumático;folga;troca;N
-11487;válvula dosadora;folga;troca;N
-11494;sensor de presença;ruído;lubrificação;N
-11495;conexão elétrica;não liga;reparo de conexão;S
-11499;;parada sem causa aparente;reset;N
-11500;freio;vazamento;troca;N
-11501;;falha intermitente;teste;S
-11509;bornes do painel;desarme do disjuntor;reaperto;N
-11516;rolamento;vibração;troca;N
-11517;bico de envase;travamento;ajuste;N
-11518;selo mecânico;vazamento;troca;N
-11519;correia;travamento;ajuste;N
-11528;;alarme;teste;N
-11529;contator;não liga;troca;N
-11530;redutor;ruído;lubrificação;N
-11536;motor de passo;ruído;troca;N
-11537;conexão elétrica;não liga;reparo de conexão;N
-11538;sensor de presença;vibração;troca;N
-11539;;alarme;reset;N
-11540;sensor;ruído;lubrificação;N
-11547;contator;mau contato;troca;N
-11563;válvula dosadora;desalinhamento;ajuste;N
-11564;pneu;vazamento;troca;N
-11577;;falha intermitente;inspeção;N
-11585;conexão elétrica;mau contato;reparo de conexão;N
-11586;bornes do painel;não liga;reaperto;N
-11587;agitador;vibração;troca;N
-11593;motor de passo;dano;ajuste;N
-11594;impelidor;ruído;troca;N
-11595;respiro;ruído;troca;N
-11596;sensor de presença;travamento;ajuste;N
-11597;cilindro pneumático;folga;troca;N
-11598;bornes do painel;mau contato;reaperto;N
-11599;contator;desarme do disjuntor;troca;N
-11604;acoplamento;ruído;troca;N
-11605;cilindro pneumático;travamento;ajuste;N
-11606;conexão elétrica;não liga;reparo de conexão;N
-11607;bornes do painel;não liga;reaperto;N
-11608;;alarme;teste;N
-11614;;parada sem causa aparente;teste;N
-11615;redutor;folga;troca;N
-11622;contator;desarme do disjuntor;troca;N
-11623;sensor;vazamento;troca;N
-11626;filtro de ar;desalinhamento;ajuste;N
-11627;cilindro pneumático;vibração;troca;N
-11628;contator;mau contato;troca;N
-11635;acoplamento;vibração;troca;N
-11636;;alarme;inspeção;N
-11637;bico de envase;vazamento;troca;N
-11638;correia;folga;troca;N
-11639;bomba de alimentação;travamento;ajuste;N
-11643;motor;ruído;troca;N
-11644;cilindro pneumático;ruído;lubrificação;N
-11651;rolamento;vibração;troca;N
-11652;;alarme;reset;N
-11658;rolamento;ruído;lubrificação;S
-11659;cilindro pneumático;folga;troca;N
-11660;redutor;ruído;lubrificação;N
-11661;selo mecânico;vibração;troca;N
-11662;bomba de recirculação;travamento;ajuste;N
-11663;conexão elétrica;mau contato;reparo de conexão;N
-11667;filtro de ar;folga;troca;N
-11668;;alarme;reset;N
-11669;contator;não liga;troca;N
-11670;bateria;ruído;troca;N
-11676;gaxeta;vazamento;troca;N
-11680;motor;aquecimento;lubrificação;N
-11681;bornes do painel;desarme do disjuntor;reaperto;N
-11682;;alarme;reset;N
-11688;cilindro pneumático;aquecimento;lubrificação;N
-11690;sensor de presença;folga;troca;N
-11691;sensor de nível;ruído;lubrificação;N
-11696;motor;folga;troca;N
-11697;unidade compressora;travamento;ajuste;N
-11698;;alarme;reset;N
-11700;sensor de presença;dano;ajuste;N
-11706;motor de passo;desalinhamento;ajuste;N
-11707;rolete;folga;troca;N
-11713;bico de envase;vazamento;troca;N
-11714;contator;desarme do disjuntor;troca;N
-11715;conexão elétrica;mau contato;reparo de conexão;N
-11716;filtro de ar;ruído;lubrificação;N
-11722;motor;dano;ajuste;N
-11723;;parada sem causa aparente;teste;N
-11726;contator;não liga;troca;N
-11727;;parada sem causa aparente;teste;N
-11732;válvula dosadora;ruído;lubrificação;N
-11733;cilindro pneumático;aquecimento;lubrificação;N
-11734;impelidor;vazamento;troca;N
-11735;bico de envase;dano;ajuste;N
-11736;bornes do painel;mau contato;reaperto;N
-11737;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-11742;impelidor;vazamento;troca;N
-11747;;falha intermitente;reset;N
-11748;sensor de etiqueta;dano;ajuste;N
-11749;unidade compressora;vazamento;troca;N
-11756;acoplamento;desalinhamento;ajuste;N
-11757;;falha intermitente;inspeção;N
-11765;selo mecânico;travamento;ajuste;N
-11772;;parada sem causa aparente;reset;N
-11778;respiro;desalinhamento;ajuste;N
-11785;válvula dosadora;travamento;ajuste;N
-11792;redutor;vibração;troca;N
-11793;conexão elétrica;não liga;reparo de conexão;N
-11794;correia;vibração;troca;N
-11797;motor;desalinhamento;ajuste;N
-11798;válvula dosadora;travamento;ajuste;N
-11799;contator;mau contato;troca;N
-11808;selo mecânico;ruído;troca;N
-11815;;parada sem causa aparente;reset;N
-11816;bomba de recirculação;ruído;lubrificação;N
-11823;;parada sem causa aparente;reset;N
-11824;contator;mau contato;troca;N
-11825;motor;vibração;troca;N
-11831;selo mecânico;vazamento;troca;N
-11832;contator;desarme do disjuntor;troca;N
-11833;rolamento;desalinhamento;ajuste;N
-11836;contator;mau contato;troca;N
-11844;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-11845;;falha intermitente;reset;N
-11849;;alarme;teste;N
-11850;motor;ruído;lubrificação;N
-11857;;alarme;inspeção;N
-11858;motor;ruído;troca;N
-11859;motor;travamento;ajuste;N
-11860;;parada sem causa aparente;teste;N
-11865;acoplamento;folga;troca;N
-11875;cilindro pneumático;travamento;ajuste;N
-11876;sensor de presença;ruído;troca;N
-11877;válvula dosadora;ruído;lubrificação;N
-11881;ventilador;aquecimento;lubrificação;N
-11882;sensor de nível;vibração;troca;N
-11883;sensor de etiqueta;ruído;lubrificação;N
-11884;agitador;travamento;ajuste;S
-11887;;parada sem causa aparente;inspeção;N
-11895;sensor de presença;ruído;lubrificação;N
-11896;;alarme;teste;N
-11902;selo mecânico;aquecimento;lubrificação;N
-11903;contator;desarme do disjuntor;troca;N
-11904;;alarme;teste;N
-11905;válvula de fundo;vibração;troca;S
-11906;motor;vibração;troca;N
-11914;selo mecânico;travamento;ajuste;N
-11915;selo mecânico;vibração;troca;N
-11916;sensor de presença;ruído;troca;N
-11917;correia;vibração;troca;N
-11921;unidade compressora;ruído;troca;N
-11922;;parada sem causa aparente;inspeção;N
-11927;sensor de etiqueta;desalinhamento;ajuste;N
-11928;;parada sem causa aparente;teste;N
-11933;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-11937;bomba de alimentação;folga;troca;N
-11941;;falha intermitente;teste;N
-11942;cilindro pneumático;ruído;troca;N
-11948;sensor;vibração;troca;N
-11949;rolete;ruído;troca;N
-11954;;parada sem causa aparente;teste;N
-11959;filtro de ar;folga;troca;N
-11960;selo mecânico;travamento;ajuste;N
-11967;;parada sem causa aparente;teste;N
-11968;;alarme;teste;N
-11974;garra;dano;ajuste;N
-11980;cilindro pneumático;aquecimento;lubrificação;N
-11981;cilindro pneumático;folga;troca;N
-11987;selo mecânico;dano;ajuste;N
-11988;rolamento;dano;ajuste;N
-11989;cilindro pneumático;ruído;troca;N
-11990;válvula dosadora;vazamento;troca;N
-11991;;falha intermitente;inspeção;S
-11992;sensor de presença;ruído;troca;N
-12002;gaxeta;desalinhamento;ajuste;N
-12003;;falha intermitente;reset;S
-12004;;parada sem causa aparente;teste;N
-12014;redutor;vibração;troca;N
-12015;filtro de ar;vibração;troca;N
-12018;cilindro pneumático;ruído;lubrificação;N
-12019;bomba de recirculação;travamento;ajuste;N
-12020;cilindro pneumático;folga;troca;S
-12028;redutor;vibração;troca;N
-12036;contator;não liga;troca;N
-12037;;falha intermitente;reset;N
-12040;unidade compressora;travamento;ajuste;N
-12041;;alarme;reset;N
-12042;bornes do painel;desarme do disjuntor;reaperto;N
-12047;motor de passo;desalinhamento;ajuste;N
-12048;motor;vazamento;troca;N
-12051;pneu;folga;troca;N
-12052;motor;ruído;lubrificação;N
-12062;;parada sem causa aparente;inspeção;N
-12063;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-12067;unidade compressora;vibração;troca;N
-12068;redutor;dano;ajuste;N
-12075;válvula dosadora;ruído;lubrificação;N
-12076;rolete;vazamento;troca;N
-12077;bornes do painel;não liga;reaperto;N
-12089;válvula de controle;ruído;lubrificação;N
-12090;cilindro pneumático;vazamento;troca;N
-12091;rolete;desalinhamento;ajuste;N
-12096;válvula dosadora;vibração;troca;N
-12097;bornes do painel;mau contato;reaperto;N
-12098;conexão elétrica;mau contato;reparo de conexão;N
-12099;bornes do painel;desarme do disjuntor;reaperto;N
-12107;válvula de fundo;folga;troca;N
-12108;;alarme;teste;N
-12109;bateria;dano;ajuste;N
-12115;contator;não liga;troca;N
-12116;acoplamento;vibração;troca;N
-12117;contator;desarme do disjuntor;troca;N
-12118;selo mecânico;vibração;troca;N
-12119;correia;ruído;troca;N
-12120;sensor de presença;folga;troca;S
-12126;;parada sem causa aparente;inspeção;N
-12127;contator;desarme do disjuntor;troca;N
-12128;bico de envase;vibração;troca;N
-12132;cilindro pneumático;folga;troca;N
-12133;válvula de alívio;ruído;lubrificação;N
-12134;;parada sem causa aparente;reset;N
-12135;;parada sem causa aparente;teste;N
-12138;motor;vazamento;troca;N
-12139;;falha intermitente;reset;N
-12146;rolamento;ruído;troca;N
-12151;selo mecânico;desalinhamento;ajuste;N
-12153;gaxeta;desalinhamento;ajuste;N
-12154;rolete;ruído;troca;N
+11421;rolo;aquecimento;lubrificação;N
+11431;contator;mau contato;troca;N
+11432;motor;folga;troca;N
+11433;agitador;dano;ajuste;N
+11434;sensor;ruído;lubrificação;N
+11435;bico de envase;vazamento;troca;N
+11437;bornes do painel;não liga;reaperto;N
+11446;rolete;vazamento;troca;N
+11447;redutor;folga;troca;N
+11448;acoplamento;vazamento;troca;N
+11449;cilindro pneumático;ruído;troca;N
+11456;respiro;ruído;lubrificação;N
+11457;selo mecânico;ruído;lubrificação;N
+11461;motor;ruído;troca;N
+11462;;parada sem causa aparente;teste;N
+11463;bornes do painel;não liga;reaperto;N
+11464;ventilador;desalinhamento;ajuste;N
+11465;bornes do painel;desarme do disjuntor;reaperto;N
+11466;rolete;desalinhamento;ajuste;N
+11471;;parada sem causa aparente;reset;N
+11472;sensor de temperatura;aquecimento;lubrificação;S
+11476;impelidor;ruído;troca;N
+11490;rolamento;ruído;lubrificação;N
+11491;;parada sem causa aparente;inspeção;S
+11492;rolo;desalinhamento;ajuste;N
+11496;contator;desarme do disjuntor;troca;N
+11497;selo mecânico;folga;troca;S
+11498;válvula dosadora;dano;ajuste;N
+11499;acoplamento;ruído;lubrificação;N
+11500;selo mecânico;ruído;troca;N
+11501;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+11509;sensor de temperatura;ruído;troca;N
+11513;;parada sem causa aparente;teste;N
+11514;bornes do painel;mau contato;reaperto;N
+11515;válvula de controle;desalinhamento;ajuste;N
+11516;sensor;vazamento;troca;N
+11521;boca de visita;desalinhamento;ajuste;N
+11522;;alarme;reset;N
+11523;sensor de presença;aquecimento;lubrificação;N
+11524;bornes do painel;mau contato;reaperto;N
+11525;bico de envase;vibração;troca;N
+11526;impelidor;vazamento;troca;N
+11527;cilindro pneumático;dano;ajuste;N
+11528;sensor de etiqueta;vazamento;troca;N
+11548;rolamento;folga;troca;N
+11549;unidade compressora;ruído;troca;N
+11550;;alarme;reset;N
+11551;cilindro pneumático;ruído;lubrificação;N
+11568;rolamento;ruído;troca;N
+11569;motor;vazamento;troca;N
+11570;bornes do painel;não liga;reaperto;N
+11571;redutor;folga;troca;N
+11572;conexão elétrica;mau contato;reparo de conexão;N
+11579;contator;desarme do disjuntor;troca;N
+11581;;falha intermitente;inspeção;N
+11582;;falha intermitente;teste;N
+11588;motor;ruído;troca;N
+11590;motor;vibração;troca;N
+11607;válvula dosadora;ruído;troca;N
+11608;rolo;vazamento;troca;N
+11609;motor;vibração;troca;N
+11610;válvula dosadora;ruído;lubrificação;N
+11615;contator;mau contato;troca;N
+11616;redutor;ruído;troca;N
+11617;;falha intermitente;teste;N
+11618;acoplamento;ruído;lubrificação;N
+11619;;falha intermitente;reset;N
+11620;cilindro pneumático;ruído;lubrificação;N
+11621;bornes do painel;mau contato;reaperto;N
+11622;sensor de presença;ruído;lubrificação;N
+11629;;parada sem causa aparente;teste;N
+11630;bico de envase;dano;ajuste;N
+11631;válvula dosadora;ruído;lubrificação;N
+11634;;falha intermitente;inspeção;N
+11635;;parada sem causa aparente;teste;N
+11642;bornes do painel;desarme do disjuntor;reaperto;N
+11643;motor;dano;ajuste;N
+11644;válvula dosadora;ruído;lubrificação;N
+11648;;parada sem causa aparente;teste;N
+11655;redutor;vazamento;troca;N
+11656;sensor de presença;vibração;troca;N
+11662;filtro de ar;ruído;troca;N
+11663;;alarme;reset;N
+11664;unidade compressora;aquecimento;lubrificação;N
+11668;;falha intermitente;teste;N
+11669;sensor de presença;travamento;ajuste;N
+11670;queimador;folga;troca;N
+11671;impelidor;vibração;troca;N
+11676;motor;dano;ajuste;N
+11678;;falha intermitente;reset;N
+11682;impelidor;folga;troca;N
+11683;correia;vibração;troca;N
+11689;;parada sem causa aparente;teste;N
+11690;conexão elétrica;não liga;reparo de conexão;N
+11692;bornes do painel;não liga;reaperto;N
+11708;sensor de presença;vazamento;troca;N
+11709;redutor;ruído;troca;N
+11710;contator;não liga;troca;N
+11711;válvula dosadora;folga;troca;N
+11712;;parada sem causa aparente;teste;N
+11713;rolamento;desalinhamento;ajuste;N
+11714;motor;desalinhamento;ajuste;N
+11720;impelidor;ruído;lubrificação;N
+11721;selo mecânico;aquecimento;lubrificação;N
+11728;conexão elétrica;não liga;reparo de conexão;N
+11732;válvula dosadora;vazamento;troca;N
+11733;;parada sem causa aparente;teste;N
+11734;válvula dosadora;travamento;ajuste;N
+11746;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+11753;;parada sem causa aparente;teste;N
+11754;;falha intermitente;inspeção;N
+11761;correia;desalinhamento;ajuste;N
+11762;cilindro pneumático;travamento;ajuste;N
+11763;motor;dano;ajuste;N
+11769;sensor de presença;desalinhamento;ajuste;N
+11770;selo mecânico;ruído;lubrificação;N
+11771;;parada sem causa aparente;teste;N
+11772;bornes do painel;desarme do disjuntor;reaperto;N
+11779;motor;vazamento;troca;N
+11780;cilindro pneumático;vazamento;troca;S
+11781;válvula dosadora;dano;ajuste;N
+11782;selo mecânico;dano;ajuste;N
+11799;;alarme;teste;N
+11800;;alarme;teste;N
+11807;;parada sem causa aparente;reset;N
+11808;cilindro pneumático;dano;ajuste;N
+11809;;parada sem causa aparente;inspeção;N
+11810;válvula dosadora;ruído;lubrificação;N
+11817;cilindro pneumático;vibração;troca;N
+11818;;alarme;reset;N
+11820;conexão elétrica;não liga;reparo de conexão;N
+11825;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+11826;contator;desarme do disjuntor;troca;N
+11829;sensor de presença;aquecimento;lubrificação;N
+11830;sensor de presença;folga;troca;N
+11838;cilindro pneumático;aquecimento;lubrificação;N
+11839;válvula dosadora;vibração;troca;N
+11849;impelidor;vazamento;troca;N
+11850;rolamento;ruído;lubrificação;N
+11851;sensor;vibração;troca;N
+11852;motor;desalinhamento;ajuste;N
+11853;válvula de fundo;folga;troca;N
+11858;rolete;vibração;troca;N
+11859;;falha intermitente;teste;N
+11867;conexão elétrica;mau contato;reparo de conexão;N
+11868;sensor de presença;ruído;lubrificação;N
+11869;sensor de presença;travamento;ajuste;N
+11873;;falha intermitente;teste;N
+11874;garra;dano;ajuste;N
+11877;bornes do painel;desarme do disjuntor;reaperto;N
+11878;;falha intermitente;teste;N
+11879;cilindro pneumático;aquecimento;lubrificação;N
+11887;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+11888;motor de passo;ruído;lubrificação;N
+11889;conexão elétrica;mau contato;reparo de conexão;N
+11902;;parada sem causa aparente;inspeção;N
+11906;bico de envase;vazamento;troca;N
+11911;motor;ruído;troca;N
+11912;agitador;vibração;troca;N
+11913;conexão elétrica;não liga;reparo de conexão;N
+11914;rolete;ruído;lubrificação;N
+11919;unidade compressora;travamento;ajuste;N
+11920;conexão elétrica;não liga;reparo de conexão;N
+11921;redutor;travamento;ajuste;N
+11925;selo mecânico;ruído;lubrificação;N
+11926;bornes do painel;não liga;reaperto;N
+11930;válvula dosadora;vazamento;troca;N
+11931;rolamento;vazamento;troca;N
+11932;selo mecânico;travamento;ajuste;N
+11933;bornes do painel;não liga;reaperto;N
+11943;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+11944;bornes do painel;mau contato;reaperto;N
+11945;;parada sem causa aparente;reset;N
+11950;selo mecânico;vibração;troca;N
+11951;bico de envase;vibração;troca;N
+11952;impelidor;aquecimento;lubrificação;N
+11953;;alarme;teste;N
+11960;;alarme;reset;N
+11961;sensor de etiqueta;dano;ajuste;N
+11967;cilindro pneumático;travamento;ajuste;N
+11968;contator;não liga;troca;N
+11969;rolamento;ruído;lubrificação;N
+11975;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+11976;bornes do painel;desarme do disjuntor;reaperto;N
+11982;acoplamento;vazamento;troca;N
+11983;motor de passo;dano;ajuste;N
+11984;bornes do painel;não liga;reaperto;N
+12003;contator;não liga;troca;N
+12004;bornes do painel;desarme do disjuntor;reaperto;N
+12007;válvula dosadora;vazamento;troca;N
+12015;;falha intermitente;teste;S
+12016;;alarme;reset;N
+12017;válvula de alívio;ruído;lubrificação;N
+12018;sensor de etiqueta;vazamento;troca;N
+12019;;alarme;reset;N
+12020;conexão elétrica;não liga;reparo de conexão;N
+12028;filtro de ar;ruído;troca;N
+12029;motor;ruído;lubrificação;N
+12030;motor;aquecimento;lubrificação;N
+12037;contator;desarme do disjuntor;troca;N
+12038;motor;dano;ajuste;N
+12051;rolete;dano;ajuste;S
+12052;acoplamento;ruído;troca;N
+12053;rolete;ruído;lubrificação;N
+12057;sensor de temperatura;vazamento;troca;N
+12058;bico de envase;ruído;troca;N
+12059;rolamento;ruído;lubrificação;N
+12060;bico de envase;aquecimento;lubrificação;N
+12067;bornes do painel;desarme do disjuntor;reaperto;N
+12068;;parada sem causa aparente;teste;N
+12071;impelidor;ruído;lubrificação;N
+12072;;falha intermitente;teste;N
+12073;;parada sem causa aparente;reset;N
+12074;acoplamento;folga;troca;N
+12076;rolo;dano;ajuste;N
+12077;;alarme;teste;N
+12082;;parada sem causa aparente;reset;N
+12083;válvula dosadora;vazamento;troca;N
+12084;motor;ruído;troca;N
+12085;redutor;desalinhamento;ajuste;N
+12090;correia;dano;ajuste;S
+12091;;falha intermitente;inspeção;N
+12092;redutor;ruído;troca;N
+12093;acoplamento;ruído;troca;N
+12104;correia;ruído;troca;N
+12105;bornes do painel;não liga;reaperto;N
+12106;contator;não liga;troca;N
+12112;sensor de nível;vazamento;troca;N
+12113;sensor de presença;vazamento;troca;N
+12114;conexão elétrica;mau contato;reparo de conexão;N
+12115;;alarme;inspeção;S
+12116;contator;mau contato;troca;N
+12117;redutor;ruído;troca;N
+12123;motor de passo;aquecimento;lubrificação;N
+12124;pneu;aquecimento;lubrificação;N
+12125;conexão elétrica;mau contato;reparo de conexão;S
+12126;correia;travamento;ajuste;N
+12130;bico de envase;desalinhamento;ajuste;N
+12131;sensor de presença;travamento;ajuste;N
+12134;;alarme;reset;N
+12135;correia;travamento;ajuste;N
+12136;motor;vibração;troca;N
+12144;;parada sem causa aparente;teste;N
+12145;motor;desalinhamento;ajuste;N
 12155;;parada sem causa aparente;teste;N
-12156;impelidor;folga;troca;N
-12161;sensor de presença;folga;troca;N
-12162;bico de envase;aquecimento;lubrificação;N
-12168;válvula de fundo;dano;ajuste;N
-12169;bornes do painel;desarme do disjuntor;reaperto;N
-12170;contator;mau contato;troca;N
-12171;conexão elétrica;não liga;reparo de conexão;N
-12178;redutor;ruído;troca;N
-12179;rolamento;dano;ajuste;N
-12180;;alarme;reset;N
-12181;sensor de presença;desalinhamento;ajuste;N
-12182;sensor de presença;dano;ajuste;N
-12186;contator;desarme do disjuntor;troca;N
-12187;selo mecânico;ruído;troca;N
-12188;bico de envase;folga;troca;N
-12195;sensor de etiqueta;desalinhamento;ajuste;N
-12196;bornes do painel;não liga;reaperto;N
-12197;conexão elétrica;não liga;reparo de conexão;N
-12198;sensor de presença;vazamento;troca;N
-12205;sensor de etiqueta;travamento;ajuste;N
-12211;contator;desarme do disjuntor;troca;N
-12219;impelidor;ruído;troca;N
-12228;bornes do painel;desarme do disjuntor;reaperto;N
-12237;;alarme;reset;N
-12238;motor;vazamento;troca;N
-12239;filtro de ar;travamento;ajuste;N
-12240;bomba de alimentação;ruído;lubrificação;N
-12242;cilindro pneumático;ruído;lubrificação;N
-12243;válvula de segurança;ruído;troca;N
-12248;acoplamento;vibração;troca;N
-12249;contator;desarme do disjuntor;troca;N
-12250;;falha intermitente;reset;N
-12251;;falha intermitente;inspeção;N
-12258;rolamento;vibração;troca;N
-12259;sensor de presença;vazamento;troca;N
-12263;selo mecânico;dano;ajuste;N
-12264;válvula de fundo;vazamento;troca;N
-12270;sensor de presença;vibração;troca;N
-12271;correia;dano;ajuste;N
-12272;válvula de alívio;folga;troca;N
-12273;bico de envase;dano;ajuste;N
-12274;motor;ruído;troca;N
-12280;contator;desarme do disjuntor;troca;N
-12281;redutor;vazamento;troca;N
-12282;rolamento;folga;troca;N
-12283;redutor;ruído;troca;N
-12284;;parada sem causa aparente;reset;N
-12285;agitador;desalinhamento;ajuste;N
-12286;contator;desarme do disjuntor;troca;N
-12295;;alarme;reset;N
-12299;bateria;travamento;ajuste;N
-12304;motor;ruído;lubrificação;N
-12308;motor;ruído;troca;N
-12314;redutor;folga;troca;N
-12315;motor;vibração;troca;N
-12316;contator;mau contato;troca;N
-12323;;falha intermitente;reset;N
-12324;filtro de ar;aquecimento;lubrificação;N
-12325;bornes do painel;mau contato;reaperto;N
-12326;;parada sem causa aparente;inspeção;N
-12329;bateria;ruído;lubrificação;N
-12330;boca de visita;vibração;troca;N
-12331;sensor de temperatura;folga;troca;N
-12332;bico de envase;vibração;troca;N
-12333;acoplamento;vibração;troca;N
-12334;respiro;folga;troca;N
-12342;impelidor;vazamento;troca;N
-12343;bornes do painel;desarme do disjuntor;reaperto;N
-12348;sensor de presença;vibração;troca;N
-12349;;falha intermitente;inspeção;N
-12350;;parada sem causa aparente;teste;N
-12355;cilindro pneumático;vazamento;troca;N
-12356;contator;não liga;troca;N
-12361;rolamento;folga;troca;N
-12362;unidade compressora;vibração;troca;N
-12363;cilindro pneumático;ruído;lubrificação;N
-12364;motor;aquecimento;lubrificação;N
-12375;correia;vazamento;troca;N
-12376;sensor de presença;ruído;lubrificação;S
-12381;contator;não liga;troca;N
-12382;motor;travamento;ajuste;N
-12383;;parada sem causa aparente;teste;N
-12384;sensor de presença;vazamento;troca;N
-12389;selo mecânico;desalinhamento;ajuste;S
-12394;rolo;aquecimento;lubrificação;N
-12395;bateria;ruído;troca;N
-12398;contator;mau contato;troca;N
-12399;;alarme;teste;N
-12400;bico de envase;desalinhamento;ajuste;N
-12401;;parada sem causa aparente;teste;N
-12402;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-12412;rolete;vibração;troca;N
-12413;motor;vibração;troca;N
-12414;cilindro pneumático;ruído;troca;N
-12436;contator;mau contato;troca;N
-12437;freio;ruído;lubrificação;N
-12438;rolamento;ruído;troca;N
-12439;correia;aquecimento;lubrificação;N
-12440;;parada sem causa aparente;reset;N
-12453;válvula dosadora;desalinhamento;ajuste;N
-12454;válvula dosadora;folga;troca;N
-12455;rolo;desalinhamento;ajuste;N
-12458;bornes do painel;não liga;reaperto;N
-12459;sensor de presença;ruído;troca;N
-12460;contator;não liga;troca;N
-12468;contator;não liga;troca;N
-12469;impelidor;aquecimento;lubrificação;N
-12478;agitador;vibração;troca;N
-12479;válvula de controle;ruído;lubrificação;N
-12480;contator;mau contato;troca;N
-12481;redutor;vibração;troca;N
-12482;bornes do painel;não liga;reaperto;N
-12488;sensor de presença;vazamento;troca;N
-12497;motor;vibração;troca;N
-12500;motor;vibração;troca;N
-12501;sensor de etiqueta;vazamento;troca;N
-12502;;falha intermitente;teste;N
-12503;pressostato;vibração;troca;N
-12510;contator;mau contato;troca;N
-12514;;falha intermitente;inspeção;N
-12515;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-12516;cilindro pneumático;ruído;lubrificação;N
-12522;cilindro pneumático;vazamento;troca;N
-12523;;alarme;inspeção;N
-12524;pneu;folga;troca;N
-12530;motor;vibração;troca;N
-12531;válvula dosadora;vazamento;troca;N
-12532;bico de envase;ruído;troca;N
-12541;bico de envase;dano;ajuste;N
-12547;sensor;vazamento;troca;N
-12548;rolete;aquecimento;lubrificação;N
-12549;;alarme;teste;N
-12550;válvula dosadora;folga;troca;N
-12553;conexão elétrica;não liga;reparo de conexão;N
-12559;;falha intermitente;reset;N
-12560;motor;ruído;lubrificação;N
-12561;cilindro pneumático;ruído;troca;N
-12566;válvula dosadora;travamento;ajuste;N
-12567;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-12568;rolamento;dano;ajuste;N
-12577;rolo;vazamento;troca;N
-12578;válvula dosadora;ruído;troca;N
-12583;;falha intermitente;reset;N
-12587;sensor de etiqueta;ruído;troca;N
-12588;cilindro pneumático;vibração;troca;N
-12595;selo mecânico;vazamento;troca;N
-12596;contator;não liga;troca;N
-12600;selo mecânico;vibração;troca;N
-12601;conexão elétrica;não liga;reparo de conexão;N
-12604;bornes do painel;não liga;reaperto;N
-12605;bico de envase;folga;troca;N
-12606;rolamento;dano;ajuste;N
-12612;válvula de fundo;ruído;lubrificação;N
-12613;contator;desarme do disjuntor;troca;N
-12614;correia;vazamento;troca;N
-12615;unidade compressora;aquecimento;lubrificação;N
-12616;contator;mau contato;troca;N
-12617;bornes do painel;não liga;reaperto;N
-12621;bornes do painel;desarme do disjuntor;reaperto;N
-12628;;parada sem causa aparente;reset;N
-12634;bateria;ruído;lubrificação;N
-12635;impelidor;folga;troca;N
-12636;rolamento;travamento;ajuste;N
-12637;agitador;ruído;lubrificação;N
-12638;bico de envase;ruído;lubrificação;N
-12639;correia;folga;troca;N
-12649;rolamento;dano;ajuste;N
-12650;motor;vazamento;troca;N
-12656;válvula dosadora;vibração;troca;S
-12661;;falha intermitente;inspeção;N
-12662;válvula dosadora;ruído;lubrificação;N
-12663;acoplamento;dano;ajuste;N
-12664;contator;desarme do disjuntor;troca;N
-12674;cabeçote;vibração;troca;N
-12675;motor;vazamento;troca;N
-12683;contator;desarme do disjuntor;troca;N
-12684;acoplamento;ruído;lubrificação;N
-12688;bornes do painel;não liga;reaperto;N
-12689;;falha intermitente;teste;N
-12690;bico de envase;vazamento;troca;N
-12691;selo mecânico;vazamento;troca;N
-12697;conexão elétrica;não liga;reparo de conexão;S
-12698;garfo;travamento;ajuste;N
-12699;;parada sem causa aparente;teste;N
-12700;impelidor;vibração;troca;N
-12709;rolete;ruído;lubrificação;N
-12710;;alarme;teste;N
-12711;conexão elétrica;mau contato;reparo de conexão;N
-12715;contator;mau contato;troca;N
-12716;correia;vibração;troca;N
-12717;cilindro pneumático;ruído;troca;N
-12718;motor;dano;ajuste;N
-12723;;alarme;teste;N
-12724;bico de envase;desalinhamento;ajuste;N
-12725;bateria;aquecimento;lubrificação;N
-12726;válvula de alívio;dano;ajuste;N
-12727;rolete;vazamento;troca;N
-12730;cilindro pneumático;folga;troca;N
-12732;selo mecânico;vibração;troca;N
-12733;bornes do painel;não liga;reaperto;N
-12734;motor;ruído;lubrificação;N
-12735;motor;folga;troca;N
-12743;selo mecânico;vazamento;troca;N
-12744;bomba de alimentação;desalinhamento;ajuste;N
-12745;bico de envase;vazamento;troca;S
-12746;rolete;vibração;troca;N
-12747;;parada sem causa aparente;teste;N
-12748;bico de envase;vibração;troca;N
-12754;impelidor;ruído;lubrificação;N
-12755;sensor de presença;aquecimento;lubrificação;N
-12761;;falha intermitente;teste;N
-12763;redutor;ruído;lubrificação;N
-12772;bico de envase;ruído;lubrificação;N
-12773;motor;folga;troca;N
-12774;cilindro pneumático;ruído;troca;N
-12775;acoplamento;desalinhamento;ajuste;N
-12779;redutor;desalinhamento;ajuste;N
-12780;;falha intermitente;teste;N
-12781;sensor de presença;ruído;troca;N
-12786;bornes do painel;não liga;reaperto;N
-12787;contator;não liga;troca;N
-12788;bornes do painel;mau contato;reaperto;N
-12797;bornes do painel;mau contato;reaperto;N
-12798;bico de envase;dano;ajuste;N
-12799;;falha intermitente;teste;N
-12806;válvula dosadora;vibração;troca;N
-12808;rolete;ruído;lubrificação;N
-12813;motor;desalinhamento;ajuste;N
-12814;impelidor;ruído;lubrificação;N
-12820;contator;desarme do disjuntor;troca;N
-12821;freio;vibração;troca;N
-12822;rolete;ruído;lubrificação;N
-12825;acoplamento;ruído;lubrificação;N
-12832;selo mecânico;folga;troca;N
-12833;agitador;ruído;lubrificação;N
-12834;conexão elétrica;mau contato;reparo de conexão;S
-12835;selo mecânico;vazamento;troca;N
-12836;;parada sem causa aparente;reset;N
-12845;sensor de temperatura;aquecimento;lubrificação;N
-12847;válvula de alívio;dano;ajuste;N
-12848;;alarme;reset;N
-12856;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-12857;contator;mau contato;troca;N
-12858;cilindro pneumático;folga;troca;N
-12863;conexão elétrica;mau contato;reparo de conexão;N
-12869;agitador;vazamento;troca;N
-12876;;alarme;teste;N
-12877;contator;não liga;troca;N
-12878;rolamento;vibração;troca;N
-12879;sensor de presença;dano;ajuste;N
-12880;conexão elétrica;mau contato;reparo de conexão;N
-12881;acoplamento;ruído;troca;N
-12882;conexão elétrica;não liga;reparo de conexão;N
-12887;motor de passo;ruído;lubrificação;N
-12888;sensor de temperatura;vibração;troca;N
-12889;cilindro pneumático;aquecimento;lubrificação;N
-12895;;parada sem causa aparente;teste;N
-12896;;parada sem causa aparente;inspeção;N
-12902;bornes do painel;mau contato;reaperto;N
-12903;rolo;ruído;lubrificação;N
-12914;impelidor;ruído;lubrificação;N
-12916;impelidor;vazamento;troca;N
-12924;motor;travamento;ajuste;N
-12929;;alarme;teste;N
-12930;bornes do painel;não liga;reaperto;N
-12935;acoplamento;vazamento;troca;N
-12936;contator;desarme do disjuntor;troca;N
-12942;;parada sem causa aparente;inspeção;N
-12946;rolete;dano;ajuste;N
-12947;;falha intermitente;teste;N
-12948;cilindro pneumático;folga;troca;N
-12949;selo mecânico;folga;troca;N
-12954;correia;ruído;lubrificação;N
-12955;bornes do painel;não liga;reaperto;N
-12961;sensor de etiqueta;dano;ajuste;N
-12962;conexão elétrica;mau contato;reparo de conexão;N
-12970;contator;não liga;troca;N
-12975;motor;ruído;troca;N
-12976;motor;ruído;troca;N
-12977;garra;vazamento;troca;N
-12978;sensor de temperatura;ruído;troca;N
-12979;;parada sem causa aparente;teste;N
-12985;redutor;ruído;troca;N
-12988;motor de passo;dano;ajuste;N
-12989;cabeçote;folga;troca;N
-12990;bornes do painel;desarme do disjuntor;reaperto;N
-12996;;alarme;teste;N
-12998;garra;folga;troca;N
-12999;contator;não liga;troca;N
-13005;motor;folga;troca;N
-13007;selo mecânico;desalinhamento;ajuste;N
-13011;acoplamento;desalinhamento;ajuste;N
-13012;sensor de etiqueta;vazamento;troca;N
-13013;motor;dano;ajuste;N
-13014;bornes do painel;não liga;reaperto;N
-13020;redutor;vazamento;troca;N
-13021;bornes do painel;mau contato;reaperto;N
-13022;bornes do painel;desarme do disjuntor;reaperto;N
-13028;motor;vibração;troca;N
-13029;motor;dano;ajuste;N
-13030;bornes do painel;desarme do disjuntor;reaperto;N
-13036;correia;aquecimento;lubrificação;N
-13040;bico de envase;dano;ajuste;N
-13042;;parada sem causa aparente;teste;N
-13043;;parada sem causa aparente;inspeção;N
-13048;motor de passo;dano;ajuste;N
-13049;;falha intermitente;reset;N
-13050;sensor de presença;folga;troca;N
-13051;conexão elétrica;não liga;reparo de conexão;N
-13057;cilindro pneumático;dano;ajuste;N
-13058;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-13059;;falha intermitente;reset;N
-13060;contator;não liga;troca;N
-13066;rolamento;ruído;lubrificação;N
-13067;bico de envase;vibração;troca;N
-13068;cilindro pneumático;aquecimento;lubrificação;N
-13069;conexão elétrica;não liga;reparo de conexão;N
-13070;válvula dosadora;vibração;troca;N
-13071;bornes do painel;desarme do disjuntor;reaperto;N
-13075;válvula dosadora;ruído;lubrificação;N
-13076;;falha intermitente;inspeção;N
-13077;bico de envase;folga;troca;N
-13078;rolo;dano;ajuste;N
-13085;correia;desalinhamento;ajuste;N
-13087;válvula de segurança;folga;troca;N
-13090;;falha intermitente;inspeção;N
-13095;;alarme;reset;N
-13096;selo mecânico;vazamento;troca;N
-13102;sensor de presença;aquecimento;lubrificação;N
-13103;;parada sem causa aparente;teste;N
-13104;sensor de presença;folga;troca;N
-13112;bornes do painel;mau contato;reaperto;N
-13120;motor de passo;aquecimento;lubrificação;N
-13121;conexão elétrica;mau contato;reparo de conexão;N
-13122;rolamento;vibração;troca;N
-13123;contator;não liga;troca;N
-13130;válvula dosadora;ruído;troca;N
-13131;;falha intermitente;teste;N
-13132;bico de envase;travamento;ajuste;N
-13133;selo mecânico;vazamento;troca;N
-13142;válvula dosadora;ruído;troca;N
-13143;contator;desarme do disjuntor;troca;N
-13144;correia;ruído;troca;N
-13150;contator;não liga;troca;N
-13151;sensor de presença;aquecimento;lubrificação;N
-13152;bornes do painel;mau contato;reaperto;N
-13153;sensor de presença;vibração;troca;N
-13155;motor;dano;ajuste;N
-13156;motor;vazamento;troca;N
-13157;contator;mau contato;troca;N
-13165;bornes do painel;mau contato;reaperto;N
-13172;bornes do painel;desarme do disjuntor;reaperto;N
-13179;bornes do painel;não liga;reaperto;N
-13185;sensor;travamento;ajuste;N
-13186;;falha intermitente;reset;N
-13191;cilindro pneumático;ruído;lubrificação;S
-13193;;parada sem causa aparente;teste;N
-13200;agitador;ruído;troca;N
-13201;;falha intermitente;teste;S
-13202;;alarme;reset;N
-13205;motor;ruído;lubrificação;N
-13206;rolamento;folga;troca;N
-13207;motor de passo;ruído;troca;N
-13208;;falha intermitente;inspeção;N
-13209;contator;mau contato;troca;N
-13210;boca de visita;dano;ajuste;N
-13211;freio;ruído;lubrificação;N
-13217;;parada sem causa aparente;inspeção;N
-13218;correia;vazamento;troca;N
-13219;sensor de presença;ruído;lubrificação;N
-13220;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-13221;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-13222;rolamento;folga;troca;N
-13227;impelidor;vazamento;troca;N
-13228;válvula dosadora;ruído;troca;N
-13229;acoplamento;folga;troca;N
-13230;conexão elétrica;não liga;reparo de conexão;N
-13240;válvula dosadora;folga;troca;N
-13241;acoplamento;vazamento;troca;N
-13242;bico de envase;dano;ajuste;N
-13243;;falha intermitente;inspeção;N
-13252;boca de visita;ruído;troca;N
-13253;motor de passo;aquecimento;lubrificação;N
-13254;;alarme;teste;N
-13261;agitador;vazamento;troca;N
-13262;conexão elétrica;mau contato;reparo de conexão;N
-13263;bico de envase;travamento;ajuste;N
-13268;contator;desarme do disjuntor;troca;N
-13269;bornes do painel;mau contato;reaperto;N
-13276;selo mecânico;vazamento;troca;N
-13277;sensor de presença;vibração;troca;N
-13278;;parada sem causa aparente;teste;N
-13282;selo mecânico;desalinhamento;ajuste;N
-13283;bornes do painel;mau contato;reaperto;N
-13284;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-13285;redutor;vibração;troca;N
-13286;selo mecânico;vibração;troca;N
-13291;redutor;vibração;troca;N
-13292;conexão elétrica;não liga;reparo de conexão;N
-13298;filtro de ar;folga;troca;N
-13299;selo mecânico;ruído;lubrificação;N
-13300;cilindro pneumático;vibração;troca;N
-13308;bornes do painel;não liga;reaperto;N
-13309;rolete;aquecimento;lubrificação;N
-13317;conexão elétrica;não liga;reparo de conexão;N
-13318;bico de envase;vibração;troca;S
-13323;contator;desarme do disjuntor;troca;N
-13324;sensor de nível;dano;ajuste;N
-13325;agitador;folga;troca;N
-13326;conexão elétrica;mau contato;reparo de conexão;N
-13333;acoplamento;travamento;ajuste;N
-13347;acoplamento;vazamento;troca;N
-13352;respiro;vazamento;troca;N
-13353;conexão elétrica;mau contato;reparo de conexão;N
-13354;bornes do painel;não liga;reaperto;N
-13355;válvula de controle;vibração;troca;N
-13356;;parada sem causa aparente;teste;N
-13365;;falha intermitente;teste;N
-13366;cabeçote;ruído;lubrificação;N
-13376;garfo;vazamento;troca;N
-13386;rolamento;ruído;lubrificação;N
-13387;sensor de presença;ruído;lubrificação;N
-13400;rolamento;dano;ajuste;N
-13402;conexão elétrica;não liga;reparo de conexão;N
-13406;conexão elétrica;mau contato;reparo de conexão;N
-13407;queimador;vibração;troca;N
-13408;selo mecânico;travamento;ajuste;N
-13409;;falha intermitente;inspeção;N
-13411;acoplamento;aquecimento;lubrificação;N
-13419;filtro de ar;aquecimento;lubrificação;N
-13420;conexão elétrica;não liga;reparo de conexão;N
-13422;bornes do painel;mau contato;reaperto;N
-13424;selo mecânico;folga;troca;N
-13425;bornes do painel;desarme do disjuntor;reaperto;N
-13429;queimador;ruído;lubrificação;N
-13436;boca de visita;folga;troca;N
-13440;agitador;ruído;lubrificação;N
-13441;contator;não liga;troca;N
-13442;contator;não liga;troca;N
-13449;contator;não liga;troca;N
-13450;correia;vibração;troca;N
-13451;motor;ruído;troca;N
-13455;motor;folga;troca;S
-13456;sensor de presença;travamento;ajuste;N
-13457;motor;folga;troca;N
-13458;acoplamento;desalinhamento;ajuste;N
-13459;motor;vazamento;troca;N
-13463;garra;desalinhamento;ajuste;N
-13464;;falha intermitente;inspeção;N
-13465;conexão elétrica;não liga;reparo de conexão;N
-13466;motor de passo;vazamento;troca;N
-13473;;falha intermitente;teste;N
-13474;sensor de nível;ruído;troca;N
-13480;;alarme;inspeção;N
-13481;cilindro pneumático;ruído;lubrificação;N
-13482;;alarme;inspeção;N
-13483;cilindro pneumático;travamento;ajuste;N
-13489;;alarme;teste;N
-13490;motor;ruído;lubrificação;N
-13491;contator;não liga;troca;N
-13496;motor;vibração;troca;N
-13497;;falha intermitente;teste;N
-13498;bomba de alimentação;vibração;troca;N
-13499;cilindro pneumático;dano;ajuste;N
-13504;motor;travamento;ajuste;N
-13505;rolamento;ruído;troca;N
-13511;;falha intermitente;teste;N
-13515;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-13516;sensor de etiqueta;vazamento;troca;N
-13517;válvula dosadora;vazamento;troca;N
-13521;bornes do painel;mau contato;reaperto;N
-13527;;alarme;inspeção;N
-13528;correia;desalinhamento;ajuste;N
-13529;válvula dosadora;ruído;lubrificação;N
-13530;filtro de ar;ruído;lubrificação;N
-13537;redutor;vibração;troca;N
-13538;motor;folga;troca;N
-13543;contator;desarme do disjuntor;troca;N
-13544;freio;dano;ajuste;N
-13545;sensor de etiqueta;vazamento;troca;S
-13554;redutor;aquecimento;lubrificação;N
-13555;motor;vazamento;troca;N
-13556;rolo;folga;troca;N
-13557;contator;não liga;troca;N
-13558;contator;desarme do disjuntor;troca;N
-13563;cilindro pneumático;dano;ajuste;N
-13568;conexão elétrica;não liga;reparo de conexão;N
-13569;agitador;folga;troca;S
-13570;motor;vibração;troca;S
-13577;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-13586;sensor de presença;aquecimento;lubrificação;N
-13587;motor;aquecimento;lubrificação;N
-13588;rolamento;folga;troca;N
-13589;bornes do painel;não liga;reaperto;N
-13590;rolo;folga;troca;N
-13591;contator;não liga;troca;S
-13599;sensor de presença;vibração;troca;N
-13602;motor;folga;troca;N
-13603;;falha intermitente;reset;N
-13604;;alarme;reset;N
-13611;selo mecânico;ruído;troca;N
-13612;motor;vibração;troca;N
-13620;cilindro pneumático;folga;troca;N
-13621;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-13622;conexão elétrica;não liga;reparo de conexão;S
-13627;redutor;ruído;lubrificação;N
-13628;motor;travamento;ajuste;N
-13633;conexão elétrica;mau contato;reparo de conexão;N
-13634;contator;não liga;troca;N
-13643;;alarme;inspeção;N
-13644;bornes do painel;não liga;reaperto;N
-13645;acoplamento;vazamento;troca;N
-13646;selo mecânico;ruído;troca;N
-13647;redutor;vibração;troca;N
-13648;correia;vibração;troca;N
-13653;sensor de presença;aquecimento;lubrificação;N
-13654;válvula dosadora;ruído;lubrificação;N
-13661;válvula dosadora;vazamento;troca;N
-13662;rolete;vazamento;troca;N
-13663;motor;ruído;lubrificação;N
-13664;cilindro pneumático;ruído;lubrificação;N
-13667;motor;ruído;lubrificação;N
+12156;bornes do painel;não liga;reaperto;N
+12157;;alarme;inspeção;N
+12163;bico de envase;vibração;troca;N
+12164;;falha intermitente;inspeção;N
+12165;bomba de recirculação;desalinhamento;ajuste;N
+12166;rolete;ruído;lubrificação;N
+12167;sensor de nível;folga;troca;N
+12174;rolamento;desalinhamento;ajuste;N
+12175;;alarme;reset;N
+12176;válvula dosadora;travamento;ajuste;N
+12177;unidade compressora;vazamento;troca;N
+12178;rolamento;dano;ajuste;N
+12183;;falha intermitente;reset;N
+12184;;alarme;inspeção;N
+12185;;falha intermitente;inspeção;N
+12186;válvula dosadora;folga;troca;N
+12193;conexão elétrica;não liga;reparo de conexão;N
+12194;cilindro pneumático;vazamento;troca;N
+12195;agitador;vibração;troca;N
+12196;;falha intermitente;teste;N
+12202;selo mecânico;desalinhamento;ajuste;N
+12203;cilindro pneumático;ruído;troca;N
+12218;motor de passo;ruído;troca;N
+12219;agitador;aquecimento;lubrificação;N
+12228;sensor de presença;folga;troca;N
+12229;contator;desarme do disjuntor;troca;N
+12238;cilindro pneumático;aquecimento;lubrificação;N
+12239;redutor;aquecimento;lubrificação;N
+12240;válvula dosadora;vazamento;troca;N
+12242;válvula dosadora;desalinhamento;ajuste;N
+12247;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+12248;motor de passo;aquecimento;lubrificação;N
+12249;selo mecânico;desalinhamento;ajuste;N
+12250;contator;mau contato;troca;N
+12251;cilindro pneumático;ruído;lubrificação;N
+12252;;parada sem causa aparente;inspeção;N
+12260;motor;vibração;troca;N
+12261;válvula de alívio;aquecimento;lubrificação;N
+12262;cilindro pneumático;ruído;lubrificação;N
+12266;motor;vazamento;troca;N
+12272;bico de envase;ruído;troca;N
+12276;sensor de presença;folga;troca;N
+12278;conexão elétrica;mau contato;reparo de conexão;N
+12279;acoplamento;vazamento;troca;N
+12288;contator;desarme do disjuntor;troca;N
+12289;gaxeta;ruído;troca;N
+12290;bornes do painel;não liga;reaperto;N
+12294;cilindro pneumático;travamento;ajuste;N
+12295;bornes do painel;mau contato;reaperto;N
+12296;conexão elétrica;não liga;reparo de conexão;N
+12297;;parada sem causa aparente;teste;N
+12298;impelidor;vibração;troca;N
+12303;correia;ruído;lubrificação;N
+12307;motor;ruído;lubrificação;N
+12308;cilindro pneumático;vibração;troca;N
+12314;;parada sem causa aparente;inspeção;N
+12315;;falha intermitente;reset;N
+12322;contator;mau contato;troca;N
+12323;pneu;vibração;troca;N
+12324;;parada sem causa aparente;inspeção;N
+12325;rolete;ruído;troca;N
+12326;;falha intermitente;reset;N
+12327;bomba de recirculação;folga;troca;N
+12330;contator;desarme do disjuntor;troca;N
+12331;contator;não liga;troca;N
+12339;;parada sem causa aparente;inspeção;N
+12344;sensor de presença;vibração;troca;N
+12345;bornes do painel;mau contato;reaperto;N
+12346;selo mecânico;vibração;troca;N
+12351;bomba de alimentação;desalinhamento;ajuste;N
+12356;bornes do painel;mau contato;reaperto;N
+12357;;parada sem causa aparente;reset;N
+12358;selo mecânico;ruído;lubrificação;N
+12359;conexão elétrica;não liga;reparo de conexão;N
+12360;redutor;vazamento;troca;N
+12371;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+12372;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+12377;rolete;folga;troca;N
+12382;sensor de presença;dano;ajuste;N
+12383;correia;aquecimento;lubrificação;N
+12384;válvula de alívio;dano;ajuste;N
+12389;válvula dosadora;ruído;lubrificação;N
+12392;;alarme;reset;N
+12393;conexão elétrica;não liga;reparo de conexão;N
+12394;contator;mau contato;troca;N
+12395;ventilador;ruído;lubrificação;N
+12400;contator;não liga;troca;N
+12401;selo mecânico;ruído;lubrificação;N
+12402;rolete;aquecimento;lubrificação;N
+12403;rolamento;ruído;lubrificação;N
+12404;válvula dosadora;ruído;lubrificação;N
+12417;bico de envase;dano;ajuste;N
+12418;bico de envase;vibração;troca;N
+12424;correia;aquecimento;lubrificação;N
+12425;contator;mau contato;troca;N
+12434;acoplamento;vibração;troca;N
+12435;válvula dosadora;ruído;lubrificação;N
+12436;;falha intermitente;inspeção;N
+12437;garfo;desalinhamento;ajuste;N
+12444;rolamento;vibração;troca;N
+12445;sensor de temperatura;ruído;troca;N
+12452;respiro;travamento;ajuste;N
+12453;respiro;ruído;troca;N
+12454;contator;não liga;troca;N
+12455;motor;ruído;lubrificação;N
+12458;redutor;folga;troca;N
+12459;;alarme;reset;N
+12460;;parada sem causa aparente;inspeção;N
+12461;bico de envase;vibração;troca;N
+12477;conexão elétrica;mau contato;reparo de conexão;N
+12478;filtro de ar;vazamento;troca;S
+12479;motor;ruído;troca;N
+12480;sensor de presença;aquecimento;lubrificação;N
+12481;correia;vazamento;troca;N
+12482;selo mecânico;folga;troca;N
+12488;rolamento;vazamento;troca;N
+12489;válvula dosadora;travamento;ajuste;N
+12498;;parada sem causa aparente;reset;N
+12499;contator;mau contato;troca;N
+12502;correia;vazamento;troca;N
+12503;;falha intermitente;teste;N
+12504;redutor;vazamento;troca;N
+12505;;parada sem causa aparente;reset;N
+12512;válvula de segurança;ruído;lubrificação;N
+12516;;falha intermitente;teste;N
+12517;bico de envase;dano;ajuste;N
+12518;;parada sem causa aparente;teste;N
+12519;selo mecânico;vibração;troca;N
+12520;motor;vazamento;troca;N
+12531;impelidor;ruído;lubrificação;N
+12532;acoplamento;vibração;troca;N
+12533;sensor de etiqueta;vazamento;troca;N
+12534;;falha intermitente;reset;N
+12535;bornes do painel;desarme do disjuntor;reaperto;N
+12541;conexão elétrica;não liga;reparo de conexão;N
+12543;contator;desarme do disjuntor;troca;N
+12544;impelidor;folga;troca;N
+12550;;alarme;inspeção;N
+12551;rolamento;folga;troca;N
+12552;cilindro pneumático;ruído;troca;N
+12555;sensor de etiqueta;vazamento;troca;N
+12556;correia;vazamento;troca;N
+12562;rolo;folga;troca;N
+12563;sensor de presença;folga;troca;N
+12568;sensor de presença;desalinhamento;ajuste;N
+12581;sensor de presença;ruído;lubrificação;N
+12582;conexão elétrica;mau contato;reparo de conexão;N
+12586;correia;folga;troca;N
+12587;rolo;folga;troca;N
+12588;pneu;ruído;troca;N
+12595;;alarme;teste;N
+12596;motor;ruído;lubrificação;N
+12597;rolamento;aquecimento;lubrificação;N
+12601;motor;folga;troca;N
+12602;válvula de controle;ruído;lubrificação;N
+12603;rolamento;ruído;troca;N
+12604;cilindro pneumático;aquecimento;lubrificação;N
+12605;acoplamento;vibração;troca;N
+12606;redutor;ruído;lubrificação;N
+12609;sensor de etiqueta;vazamento;troca;N
+12610;;parada sem causa aparente;teste;N
+12611;válvula de fundo;desalinhamento;ajuste;N
+12617;bornes do painel;desarme do disjuntor;reaperto;N
+12626;correia;ruído;lubrificação;N
+12627;conexão elétrica;não liga;reparo de conexão;N
+12629;redutor;aquecimento;lubrificação;N
+12635;;alarme;inspeção;N
+12636;válvula de fundo;folga;troca;N
+12637;selo mecânico;ruído;lubrificação;N
+12638;válvula dosadora;vazamento;troca;N
+12648;bornes do painel;não liga;reaperto;N
+12649;ventilador;aquecimento;lubrificação;N
+12650;;alarme;teste;S
+12651;filtro de ar;vibração;troca;N
+12657;contator;não liga;troca;N
+12658;cilindro pneumático;ruído;troca;N
+12659;contator;desarme do disjuntor;troca;N
+12664;filtro de ar;aquecimento;lubrificação;N
+12665;sensor de nível;aquecimento;lubrificação;N
+12675;redutor;folga;troca;N
+12676;cilindro pneumático;folga;troca;N
+12687;conexão elétrica;mau contato;reparo de conexão;N
+12693;rolamento;folga;troca;N
+12694;bornes do painel;mau contato;reaperto;N
+12695;sensor de presença;ruído;troca;N
+12696;motor de passo;ruído;troca;N
+12697;bico de envase;ruído;lubrificação;N
+12698;;parada sem causa aparente;teste;N
+12707;selo mecânico;vazamento;troca;N
+12708;;falha intermitente;reset;N
+12712;cilindro pneumático;ruído;lubrificação;N
+12713;cilindro pneumático;folga;troca;N
+12714;motor;vazamento;troca;N
+12719;bornes do painel;não liga;reaperto;N
+12720;cilindro pneumático;vazamento;troca;N
+12721;;falha intermitente;teste;N
+12724;redutor;ruído;lubrificação;N
+12725;rolamento;ruído;lubrificação;N
+12739;contator;não liga;troca;S
+12741;redutor;ruído;lubrificação;N
+12747;motor;travamento;ajuste;N
+12748;bornes do painel;mau contato;reaperto;N
+12749;contator;mau contato;troca;N
+12755;cabeçote;folga;troca;N
+12756;selo mecânico;vazamento;troca;N
+12757;motor;dano;ajuste;N
+12762;pressostato;ruído;troca;N
+12763;motor;vazamento;troca;N
+12764;rolo;travamento;ajuste;N
+12765;selo mecânico;folga;troca;N
+12766;conexão elétrica;não liga;reparo de conexão;N
+12770;sensor de presença;folga;troca;N
+12774;motor;ruído;lubrificação;N
+12775;bornes do painel;mau contato;reaperto;N
+12776;sensor de etiqueta;vazamento;troca;N
+12791;;alarme;teste;N
+12792;sensor de presença;desalinhamento;ajuste;N
+12793;conexão elétrica;não liga;reparo de conexão;N
+12794;válvula de fundo;desalinhamento;ajuste;N
+12800;bico de envase;folga;troca;N
+12801;conexão elétrica;mau contato;reparo de conexão;N
+12807;impelidor;dano;ajuste;N
+12808;rolamento;dano;ajuste;N
+12809;correia;aquecimento;lubrificação;N
+12812;válvula de alívio;aquecimento;lubrificação;N
+12813;motor;travamento;ajuste;N
+12814;respiro;ruído;lubrificação;N
+12815;;falha intermitente;inspeção;N
+12816;;falha intermitente;inspeção;N
+12824;cilindro pneumático;ruído;troca;N
+12825;sensor de presença;aquecimento;lubrificação;N
+12826;contator;desarme do disjuntor;troca;N
+12827;sensor de presença;folga;troca;S
+12833;acoplamento;folga;troca;N
+12834;bornes do painel;mau contato;reaperto;N
+12846;rolamento;dano;ajuste;N
+12847;válvula dosadora;ruído;troca;N
+12852;;falha intermitente;reset;N
+12853;válvula dosadora;ruído;troca;N
+12854;cilindro pneumático;travamento;ajuste;N
+12855;contator;desarme do disjuntor;troca;N
+12856;redutor;desalinhamento;ajuste;N
+12863;sensor de presença;folga;troca;N
+12864;acoplamento;dano;ajuste;N
+12865;cilindro pneumático;vazamento;troca;N
+12866;bornes do painel;desarme do disjuntor;reaperto;N
+12867;bico de envase;aquecimento;lubrificação;N
+12868;motor;ruído;troca;N
+12875;bornes do painel;mau contato;reaperto;N
+12876;garra;vazamento;troca;N
+12877;motor;vazamento;troca;N
+12878;acoplamento;ruído;lubrificação;N
+12879;motor;vibração;troca;N
+12884;correia;desalinhamento;ajuste;N
+12885;sensor de presença;vazamento;troca;N
+12891;bornes do painel;não liga;reaperto;N
+12892;bico de envase;folga;troca;N
+12893;garra;folga;troca;N
+12894;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+12911;contator;não liga;troca;N
+12912;bico de envase;vazamento;troca;N
+12913;válvula de fundo;travamento;ajuste;N
+12921;unidade compressora;ruído;troca;N
+12922;válvula de segurança;ruído;troca;N
+12923;impelidor;vazamento;troca;N
+12924;bornes do painel;não liga;reaperto;N
+12928;contator;não liga;troca;N
+12930;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+12931;rolete;ruído;lubrificação;N
+12936;cabeçote;ruído;lubrificação;N
+12937;;alarme;reset;N
+12938;selo mecânico;vibração;troca;N
+12939;bornes do painel;desarme do disjuntor;reaperto;N
+12940;impelidor;travamento;ajuste;N
+12947;gaxeta;ruído;troca;N
+12948;cilindro pneumático;ruído;lubrificação;N
+12949;;falha intermitente;teste;N
+12953;bateria;desalinhamento;ajuste;N
+12954;motor de passo;vibração;troca;N
+12959;motor;folga;troca;N
+12964;bico de envase;dano;ajuste;N
+12965;sensor de presença;vibração;troca;N
+12966;;falha intermitente;teste;N
+12974;sensor de presença;vazamento;troca;S
+12975;respiro;aquecimento;lubrificação;N
+12976;válvula dosadora;travamento;ajuste;N
+12977;;parada sem causa aparente;teste;N
+12978;acoplamento;desalinhamento;ajuste;N
+12983;correia;vibração;troca;N
+12984;redutor;dano;ajuste;N
+12990;contator;não liga;troca;N
+12991;rolamento;ruído;lubrificação;N
+13009;rolamento;desalinhamento;ajuste;N
+13015;agitador;desalinhamento;ajuste;N
+13016;;falha intermitente;reset;N
+13017;;parada sem causa aparente;teste;N
+13018;;parada sem causa aparente;inspeção;N
+13019;cilindro pneumático;aquecimento;lubrificação;N
+13025;bornes do painel;não liga;reaperto;N
+13026;;parada sem causa aparente;inspeção;N
+13027;acoplamento;ruído;troca;N
+13028;bico de envase;travamento;ajuste;N
+13033;sensor de temperatura;ruído;troca;N
+13035;rolamento;vazamento;troca;N
+13036;selo mecânico;vibração;troca;N
+13037;bateria;ruído;lubrificação;N
+13041;;alarme;inspeção;N
+13043;motor;dano;ajuste;N
+13044;sensor de presença;vibração;troca;N
+13049;cilindro pneumático;vazamento;troca;N
+13060;rolete;ruído;troca;N
+13064;acoplamento;ruído;troca;N
+13065;sensor;travamento;ajuste;N
+13066;válvula dosadora;vazamento;troca;N
+13073;redutor;ruído;lubrificação;N
+13074;sensor de presença;ruído;lubrificação;N
+13075;bornes do painel;não liga;reaperto;N
+13076;cabeçote;dano;ajuste;N
+13079;;parada sem causa aparente;reset;N
+13082;filtro de ar;vazamento;troca;N
+13083;selo mecânico;vibração;troca;N
+13084;conexão elétrica;não liga;reparo de conexão;N
+13085;agitador;ruído;lubrificação;N
+13090;impelidor;ruído;lubrificação;S
+13091;boca de visita;ruído;lubrificação;N
+13097;sensor de presença;aquecimento;lubrificação;N
+13098;válvula de segurança;desalinhamento;ajuste;N
+13099;;falha intermitente;reset;N
+13112;redutor;ruído;lubrificação;N
+13114;válvula dosadora;travamento;ajuste;N
+13115;sensor de etiqueta;aquecimento;lubrificação;N
+13116;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+13117;contator;desarme do disjuntor;troca;N
+13118;motor;vazamento;troca;N
+13125;selo mecânico;vibração;troca;N
+13126;cilindro pneumático;ruído;troca;N
+13135;;alarme;teste;N
+13136;motor;desalinhamento;ajuste;N
+13142;cilindro hidráulico;travamento;ajuste;N
+13151;rolamento;dano;ajuste;N
+13164;válvula dosadora;desalinhamento;ajuste;N
+13165;motor;ruído;troca;N
+13166;pneu;ruído;troca;N
+13167;contator;não liga;troca;N
+13173;;alarme;teste;N
+13174;conexão elétrica;não liga;reparo de conexão;N
+13175;boca de visita;ruído;lubrificação;N
+13176;rolete;vazamento;troca;N
+13181;correia;vibração;troca;N
+13182;correia;folga;troca;N
+13183;rolo;dano;ajuste;N
+13184;válvula de fundo;aquecimento;lubrificação;N
+13186;conexão elétrica;mau contato;reparo de conexão;N
+13193;selo mecânico;dano;ajuste;N
+13194;bico de envase;ruído;lubrificação;S
+13195;bornes do painel;desarme do disjuntor;reaperto;N
+13198;conexão elétrica;não liga;reparo de conexão;N
+13199;;alarme;inspeção;N
+13205;sensor de temperatura;folga;troca;N
+13206;conexão elétrica;não liga;reparo de conexão;N
+13207;motor de passo;vibração;troca;N
+13208;contator;desarme do disjuntor;troca;N
+13228;selo mecânico;vazamento;troca;N
+13235;acoplamento;vibração;troca;N
+13236;bico de envase;dano;ajuste;S
+13237;filtro de ar;dano;ajuste;N
+13238;;parada sem causa aparente;inspeção;N
+13239;motor;vazamento;troca;N
+13244;gaxeta;folga;troca;N
+13245;bornes do painel;desarme do disjuntor;reaperto;N
+13246;válvula dosadora;folga;troca;N
+13247;selo mecânico;vazamento;troca;N
+13254;bico de envase;desalinhamento;ajuste;N
+13255;rolamento;desalinhamento;ajuste;N
+13256;;falha intermitente;inspeção;N
+13264;rolamento;ruído;lubrificação;N
+13265;cilindro pneumático;folga;troca;N
+13266;;falha intermitente;teste;N
+13267;válvula de controle;vibração;troca;N
+13268;redutor;travamento;ajuste;N
+13274;bico de envase;vazamento;troca;N
+13275;filtro de ar;ruído;lubrificação;N
+13281;motor;ruído;troca;N
+13282;;falha intermitente;teste;N
+13283;contator;desarme do disjuntor;troca;N
+13286;cilindro pneumático;vibração;troca;N
+13291;contator;não liga;troca;N
+13295;redutor;vazamento;troca;N
+13296;bico de envase;folga;troca;N
+13307;contator;mau contato;troca;N
+13314;rolo;dano;ajuste;N
+13315;cilindro hidráulico;ruído;troca;N
+13323;selo mecânico;travamento;ajuste;N
+13324;conexão elétrica;mau contato;reparo de conexão;N
+13325;cilindro pneumático;vazamento;troca;N
+13326;selo mecânico;vibração;troca;N
+13327;selo mecânico;vibração;troca;N
+13340;selo mecânico;dano;ajuste;N
+13341;agitador;vibração;troca;N
+13342;garra;desalinhamento;ajuste;N
+13352;motor;vazamento;troca;N
+13353;rolete;ruído;troca;N
+13363;cilindro pneumático;travamento;ajuste;N
+13364;;parada sem causa aparente;teste;N
+13365;redutor;ruído;troca;N
+13374;sensor de presença;aquecimento;lubrificação;N
+13375;acoplamento;ruído;lubrificação;N
+13376;cabeçote;vibração;troca;N
+13381;cilindro pneumático;dano;ajuste;N
+13382;cilindro pneumático;folga;troca;N
+13383;motor;vibração;troca;N
+13384;unidade compressora;vibração;troca;N
+13385;bico de envase;vazamento;troca;N
+13387;motor de passo;vazamento;troca;N
+13391;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+13392;;parada sem causa aparente;inspeção;N
+13393;rolamento;ruído;troca;N
+13394;sensor de presença;folga;troca;N
+13396;sensor de presença;vazamento;troca;N
+13397;válvula dosadora;desalinhamento;ajuste;N
+13398;bico de envase;folga;troca;N
+13399;acoplamento;vazamento;troca;N
+13400;válvula de alívio;aquecimento;lubrificação;N
+13401;motor;ruído;troca;N
+13410;agitador;ruído;lubrificação;N
+13411;bornes do painel;não liga;reaperto;N
+13413;motor;ruído;lubrificação;N
+13424;selo mecânico;dano;ajuste;N
+13425;bornes do painel;não liga;reaperto;N
+13429;conexão elétrica;mau contato;reparo de conexão;N
+13430;bornes do painel;mau contato;reaperto;N
+13431;;falha intermitente;reset;N
+13438;cabeçote;ruído;troca;N
+13442;selo mecânico;vazamento;troca;N
+13443;válvula dosadora;vazamento;troca;N
+13446;bico de envase;ruído;lubrificação;N
+13453;selo mecânico;ruído;lubrificação;N
+13454;motor;folga;troca;N
+13465;;falha intermitente;teste;N
+13466;válvula de controle;aquecimento;lubrificação;N
+13467;;parada sem causa aparente;inspeção;N
+13468;contator;não liga;troca;N
+13469;redutor;vibração;troca;N
+13474;;falha intermitente;teste;N
+13475;contator;não liga;troca;N
+13476;rolete;vazamento;troca;N
+13477;boia;ruído;lubrificação;N
+13482;unidade compressora;ruído;lubrificação;N
+13483;bateria;aquecimento;lubrificação;N
+13484;motor;ruído;lubrificação;N
+13491;acoplamento;ruído;troca;N
+13495;rolo;travamento;ajuste;N
+13496;rolamento;aquecimento;lubrificação;N
+13500;motor;dano;ajuste;N
+13501;bornes do painel;desarme do disjuntor;reaperto;N
+13502;;alarme;inspeção;N
+13503;bornes do painel;desarme do disjuntor;reaperto;N
+13504;garfo;vazamento;troca;N
+13516;redutor;ruído;troca;N
+13517;sensor de presença;travamento;ajuste;N
+13523;contator;mau contato;troca;N
+13532;rolamento;ruído;lubrificação;N
+13533;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+13534;válvula de controle;ruído;lubrificação;N
+13539;válvula dosadora;folga;troca;N
+13540;contator;desarme do disjuntor;troca;N
+13541;conexão elétrica;mau contato;reparo de conexão;N
+13542;motor;folga;troca;N
+13547;;falha intermitente;reset;N
+13548;boia;vibração;troca;N
+13549;válvula dosadora;aquecimento;lubrificação;N
+13550;contator;não liga;troca;N
+13558;motor;ruído;troca;N
+13559;agitador;travamento;ajuste;N
+13575;conexão elétrica;mau contato;reparo de conexão;N
+13576;garra;ruído;lubrificação;N
+13577;rolamento;dano;ajuste;N
+13578;;parada sem causa aparente;teste;N
+13579;agitador;aquecimento;lubrificação;N
+13582;cilindro pneumático;dano;ajuste;S
+13583;pressostato;ruído;lubrificação;N
+13584;contator;desarme do disjuntor;troca;N
+13585;selo mecânico;desalinhamento;ajuste;N
+13586;;falha intermitente;reset;N
+13593;cilindro pneumático;aquecimento;lubrificação;N
+13594;válvula dosadora;vibração;troca;N
+13595;válvula dosadora;ruído;lubrificação;N
+13602;conexão elétrica;não liga;reparo de conexão;N
+13605;sensor;travamento;ajuste;N
+13610;correia;ruído;troca;N
+13611;rolete;ruído;lubrificação;N
+13623;;parada sem causa aparente;teste;N
+13624;conexão elétrica;mau contato;reparo de conexão;N
+13625;unidade compressora;folga;troca;N
+13630;cilindro pneumático;folga;troca;N
+13631;redutor;folga;troca;N
+13638;boca de visita;folga;troca;N
+13641;cabeçote;dano;ajuste;N
+13642;;alarme;teste;N
+13647;cabeçote;ruído;lubrificação;N
+13648;válvula dosadora;travamento;ajuste;N
+13649;respiro;vibração;troca;N
+13655;motor;ruído;lubrificação;N
+13656;motor;vibração;troca;N
+13658;pneu;desalinhamento;ajuste;N
+13659;redutor;vazamento;troca;N
+13660;sensor de temperatura;vazamento;troca;N
+13661;motor;vibração;troca;N
+13671;;falha intermitente;inspeção;N
 13672;pressostato;ruído;lubrificação;N
-13673;sensor de presença;folga;troca;N
-13679;sensor de presença;vazamento;troca;N
-13680;;parada sem causa aparente;inspeção;N
-13682;válvula dosadora;desalinhamento;ajuste;N
-13683;bico de envase;folga;troca;N
-13686;motor de passo;ruído;troca;N
-13687;selo mecânico;vazamento;troca;N
-13688;correia;dano;ajuste;N
-13689;pneu;ruído;troca;N
-13690;bornes do painel;não liga;reaperto;N
-13691;válvula de controle;dano;ajuste;N
-13699;correia;aquecimento;lubrificação;N
-13705;gaxeta;desalinhamento;ajuste;S
-13706;motor;vazamento;troca;N
-13716;conexão elétrica;mau contato;reparo de conexão;N
-13720;;falha intermitente;inspeção;N
-13721;selo mecânico;dano;ajuste;N
-13722;bico de envase;ruído;troca;N
-13726;sensor;travamento;ajuste;N
-13728;respiro;ruído;troca;N
-13734;freio;vibração;troca;N
-13735;válvula de alívio;vibração;troca;N
-13736;;falha intermitente;teste;N
-13737;motor;vazamento;troca;N
-13742;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-13747;cabeçote;folga;troca;N
-13748;bico de envase;vibração;troca;N
-13749;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-13750;contator;desarme do disjuntor;troca;N
-13756;;falha intermitente;inspeção;N
-13757;rolo;travamento;ajuste;N
-13758;cilindro hidráulico;ruído;troca;N
-13759;válvula dosadora;vibração;troca;S
-13767;motor;aquecimento;lubrificação;N
-13768;;falha intermitente;reset;N
-13773;sensor de etiqueta;vazamento;troca;N
-13774;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-13775;bornes do painel;desarme do disjuntor;reaperto;N
-13776;contator;mau contato;troca;N
+13673;motor;desalinhamento;ajuste;N
+13679;cabeçote;aquecimento;lubrificação;N
+13680;boca de visita;dano;ajuste;N
+13681;bornes do painel;não liga;reaperto;N
+13694;cilindro pneumático;ruído;lubrificação;N
+13695;rolo;ruído;lubrificação;N
+13696;bornes do painel;desarme do disjuntor;reaperto;S
+13701;;parada sem causa aparente;inspeção;N
+13707;boca de visita;travamento;ajuste;N
+13708;bico de envase;dano;ajuste;N
+13709;bico de envase;ruído;lubrificação;N
+13710;;falha intermitente;reset;N
+13719;conexão elétrica;mau contato;reparo de conexão;N
+13720;selo mecânico;travamento;ajuste;N
+13721;conexão elétrica;não liga;reparo de conexão;N
+13722;redutor;vibração;troca;N
+13728;;alarme;teste;N
+13729;válvula dosadora;ruído;troca;N
+13730;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+13731;impelidor;vibração;troca;N
+13732;motor;ruído;lubrificação;N
+13737;bico de envase;vibração;troca;N
+13741;sensor;dano;ajuste;N
+13746;;alarme;teste;N
+13747;;falha intermitente;inspeção;N
+13748;impelidor;vazamento;troca;N
+13749;;alarme;reset;N
+13750;contator;não liga;troca;N
+13751;motor;vibração;troca;S
+13758;motor;folga;troca;N
+13772;sensor de presença;vibração;troca;N
+13773;selo mecânico;ruído;troca;N
+13781;sensor de etiqueta;dano;ajuste;N
+13782;motor;vibração;troca;N
+13783;;falha intermitente;teste;N
 13784;motor;folga;troca;N
-13785;bornes do painel;não liga;reaperto;N
-13791;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-13792;impelidor;vibração;troca;N
-13801;impelidor;vazamento;troca;N
-13802;sensor de presença;travamento;ajuste;N
-13810;contator;não liga;troca;N
-13819;;alarme;reset;N
-13820;bornes do painel;não liga;reaperto;N
-13821;;parada sem causa aparente;teste;N
-13822;bornes do painel;desarme do disjuntor;reaperto;N
-13823;selo mecânico;vazamento;troca;N
-13826;rolete;vazamento;troca;N
-13833;respiro;desalinhamento;ajuste;N
-13840;correia;folga;troca;N
-13841;freio;vibração;troca;N
-13842;;falha intermitente;reset;N
-13843;;falha intermitente;reset;N
-13849;acoplamento;ruído;troca;N
-13851;bornes do painel;desarme do disjuntor;reaperto;N
-13858;conexão elétrica;não liga;reparo de conexão;N
-13860;bornes do painel;desarme do disjuntor;reaperto;N
-13874;rolamento;ruído;lubrificação;N
-13877;sensor;dano;ajuste;N
-13882;unidade compressora;ruído;troca;N
-13883;sensor de presença;vibração;troca;N
-13884;motor;vibração;troca;N
-13885;motor;vibração;troca;N
-13886;correia;dano;ajuste;N
-13893;rolamento;vibração;troca;N
-13901;;alarme;reset;N
-13902;;parada sem causa aparente;teste;N
-13908;cabeçote;travamento;ajuste;N
-13909;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-13910;;alarme;inspeção;N
-13914;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-13915;impelidor;vazamento;troca;N
-13917;contator;mau contato;troca;N
-13925;cilindro hidráulico;ruído;troca;N
-13930;motor de passo;vibração;troca;N
-13931;válvula de fundo;dano;ajuste;N
-13932;conexão elétrica;não liga;reparo de conexão;N
-13939;motor;ruído;lubrificação;N
-13940;cilindro pneumático;folga;troca;N
-13944;válvula dosadora;travamento;ajuste;S
-13948;válvula dosadora;folga;troca;N
-13949;gaxeta;folga;troca;N
-13950;unidade compressora;desalinhamento;ajuste;N
-13951;cilindro pneumático;travamento;ajuste;N
-13958;contator;desarme do disjuntor;troca;N
-13959;redutor;vazamento;troca;N
-13964;cilindro pneumático;travamento;ajuste;N
-13965;ventilador;desalinhamento;ajuste;N
-13971;conexão elétrica;não liga;reparo de conexão;N
-13976;sensor de presença;travamento;ajuste;N
-13977;bomba de recirculação;ruído;lubrificação;N
-13980;motor;vazamento;troca;N
-13986;garra;aquecimento;lubrificação;N
-13992;bico de envase;ruído;lubrificação;N
-13993;garra;aquecimento;lubrificação;N
+13793;cilindro pneumático;vibração;troca;N
+13796;bico de envase;travamento;ajuste;N
+13797;;falha intermitente;reset;N
+13798;motor;vazamento;troca;N
+13799;válvula dosadora;folga;troca;N
+13806;rolamento;dano;ajuste;N
+13807;contator;não liga;troca;N
+13808;conexão elétrica;não liga;reparo de conexão;N
+13815;sensor de presença;aquecimento;lubrificação;N
+13816;sensor de presença;vibração;troca;N
+13823;conexão elétrica;não liga;reparo de conexão;N
+13830;;alarme;reset;N
+13831;correia;folga;troca;N
+13832;bico de envase;vibração;troca;N
+13833;bornes do painel;mau contato;reaperto;N
+13834;válvula dosadora;ruído;troca;N
+13835;ventilador;dano;ajuste;N
+13840;conexão elétrica;mau contato;reparo de conexão;N
+13842;;falha intermitente;inspeção;N
+13843;correia;vibração;troca;N
+13844;bornes do painel;desarme do disjuntor;reaperto;N
+13845;;parada sem causa aparente;inspeção;N
+13854;motor;folga;troca;N
+13856;;parada sem causa aparente;reset;N
+13859;bornes do painel;não liga;reaperto;S
+13860;freio;ruído;troca;N
+13865;válvula de alívio;vazamento;troca;N
+13866;selo mecânico;vazamento;troca;N
+13867;contator;não liga;troca;N
+13868;conexão elétrica;mau contato;reparo de conexão;S
+13874;garra;aquecimento;lubrificação;N
+13876;contator;não liga;troca;N
+13887;selo mecânico;vibração;troca;N
+13888;;falha intermitente;reset;N
+13889;cabeçote;ruído;lubrificação;N
+13890;garra;aquecimento;lubrificação;N
+13891;redutor;ruído;troca;N
+13895;válvula de segurança;ruído;troca;N
+13896;impelidor;aquecimento;lubrificação;N
+13898;contator;não liga;troca;N
+13899;conexão elétrica;não liga;reparo de conexão;N
+13907;;alarme;inspeção;N
+13908;unidade compressora;vibração;troca;N
+13913;conexão elétrica;não liga;reparo de conexão;N
+13914;rolamento;ruído;troca;N
+13915;boia;folga;troca;N
+13922;contator;não liga;troca;N
+13926;bico de envase;travamento;ajuste;N
+13927;;parada sem causa aparente;teste;N
+13928;contator;desarme do disjuntor;troca;N
+13938;unidade compressora;vibração;troca;N
+13939;bornes do painel;desarme do disjuntor;reaperto;N
+13940;;falha intermitente;teste;N
+13941;rolete;folga;troca;N
+13946;;falha intermitente;inspeção;N
+13947;;alarme;inspeção;N
+13949;selo mecânico;vazamento;troca;N
+13954;sensor de temperatura;dano;ajuste;N
+13955;contator;mau contato;troca;N
+13956;bornes do painel;não liga;reaperto;N
+13957;agitador;vazamento;troca;N
+13958;correia;travamento;ajuste;N
+13963;contator;mau contato;troca;N
+13966;bornes do painel;mau contato;reaperto;N
+13967;;alarme;teste;N
+13968;válvula de alívio;travamento;ajuste;N
+13969;;parada sem causa aparente;teste;N
+13970;;parada sem causa aparente;inspeção;N
+13972;conexão elétrica;mau contato;reparo de conexão;N
+13977;pneu;vazamento;troca;N
+13978;;alarme;reset;N
+13979;motor;vibração;troca;N
+13993;bornes do painel;não liga;reaperto;N
+13994;selo mecânico;vazamento;troca;N
+14001;rolamento;aquecimento;lubrificação;N
 14002;conexão elétrica;mau contato;reparo de conexão;N
-14009;rolamento;folga;troca;N
-14010;selo mecânico;vazamento;troca;N
-14011;;parada sem causa aparente;inspeção;N
-14032;;falha intermitente;inspeção;N
-14033;;falha intermitente;teste;N
-14035;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-14036;conexão elétrica;mau contato;reparo de conexão;N
-14039;motor;travamento;ajuste;N
-14045;válvula de controle;ruído;troca;N
-14046;acoplamento;vazamento;troca;N
-14055;correia;vibração;troca;N
-14056;agitador;ruído;lubrificação;N
-14057;cabeçote;dano;ajuste;N
-14067;motor;dano;ajuste;N
-14069;bornes do painel;desarme do disjuntor;reaperto;N
-14070;bateria;aquecimento;lubrificação;N
-14071;;alarme;reset;N
-14078;acoplamento;ruído;troca;N
-14079;sensor de etiqueta;aquecimento;lubrificação;N
-14080;válvula dosadora;folga;troca;N
-14081;;parada sem causa aparente;teste;N
-14090;contator;não liga;troca;N
-14091;;falha intermitente;inspeção;N
-14097;sensor de presença;ruído;troca;N
-14098;garfo;vazamento;troca;N
-14099;cilindro pneumático;ruído;lubrificação;N
-14100;válvula dosadora;ruído;troca;N
-14106;acoplamento;ruído;lubrificação;N
-14108;contator;desarme do disjuntor;troca;N
-14114;contator;não liga;troca;N
-14115;motor;vazamento;troca;N
-14116;garra;vazamento;troca;N
-14117;bornes do painel;mau contato;reaperto;N
-14121;correia;dano;ajuste;N
-14122;rolete;vazamento;troca;N
-14123;contator;mau contato;troca;S
-14124;filtro de ar;folga;troca;N
-14132;sensor de presença;vibração;troca;N
-14133;motor;vazamento;troca;N
-14134;rolamento;ruído;troca;N
-14140;sensor de nível;vibração;troca;N
-14141;cilindro pneumático;ruído;lubrificação;N
-14142;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-14152;rolo;dano;ajuste;N
-14153;;falha intermitente;reset;N
-14157;redutor;ruído;troca;N
-14166;contator;não liga;troca;N
-14167;sensor de presença;vibração;troca;N
-14172;válvula dosadora;folga;troca;N
-14173;;alarme;teste;N
-14174;motor;vazamento;troca;N
-14175;impelidor;travamento;ajuste;N
-14176;conexão elétrica;mau contato;reparo de conexão;N
-14179;motor de passo;vibração;troca;N
-14180;;alarme;reset;N
-14181;motor;ruído;troca;N
-14182;motor;vazamento;troca;N
-14189;contator;desarme do disjuntor;troca;N
-14190;rolamento;ruído;troca;N
-14191;;parada sem causa aparente;teste;N
-14196;rolete;travamento;ajuste;N
-14202;motor;vibração;troca;N
-14210;bornes do painel;desarme do disjuntor;reaperto;S
-14217;válvula dosadora;ruído;lubrificação;N
-14218;;falha intermitente;reset;N
-14219;motor;vibração;troca;N
-14225;;parada sem causa aparente;teste;N
-14226;selo mecânico;dano;ajuste;N
-14227;redutor;folga;troca;N
-14228;bornes do painel;não liga;reaperto;N
-14229;redutor;vibração;troca;N
-14230;bornes do painel;desarme do disjuntor;reaperto;N
-14235;correia;travamento;ajuste;N
-14237;gaxeta;travamento;ajuste;N
-14247;bornes do painel;mau contato;reaperto;N
-14248;;parada sem causa aparente;reset;N
-14256;bornes do painel;não liga;reaperto;N
-14257;válvula de alívio;aquecimento;lubrificação;N
-14261;pneu;desalinhamento;ajuste;N
-14262;rolamento;vibração;troca;N
-14263;correia;ruído;troca;N
-14264;motor;vibração;troca;N
-14270;rolete;ruído;lubrificação;N
-14271;motor;vazamento;troca;N
-14279;rolamento;folga;troca;N
-14280;sensor de presença;ruído;lubrificação;N
-14281;gaxeta;dano;ajuste;N
-14282;redutor;folga;troca;N
-14285;bornes do painel;mau contato;reaperto;N
-14286;bico de envase;vibração;troca;N
-14290;;parada sem causa aparente;inspeção;N
-14295;redutor;folga;troca;N
-14303;rolo;dano;ajuste;N
-14304;agitador;ruído;lubrificação;N
-14305;contator;desarme do disjuntor;troca;N
-14306;contator;mau contato;troca;N
-14307;bornes do painel;mau contato;reaperto;N
-14308;contator;desarme do disjuntor;troca;N
-14309;rolamento;vazamento;troca;N
-14314;impelidor;vibração;troca;N
-14315;sensor de etiqueta;vibração;troca;N
-14316;motor;vibração;troca;N
-14317;bornes do painel;não liga;reaperto;N
-14318;;alarme;inspeção;N
-14319;bomba de recirculação;vibração;troca;N
-14330;rolamento;vazamento;troca;N
-14331;cilindro pneumático;ruído;troca;N
-14340;sensor de nível;desalinhamento;ajuste;N
-14341;selo mecânico;ruído;lubrificação;N
-14342;rolamento;vibração;troca;N
-14345;;parada sem causa aparente;reset;N
-14346;bornes do painel;desarme do disjuntor;reaperto;N
-14352;;alarme;teste;N
-14354;agitador;vazamento;troca;N
-14355;cabeçote;vibração;troca;N
-14356;cilindro pneumático;folga;troca;N
-14362;bico de envase;folga;troca;N
-14363;motor;ruído;lubrificação;N
-14364;motor;vazamento;troca;N
-14370;selo mecânico;vibração;troca;N
-14371;ventilador;vazamento;troca;N
-14377;;falha intermitente;teste;N
-14381;agitador;ruído;lubrificação;N
-14382;motor;ruído;lubrificação;N
-14387;sensor de presença;ruído;troca;N
-14388;garra;folga;troca;N
-14389;bornes do painel;desarme do disjuntor;reaperto;S
-14390;cilindro hidráulico;desalinhamento;ajuste;N
-14391;bomba de alimentação;folga;troca;N
-14396;conexão elétrica;mau contato;reparo de conexão;N
-14401;;alarme;reset;N
-14402;garra;dano;ajuste;N
-14409;cabeçote;ruído;troca;N
-14414;motor;folga;troca;S
-14416;garra;vibração;troca;N
-14422;conexão elétrica;mau contato;reparo de conexão;N
-14427;ventilador;folga;troca;N
-14428;motor;ruído;troca;N
-14429;;alarme;teste;N
-14430;conexão elétrica;não liga;reparo de conexão;N
-14431;;parada sem causa aparente;reset;N
-14438;motor;ruído;troca;N
-14439;freio;ruído;troca;N
-14445;bico de envase;ruído;troca;N
-14446;sensor de temperatura;travamento;ajuste;N
-14447;acoplamento;vazamento;troca;N
-14454;contator;não liga;troca;S
-14463;bornes do painel;mau contato;reaperto;N
-14470;rolete;desalinhamento;ajuste;N
-14474;rolamento;ruído;troca;N
-14475;rolo;travamento;ajuste;N
-14482;;falha intermitente;inspeção;N
-14483;;falha intermitente;inspeção;N
-14484;;alarme;inspeção;N
-14491;conexão elétrica;não liga;reparo de conexão;N
-14492;motor;folga;troca;N
-14493;rolamento;dano;ajuste;N
-14499;;falha intermitente;inspeção;N
-14500;;parada sem causa aparente;inspeção;N
-14506;rolo;vibração;troca;N
-14507;sensor;vazamento;troca;N
-14512;acoplamento;travamento;ajuste;N
-14524;redutor;ruído;troca;N
-14529;redutor;vibração;troca;N
-14533;rolamento;folga;troca;N
-14534;motor;ruído;lubrificação;N
-14535;motor;ruído;lubrificação;N
-14536;conexão elétrica;mau contato;reparo de conexão;N
-14537;;parada sem causa aparente;teste;N
-14546;motor;vibração;troca;N
-14547;sensor de presença;vibração;troca;N
-14548;bico de envase;vazamento;troca;N
-14549;motor;desalinhamento;ajuste;N
-14554;;parada sem causa aparente;reset;N
-14555;pneu;vazamento;troca;N
-14556;motor;travamento;ajuste;N
-14557;bico de envase;travamento;ajuste;N
-14562;motor;aquecimento;lubrificação;N
-14563;válvula dosadora;ruído;lubrificação;N
-14571;rolamento;vibração;troca;N
-14578;válvula dosadora;dano;ajuste;N
-14580;bornes do painel;desarme do disjuntor;reaperto;N
-14586;;falha intermitente;inspeção;N
-14587;bico de envase;ruído;lubrificação;N
-14588;;parada sem causa aparente;reset;N
-14591;bornes do painel;não liga;reaperto;N
-14595;;falha intermitente;teste;N
-14596;;parada sem causa aparente;inspeção;N
-14602;cilindro pneumático;dano;ajuste;N
-14608;bornes do painel;não liga;reaperto;N
-14609;selo mecânico;travamento;ajuste;N
-14610;;alarme;reset;N
-14614;bornes do painel;mau contato;reaperto;N
-14615;cabeçote;dano;ajuste;N
-14616;selo mecânico;vibração;troca;N
-14617;válvula dosadora;vibração;troca;N
-14624;cabeçote;ruído;lubrificação;N
-14625;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-14631;;parada sem causa aparente;inspeção;N
-14632;;parada sem causa aparente;reset;N
-14638;impelidor;ruído;troca;N
-14645;bico de envase;dano;ajuste;N
-14646;cabeçote;aquecimento;lubrificação;N
-14647;respiro;desalinhamento;ajuste;N
-14655;redutor;ruído;troca;N
-14656;contator;não liga;troca;N
-14657;cilindro pneumático;vibração;troca;N
-14658;sensor de presença;aquecimento;lubrificação;N
-14659;motor;aquecimento;lubrificação;N
-14665;correia;folga;troca;N
-14676;selo mecânico;ruído;lubrificação;N
-14677;;parada sem causa aparente;reset;N
-14678;motor;folga;troca;N
-14679;contator;desarme do disjuntor;troca;N
-14680;impelidor;ruído;lubrificação;N
-14688;rolamento;dano;ajuste;N
-14689;rolamento;ruído;troca;N
-14690;filtro de ar;ruído;troca;N
-14692;pressostato;vazamento;troca;N
-14693;;alarme;reset;N
-14699;agitador;ruído;lubrificação;N
-14700;;falha intermitente;teste;N
-14701;conexão elétrica;não liga;reparo de conexão;N
-14709;acoplamento;folga;troca;N
-14710;;alarme;reset;N
-14712;agitador;ruído;lubrificação;N
-14714;;falha intermitente;inspeção;N
-14720;motor;desalinhamento;ajuste;N
-14721;;parada sem causa aparente;teste;N
-14726;sensor de nível;vazamento;troca;N
-14730;motor;travamento;ajuste;N
-14731;unidade compressora;vibração;troca;N
-14738;motor;ruído;troca;N
-14741;bico de envase;aquecimento;lubrificação;N
-14742;boca de visita;ruído;lubrificação;N
-14743;contator;mau contato;troca;N
-14744;válvula dosadora;vazamento;troca;N
-14750;válvula dosadora;vibração;troca;N
-14751;sensor de etiqueta;dano;ajuste;N
-14752;contator;mau contato;troca;N
-14753;;falha intermitente;inspeção;N
-14763;freio;dano;ajuste;N
-14768;motor;dano;ajuste;N
-14769;conexão elétrica;não liga;reparo de conexão;N
-14775;;alarme;reset;N
-14776;motor;ruído;troca;N
-14778;contator;não liga;troca;N
-14779;;falha intermitente;inspeção;N
-14785;ventilador;dano;ajuste;N
-14790;bico de envase;vazamento;troca;N
-14791;motor;ruído;lubrificação;N
-14792;;falha intermitente;teste;N
-14793;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-14797;acoplamento;vazamento;troca;N
-14799;válvula dosadora;ruído;lubrificação;N
-14804;bomba de alimentação;vibração;troca;N
-14805;;alarme;inspeção;N
-14806;;falha intermitente;inspeção;N
-14811;garfo;dano;ajuste;N
-14812;sensor de presença;ruído;lubrificação;N
-14819;bornes do painel;não liga;reaperto;N
-14820;agitador;ruído;lubrificação;N
-14828;motor;vibração;troca;N
-14833;selo mecânico;vazamento;troca;N
-14834;cabeçote;ruído;lubrificação;N
-14835;agitador;vazamento;troca;N
-14841;cilindro pneumático;ruído;lubrificação;N
-14842;selo mecânico;ruído;lubrificação;N
-14843;boca de visita;ruído;lubrificação;N
-14844;;alarme;inspeção;N
-14845;selo mecânico;travamento;ajuste;N
-14850;agitador;folga;troca;N
-14851;correia;ruído;lubrificação;N
-14852;acoplamento;ruído;troca;N
-14854;bornes do painel;não liga;reaperto;N
-14863;redutor;folga;troca;N
-14864;cilindro hidráulico;ruído;lubrificação;N
-14865;bornes do painel;não liga;reaperto;N
-14866;;parada sem causa aparente;teste;N
-14872;rolamento;ruído;lubrificação;N
-14873;;falha intermitente;inspeção;N
-14880;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-14881;bornes do painel;não liga;reaperto;N
-14882;boca de visita;vibração;troca;N
-14883;motor;folga;troca;N
-14889;conexão elétrica;mau contato;reparo de conexão;N
-14890;motor;vibração;troca;N
-14899;;parada sem causa aparente;reset;N
-14906;sensor de presença;ruído;troca;N
-14907;motor;desalinhamento;ajuste;N
-14910;acoplamento;ruído;troca;N
-14911;contator;mau contato;troca;N
-14928;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-14929;;falha intermitente;reset;N
-14930;bico de envase;dano;ajuste;N
-14934;motor;vazamento;troca;N
-14938;válvula dosadora;vibração;troca;N
-14939;;falha intermitente;teste;N
-14951;bornes do painel;desarme do disjuntor;reaperto;N
-14952;impelidor;ruído;lubrificação;N
-14953;válvula de fundo;vibração;troca;N
-14954;bornes do painel;não liga;reaperto;N
-14961;motor;ruído;troca;N
-14965;;falha intermitente;reset;N
-14966;;parada sem causa aparente;inspeção;N
-14974;;alarme;inspeção;N
-14979;válvula de controle;desalinhamento;ajuste;N
-14980;motor;ruído;troca;N
-14982;motor;desalinhamento;ajuste;N
-14989;rolo;dano;ajuste;N
-14990;motor;vibração;troca;N
-14996;válvula dosadora;vibração;troca;N
-14997;motor;dano;ajuste;N
-14998;correia;aquecimento;lubrificação;N
-15005;motor de passo;vibração;troca;N
-15006;selo mecânico;vazamento;troca;N
-15007;sensor de presença;desalinhamento;ajuste;N
-15013;bornes do painel;desarme do disjuntor;reaperto;N
-15014;agitador;folga;troca;N
-15020;bico de envase;dano;ajuste;N
-15021;cabeçote;vazamento;troca;N
-15022;sensor de etiqueta;desalinhamento;ajuste;N
-15023;freio;aquecimento;lubrificação;N
-15024;rolete;travamento;ajuste;N
-15029;;falha intermitente;reset;N
-15030;;alarme;reset;N
-15034;;falha intermitente;inspeção;N
-15035;selo mecânico;vibração;troca;N
-15039;bornes do painel;não liga;reaperto;N
-15040;válvula dosadora;ruído;lubrificação;N
-15041;sensor de presença;aquecimento;lubrificação;N
-15042;motor;ruído;lubrificação;N
-15043;acoplamento;ruído;lubrificação;N
-15044;bico de envase;folga;troca;N
-15045;bornes do painel;desarme do disjuntor;reaperto;N
-15051;motor;aquecimento;lubrificação;N
-15052;;alarme;reset;N
-15057;;falha intermitente;reset;N
-15062;cabeçote;folga;troca;N
-15063;acoplamento;aquecimento;lubrificação;N
-15070;sensor de temperatura;ruído;lubrificação;N
-15071;sensor de presença;vibração;troca;N
-15072;contator;mau contato;troca;N
-15073;;falha intermitente;inspeção;N
-15080;cilindro pneumático;aquecimento;lubrificação;N
-15081;válvula dosadora;folga;troca;N
-15082;motor de passo;ruído;lubrificação;N
-15083;bico de envase;aquecimento;lubrificação;N
-15088;contator;mau contato;troca;N
-15089;;parada sem causa aparente;teste;N
-15090;motor;ruído;troca;N
-15091;bico de envase;ruído;lubrificação;N
-15098;;alarme;inspeção;N
-15099;bornes do painel;não liga;reaperto;N
-15100;bico de envase;vibração;troca;N
-15101;acoplamento;ruído;troca;N
-15109;selo mecânico;ruído;lubrificação;N
-15110;bornes do painel;desarme do disjuntor;reaperto;N
-15119;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-15120;bornes do painel;não liga;reaperto;N
-15121;selo mecânico;vibração;troca;N
-15132;;falha intermitente;reset;N
-15138;motor;vazamento;troca;N
-15139;válvula de segurança;vibração;troca;N
-15140;selo mecânico;ruído;troca;N
-15145;sensor;travamento;ajuste;N
-15146;sensor de etiqueta;vazamento;troca;N
-15152;;falha intermitente;reset;N
-15156;rolamento;folga;troca;N
-15165;conexão elétrica;mau contato;reparo de conexão;N
-15168;cilindro pneumático;ruído;lubrificação;N
-15172;pressostato;vibração;troca;N
-15173;motor;aquecimento;lubrificação;N
-15174;redutor;desalinhamento;ajuste;N
-15175;correia;ruído;troca;N
-15182;;parada sem causa aparente;inspeção;N
-15183;;falha intermitente;reset;N
-15187;cilindro pneumático;vibração;troca;N
-15188;;parada sem causa aparente;reset;N
-15189;acoplamento;ruído;lubrificação;N
-15198;cabeçote;ruído;troca;N
-15199;bornes do painel;mau contato;reaperto;N
-15200;cabeçote;ruído;troca;N
-15201;válvula de alívio;vazamento;troca;N
-15206;;parada sem causa aparente;teste;N
-15210;rolamento;folga;troca;N
-15218;motor;vibração;troca;N
-15219;rolete;dano;ajuste;N
-15224;cilindro pneumático;ruído;lubrificação;N
-15225;;parada sem causa aparente;reset;N
-15226;bomba de recirculação;vibração;troca;N
-15237;válvula dosadora;vibração;troca;N
-15238;válvula dosadora;desalinhamento;ajuste;N
-15239;;alarme;inspeção;N
-15240;filtro de ar;ruído;lubrificação;N
-15241;;falha intermitente;teste;N
-15244;;alarme;inspeção;N
-15245;impelidor;ruído;lubrificação;N
-15246;pneu;ruído;lubrificação;N
-15247;filtro de ar;vazamento;troca;N
-15253;;alarme;inspeção;N
-15254;redutor;ruído;troca;N
-15259;válvula de fundo;vazamento;troca;N
-15269;;parada sem causa aparente;inspeção;N
-15270;redutor;vibração;troca;N
-15271;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-15276;bico de envase;vibração;troca;N
-15280;unidade compressora;ruído;troca;N
-15281;válvula dosadora;folga;troca;N
-15282;acoplamento;vibração;troca;N
-15287;;alarme;reset;N
-15288;sensor de etiqueta;aquecimento;lubrificação;N
-15289;válvula de alívio;ruído;troca;N
-15297;bico de envase;travamento;ajuste;N
-15298;válvula dosadora;vazamento;troca;N
-15305;válvula dosadora;ruído;troca;N
-15306;motor;dano;ajuste;N
-15307;;falha intermitente;teste;N
-15308;válvula dosadora;ruído;lubrificação;N
-15309;válvula de alívio;vazamento;troca;N
-15310;cilindro pneumático;ruído;lubrificação;N
-15317;válvula dosadora;vibração;troca;N
-15335;conexão elétrica;não liga;reparo de conexão;N
-15336;redutor;ruído;troca;N
-15339;motor;folga;troca;N
-15340;motor;aquecimento;lubrificação;S
-15341;válvula de fundo;ruído;troca;N
-15353;cilindro pneumático;ruído;troca;N
-15354;freio;ruído;lubrificação;N
-15355;contator;não liga;troca;N
-15356;cilindro pneumático;vibração;troca;N
-15361;conexão elétrica;não liga;reparo de conexão;N
-15367;conexão elétrica;mau contato;reparo de conexão;N
-15368;contator;não liga;troca;N
-15371;contator;não liga;troca;N
-15372;conexão elétrica;não liga;reparo de conexão;N
-15373;rolamento;vazamento;troca;N
-15382;selo mecânico;vibração;troca;N
-15385;;parada sem causa aparente;inspeção;N
-15386;bornes do painel;não liga;reaperto;N
-15388;;falha intermitente;teste;N
-15393;contator;mau contato;troca;N
-15394;conexão elétrica;desarme do disjuntor;reparo de conexão;N
-15396;motor;vibração;troca;N
-15400;redutor;ruído;troca;N
-15401;válvula dosadora;vazamento;troca;N
-15402;bico de envase;vazamento;troca;N
-15408;bornes do painel;não liga;reaperto;N
-15409;sensor de presença;desalinhamento;ajuste;N
-15410;impelidor;vazamento;troca;N
+14009;contator;não liga;troca;N
+14010;garra;vazamento;troca;N
+14019;conexão elétrica;mau contato;reparo de conexão;S
+14027;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+14030;contator;desarme do disjuntor;troca;N
+14031;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+14045;redutor;ruído;troca;N
+14046;correia;folga;troca;N
+14047;contator;não liga;troca;N
+14048;rolamento;vibração;troca;N
+14049;motor;folga;troca;N
+14054;agitador;folga;troca;N
+14060;redutor;travamento;ajuste;N
+14061;motor de passo;vibração;troca;N
+14062;contator;não liga;troca;N
+14063;contator;não liga;troca;N
+14065;rolamento;travamento;ajuste;N
+14066;contator;não liga;troca;N
+14067;;falha intermitente;teste;N
+14068;bornes do painel;não liga;reaperto;N
+14076;cabeçote;vazamento;troca;N
+14077;sensor de etiqueta;desalinhamento;ajuste;N
+14078;válvula de segurança;ruído;lubrificação;N
+14079;cilindro pneumático;dano;ajuste;S
+14083;conexão elétrica;não liga;reparo de conexão;N
+14084;bornes do painel;desarme do disjuntor;reaperto;N
+14085;cilindro pneumático;folga;troca;N
+14086;filtro de ar;travamento;ajuste;N
+14097;correia;vazamento;troca;N
+14098;rolamento;vibração;troca;N
+14099;sensor de presença;aquecimento;lubrificação;N
+14105;bornes do painel;não liga;reaperto;N
+14107;;falha intermitente;inspeção;N
+14108;correia;ruído;lubrificação;N
+14114;correia;aquecimento;lubrificação;S
+14115;;falha intermitente;teste;N
+14116;redutor;dano;ajuste;N
+14119;cabeçote;folga;troca;N
+14120;;parada sem causa aparente;teste;N
+14121;agitador;ruído;lubrificação;S
+14122;válvula de controle;dano;ajuste;N
+14123;bornes do painel;desarme do disjuntor;reaperto;N
+14131;;falha intermitente;inspeção;N
+14132;correia;folga;troca;N
+14138;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+14139;cilindro pneumático;travamento;ajuste;N
+14149;conexão elétrica;mau contato;reparo de conexão;N
+14150;;falha intermitente;teste;N
+14151;motor;dano;ajuste;N
+14152;motor;ruído;troca;N
+14156;cilindro pneumático;ruído;lubrificação;N
+14166;agitador;vibração;troca;N
+14167;bornes do painel;desarme do disjuntor;reaperto;N
+14172;válvula dosadora;ruído;lubrificação;N
+14173;motor;ruído;lubrificação;N
+14176;cilindro pneumático;ruído;lubrificação;N
+14177;válvula de alívio;folga;troca;N
+14178;bico de envase;ruído;troca;N
+14179;gaxeta;travamento;ajuste;N
+14180;respiro;folga;troca;N
+14187;motor;vibração;troca;N
+14188;rolamento;folga;troca;N
+14193;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+14200;agitador;dano;ajuste;N
+14201;bornes do painel;não liga;reaperto;S
+14202;acoplamento;ruído;lubrificação;N
+14203;bornes do painel;mau contato;reaperto;N
+14211;;falha intermitente;teste;N
+14218;motor de passo;ruído;lubrificação;N
+14219;;falha intermitente;inspeção;N
+14220;acoplamento;aquecimento;lubrificação;N
+14221;sensor de presença;travamento;ajuste;N
+14226;cabeçote;ruído;lubrificação;N
+14228;impelidor;ruído;lubrificação;N
+14229;contator;mau contato;troca;N
+14230;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+14231;contator;desarme do disjuntor;troca;N
+14238;contator;não liga;troca;N
+14239;acoplamento;ruído;lubrificação;N
+14240;;parada sem causa aparente;inspeção;N
+14250;bornes do painel;não liga;reaperto;N
+14251;garfo;dano;ajuste;N
+14252;bornes do painel;não liga;reaperto;N
+14253;selo mecânico;folga;troca;N
+14254;conexão elétrica;não liga;reparo de conexão;N
+14265;filtro de ar;vazamento;troca;N
+14271;;falha intermitente;teste;N
+14280;sensor de presença;vibração;troca;N
+14281;;falha intermitente;inspeção;N
+14284;selo mecânico;vibração;troca;N
+14288;garra;folga;troca;N
+14292;cilindro pneumático;folga;troca;N
+14304;bornes do painel;não liga;reaperto;N
+14305;garra;dano;ajuste;N
+14316;selo mecânico;desalinhamento;ajuste;N
+14317;unidade compressora;vazamento;troca;S
+14326;bico de envase;dano;ajuste;N
+14327;cilindro pneumático;ruído;lubrificação;N
+14330;acoplamento;vazamento;troca;N
+14331;cilindro pneumático;dano;ajuste;N
+14343;bateria;dano;ajuste;N
+14344;;parada sem causa aparente;reset;N
+14345;;falha intermitente;reset;N
+14346;queimador;vazamento;troca;N
+14347;rolamento;ruído;lubrificação;N
+14353;válvula dosadora;vibração;troca;N
+14354;contator;mau contato;troca;N
+14355;contator;desarme do disjuntor;troca;N
+14356;;alarme;inspeção;N
+14362;garra;ruído;lubrificação;N
+14363;;alarme;inspeção;N
+14364;motor;dano;ajuste;N
+14365;motor;vazamento;troca;N
+14369;selo mecânico;vazamento;troca;S
+14370;selo mecânico;vazamento;troca;N
+14375;impelidor;ruído;lubrificação;N
+14380;motor;vibração;troca;S
+14381;bico de envase;ruído;troca;N
+14392;agitador;ruído;lubrificação;N
+14393;sensor de presença;aquecimento;lubrificação;N
+14394;boca de visita;folga;troca;N
+14395;sensor;vazamento;troca;N
+14400;;parada sem causa aparente;reset;N
+14402;bornes do painel;mau contato;reaperto;N
+14408;conexão elétrica;mau contato;reparo de conexão;N
+14409;bico de envase;vibração;troca;N
+14410;sensor de etiqueta;desalinhamento;ajuste;N
+14415;garra;folga;troca;N
+14416;válvula dosadora;vibração;troca;N
+14427;;alarme;reset;N
+14428;boia;folga;troca;N
+14429;cilindro pneumático;folga;troca;N
+14444;redutor;desalinhamento;ajuste;S
+14445;selo mecânico;ruído;lubrificação;S
+14446;contator;desarme do disjuntor;troca;N
+14447;;parada sem causa aparente;reset;N
+14448;rolamento;ruído;lubrificação;N
+14449;redutor;dano;ajuste;N
+14450;válvula dosadora;folga;troca;N
+14451;motor;folga;troca;N
+14461;bornes do painel;desarme do disjuntor;reaperto;N
+14468;cilindro hidráulico;ruído;lubrificação;N
+14469;contator;não liga;troca;N
+14470;acoplamento;dano;ajuste;N
+14471;sensor de nível;travamento;ajuste;N
+14472;motor;ruído;lubrificação;N
+14473;conexão elétrica;não liga;reparo de conexão;N
+14474;;falha intermitente;inspeção;N
+14475;rolamento;folga;troca;N
+14476;;alarme;reset;S
+14482;motor;ruído;troca;N
+14483;redutor;travamento;ajuste;N
+14485;impelidor;vibração;troca;N
+14486;selo mecânico;travamento;ajuste;N
+14487;contator;mau contato;troca;N
+14502;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+14503;cabeçote;vazamento;troca;N
+14504;motor;ruído;troca;S
+14512;boca de visita;ruído;lubrificação;N
+14513;selo mecânico;ruído;troca;N
+14514;selo mecânico;desalinhamento;ajuste;N
+14519;redutor;vazamento;troca;N
+14524;bico de envase;vazamento;troca;N
+14525;;alarme;teste;N
+14529;agitador;vazamento;troca;N
+14536;sensor de presença;vibração;troca;N
+14545;sensor de presença;ruído;lubrificação;N
+14546;válvula de fundo;ruído;troca;N
+14547;;parada sem causa aparente;inspeção;N
+14548;rolo;aquecimento;lubrificação;N
+14556;redutor;vibração;troca;N
+14557;motor;aquecimento;lubrificação;N
+14558;bornes do painel;desarme do disjuntor;reaperto;N
+14559;selo mecânico;dano;ajuste;N
+14566;redutor;ruído;troca;N
+14573;redutor;ruído;troca;N
+14574;rolamento;ruído;lubrificação;N
+14577;redutor;dano;ajuste;N
+14578;cilindro pneumático;ruído;lubrificação;N
+14579;válvula de controle;dano;ajuste;N
+14580;;falha intermitente;teste;N
+14581;redutor;folga;troca;N
+14585;motor;folga;troca;N
+14586;rolete;dano;ajuste;N
+14587;conexão elétrica;não liga;reparo de conexão;N
+14588;motor;folga;troca;N
+14589;contator;desarme do disjuntor;troca;N
+14590;bornes do painel;não liga;reaperto;N
+14591;;parada sem causa aparente;teste;N
+14602;;falha intermitente;teste;N
+14603;;falha intermitente;inspeção;N
+14607;sensor de etiqueta;vazamento;troca;N
+14608;;parada sem causa aparente;teste;N
+14609;acoplamento;folga;troca;N
+14610;motor de passo;folga;troca;N
+14611;sensor de presença;ruído;troca;N
+14612;cilindro pneumático;travamento;ajuste;N
+14619;sensor de nível;ruído;troca;N
+14620;bornes do painel;não liga;reaperto;N
+14621;;alarme;inspeção;S
+14622;conexão elétrica;mau contato;reparo de conexão;N
+14623;;alarme;reset;S
+14626;cilindro pneumático;travamento;ajuste;N
+14627;cilindro hidráulico;ruído;lubrificação;N
+14628;acoplamento;vazamento;troca;N
+14629;motor;folga;troca;N
+14633;sensor de nível;vazamento;troca;N
+14634;conexão elétrica;não liga;reparo de conexão;N
+14635;cabeçote;folga;troca;N
+14641;freio;folga;troca;N
+14642;rolete;vibração;troca;N
+14656;;falha intermitente;teste;N
+14657;cilindro pneumático;ruído;lubrificação;N
+14658;motor;ruído;troca;N
+14659;conexão elétrica;mau contato;reparo de conexão;N
+14660;rolamento;folga;troca;N
+14666;rolamento;folga;troca;N
+14667;agitador;ruído;lubrificação;N
+14668;selo mecânico;desalinhamento;ajuste;N
+14669;bornes do painel;mau contato;reaperto;N
+14687;;falha intermitente;inspeção;N
+14688;impelidor;ruído;troca;N
+14689;conexão elétrica;não liga;reparo de conexão;N
+14690;boca de visita;folga;troca;N
+14692;contator;desarme do disjuntor;troca;N
+14693;motor;ruído;lubrificação;N
+14694;válvula dosadora;folga;troca;N
+14695;;alarme;teste;N
+14696;acoplamento;travamento;ajuste;N
+14702;;alarme;reset;S
+14721;motor;aquecimento;lubrificação;N
+14725;correia;ruído;troca;N
+14733;válvula dosadora;ruído;lubrificação;N
+14734;acoplamento;vazamento;troca;N
+14737;bornes do painel;desarme do disjuntor;reaperto;N
+14738;conexão elétrica;mau contato;reparo de conexão;N
+14744;;falha intermitente;inspeção;N
+14754;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+14755;;alarme;inspeção;N
+14760;bornes do painel;mau contato;reaperto;N
+14765;;falha intermitente;teste;N
+14766;cilindro pneumático;ruído;lubrificação;N
+14768;agitador;vibração;troca;N
+14778;conexão elétrica;não liga;reparo de conexão;N
+14779;bico de envase;folga;troca;N
+14784;correia;ruído;troca;N
+14785;acoplamento;travamento;ajuste;N
+14786;bornes do painel;desarme do disjuntor;reaperto;N
+14787;conexão elétrica;não liga;reparo de conexão;N
+14788;motor;aquecimento;lubrificação;N
+14789;acoplamento;aquecimento;lubrificação;N
+14790;;alarme;reset;N
+14799;;falha intermitente;reset;N
+14800;motor;vazamento;troca;N
+14801;válvula dosadora;ruído;lubrificação;N
+14802;selo mecânico;folga;troca;N
+14810;cilindro hidráulico;ruído;lubrificação;N
+14811;;alarme;inspeção;N
+14812;gaxeta;vibração;troca;N
+14818;impelidor;ruído;troca;N
+14821;rolamento;travamento;ajuste;N
+14822;redutor;travamento;ajuste;N
+14823;bornes do painel;desarme do disjuntor;reaperto;N
+14828;sensor de presença;vibração;troca;N
+14829;válvula de controle;travamento;ajuste;N
+14835;bico de envase;vazamento;troca;N
+14850;válvula de alívio;vibração;troca;N
+14851;selo mecânico;vazamento;troca;N
+14857;sensor de presença;vazamento;troca;N
+14858;;parada sem causa aparente;teste;N
+14859;;alarme;inspeção;N
+14860;sensor de presença;folga;troca;N
+14861;;alarme;inspeção;N
+14862;conexão elétrica;mau contato;reparo de conexão;N
+14863;bornes do painel;mau contato;reaperto;N
+14864;bico de envase;folga;troca;N
+14871;;alarme;inspeção;N
+14872;queimador;travamento;ajuste;N
+14873;contator;não liga;troca;N
+14880;;falha intermitente;reset;N
+14881;rolo;vazamento;troca;N
+14882;válvula de fundo;vibração;troca;N
+14891;motor;ruído;troca;N
+14892;queimador;vibração;troca;N
+14899;contator;desarme do disjuntor;troca;N
+14900;bornes do painel;não liga;reaperto;N
+14901;motor;vazamento;troca;N
+14902;bornes do painel;mau contato;reaperto;N
+14918;selo mecânico;vazamento;troca;N
+14919;agitador;ruído;troca;N
+14920;válvula dosadora;desalinhamento;ajuste;N
+14921;;alarme;reset;N
+14922;motor;vazamento;troca;N
+14930;impelidor;desalinhamento;ajuste;N
+14931;;alarme;inspeção;N
+14932;pressostato;aquecimento;lubrificação;N
+14935;sensor de presença;ruído;lubrificação;N
+14936;sensor de etiqueta;ruído;lubrificação;N
+14937;sensor de temperatura;folga;troca;N
+14938;bornes do painel;desarme do disjuntor;reaperto;N
+14939;bomba de alimentação;ruído;lubrificação;N
+14947;bico de envase;vibração;troca;N
+14948;sensor de presença;vazamento;troca;N
+14949;rolamento;travamento;ajuste;N
+14960;redutor;folga;troca;N
+14961;;alarme;inspeção;N
+14965;contator;não liga;troca;N
+14966;agitador;vazamento;troca;N
+14967;contator;mau contato;troca;N
+14974;contator;mau contato;troca;N
+14975;agitador;folga;troca;N
+14980;válvula dosadora;ruído;troca;N
+14982;cilindro pneumático;ruído;troca;N
+14989;impelidor;folga;troca;N
+14990;motor;travamento;ajuste;N
+14991;redutor;vibração;troca;N
+14992;;alarme;inspeção;N
+15009;bomba de alimentação;desalinhamento;ajuste;N
+15010;cabeçote;ruído;lubrificação;N
+15011;cabeçote;vazamento;troca;N
+15017;cilindro pneumático;vibração;troca;N
+15018;respiro;ruído;lubrificação;N
+15023;;alarme;inspeção;N
+15024;sensor de presença;vazamento;troca;N
+15025;unidade compressora;folga;troca;N
+15026;motor;aquecimento;lubrificação;N
+15027;acoplamento;ruído;troca;N
+15031;motor;ruído;lubrificação;N
+15032;redutor;ruído;troca;N
+15036;;parada sem causa aparente;teste;N
+15037;selo mecânico;travamento;ajuste;N
+15038;motor;ruído;lubrificação;N
+15039;sensor de presença;ruído;troca;N
+15040;motor;ruído;lubrificação;N
+15050;sensor de presença;vibração;troca;N
+15051;redutor;ruído;troca;N
+15052;contator;desarme do disjuntor;troca;N
+15053;bico de envase;vazamento;troca;N
+15064;;parada sem causa aparente;inspeção;N
+15070;respiro;vibração;troca;N
+15071;;falha intermitente;inspeção;S
+15072;selo mecânico;ruído;lubrificação;N
+15073;rolamento;ruído;troca;N
+15074;;alarme;teste;N
+15075;bornes do painel;desarme do disjuntor;reaperto;N
+15076;válvula dosadora;dano;ajuste;N
+15077;;falha intermitente;teste;N
+15078;sensor de presença;folga;troca;N
+15079;sensor de presença;ruído;lubrificação;N
+15084;redutor;ruído;troca;N
+15085;contator;desarme do disjuntor;troca;N
+15086;sensor de presença;ruído;lubrificação;N
+15087;contator;mau contato;troca;S
+15088;bico de envase;ruído;lubrificação;N
+15089;cilindro pneumático;ruído;troca;N
+15096;impelidor;ruído;lubrificação;N
+15097;;parada sem causa aparente;reset;N
+15098;contator;desarme do disjuntor;troca;N
+15099;agitador;aquecimento;lubrificação;N
+15115;rolamento;vibração;troca;N
+15116;conexão elétrica;não liga;reparo de conexão;N
+15119;motor;vibração;troca;N
+15120;bico de envase;ruído;troca;N
+15121;impelidor;desalinhamento;ajuste;N
+15130;cilindro pneumático;dano;ajuste;N
+15131;motor;aquecimento;lubrificação;N
+15132;válvula de controle;ruído;troca;N
+15138;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+15143;motor;travamento;ajuste;N
+15144;correia;desalinhamento;ajuste;N
+15150;gaxeta;dano;ajuste;N
+15151;bomba de alimentação;folga;troca;N
+15152;cabeçote;vazamento;troca;N
+15156;motor;ruído;lubrificação;N
+15166;respiro;vazamento;troca;N
+15167;conexão elétrica;não liga;reparo de conexão;N
+15172;motor;folga;troca;N
+15173;sensor de presença;travamento;ajuste;N
+15174;sensor de presença;vazamento;troca;N
+15175;;alarme;teste;N
+15182;motor;aquecimento;lubrificação;N
+15186;motor de passo;ruído;troca;N
+15187;motor;vibração;troca;S
+15188;contator;desarme do disjuntor;troca;N
+15195;rolamento;vibração;troca;N
+15196;motor;desalinhamento;ajuste;N
+15201;rolamento;vazamento;troca;N
+15202;cilindro pneumático;vibração;troca;N
+15203;motor;ruído;troca;N
+15204;selo mecânico;folga;troca;N
+15215;unidade compressora;ruído;troca;N
+15216;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+15217;motor;vazamento;troca;N
+15222;bornes do painel;desarme do disjuntor;reaperto;N
+15223;válvula dosadora;ruído;troca;N
+15232;;alarme;reset;N
+15233;sensor de nível;ruído;troca;N
+15234;selo mecânico;vibração;troca;N
+15235;contator;desarme do disjuntor;troca;N
+15236;rolo;dano;ajuste;N
+15241;sensor de presença;vazamento;troca;N
+15242;motor;vazamento;troca;N
+15243;selo mecânico;vibração;troca;N
+15249;filtro de ar;vazamento;troca;N
+15250;respiro;ruído;troca;N
+15251;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+15252;sensor de presença;folga;troca;N
+15253;rolamento;vibração;troca;N
+15262;;falha intermitente;teste;N
+15263;rolamento;desalinhamento;ajuste;N
+15264;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+15265;sensor de presença;travamento;ajuste;N
+15266;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+15272;redutor;aquecimento;lubrificação;N
+15273;correia;desalinhamento;ajuste;N
+15274;sensor de nível;vibração;troca;N
+15279;boca de visita;ruído;troca;S
+15280;sensor de temperatura;vazamento;troca;N
+15281;bico de envase;dano;ajuste;N
+15282;selo mecânico;ruído;troca;N
+15286;selo mecânico;dano;ajuste;N
+15291;válvula de fundo;vibração;troca;N
+15292;conexão elétrica;não liga;reparo de conexão;N
+15293;;falha intermitente;inspeção;N
+15294;cilindro pneumático;ruído;troca;N
+15314;rolamento;vazamento;troca;N
+15315;impelidor;vibração;troca;N
+15325;;parada sem causa aparente;inspeção;N
+15326;conexão elétrica;desarme do disjuntor;reparo de conexão;N
+15337;rolete;travamento;ajuste;N
+15338;válvula dosadora;ruído;lubrificação;N
+15339;;falha intermitente;teste;N
+15340;sensor de etiqueta;travamento;ajuste;N
+15341;sensor de nível;dano;ajuste;N
+15342;bico de envase;travamento;ajuste;N
+15343;contator;não liga;troca;N
+15348;rolamento;vazamento;troca;N
+15356;bornes do painel;mau contato;reaperto;S
+15366;motor;folga;troca;N
+15367;sensor de temperatura;desalinhamento;ajuste;N
+15368;bico de envase;desalinhamento;ajuste;N
+15371;rolamento;desalinhamento;ajuste;N
+15372;;alarme;teste;N
+15382;bico de envase;ruído;troca;N
+15383;;alarme;inspeção;N
+15384;válvula dosadora;ruído;lubrificação;N
+15385;motor de passo;ruído;troca;N
+15388;conexão elétrica;desarme do disjuntor;reparo de conexão;S
+15389;bornes do painel;não liga;reaperto;N
+15390;rolete;ruído;lubrificação;N
+15397;sensor de presença;ruído;troca;N
+15401;selo mecânico;folga;troca;N
+15402;bico de envase;folga;troca;N
+15403;selo mecânico;vibração;troca;N

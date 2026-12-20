@@ -20,6 +20,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+# Funciona rodando "python src/gerar_dados.py" (pasta src no caminho) ou "python -m src.gerar_dados"
+try:
+    from src import calendario
+except ModuleNotFoundError:
+    import calendario
+
 # ===========================================================================
 # 1. CONFIGURAÇÕES GERAIS
 # ===========================================================================
@@ -37,6 +43,8 @@ DATA_INICIO = pd.Timestamp("2024-12-16 00:00")
 DATA_CORTE = pd.Timestamp("2026-12-14 00:00")
 UMA_HORA = pd.Timedelta(hours=1)
 HORAS_PERIODO = (DATA_CORTE - DATA_INICIO) / UMA_HORA  # 17.472 horas corridas
+# A planta só opera de segunda a sábado, das 06:00 às 22:00 (src/calendario.py)
+HORAS_OPERACAO_PERIODO = calendario.horas_de_operacao_entre(DATA_INICIO, DATA_CORTE)  # 104 x 96 = 9.984 h
 
 # Formato dos CSVs no padrão do Excel em português:
 # ponto e vírgula separando colunas e vírgula como separador decimal.
@@ -53,7 +61,7 @@ FORMATO_CSV = {
 COLUNAS_OS = [
     "numero_os", "tag", "tipo", "id_plano", "prioridade", "especialidade", "descricao",
     "data_abertura", "data_programada", "data_inicio", "data_fim",
-    "horas_estimadas", "horas_reais", "status", "parada_equipamento",
+    "horas_estimadas", "horas_reais", "executantes", "status", "parada_equipamento",
     "tempo_parado_h", "causa_falha", "custo_material",
 ]
 
@@ -95,7 +103,8 @@ LISTA_EQUIPAMENTOS = [
 ]
 
 # Parâmetros "verdadeiros" de cada tipo de equipamento.
-#   mtbf_h: tempo médio entre falhas, em horas corridas (24 h por dia)
+#   mtbf_h: tempo médio entre falhas, escrito em horas corridas (24 h x 7 dias).
+#           O sorteio usa o valor convertido para horas de operação (ver mtbf_operacao).
 #   reparo_mediana_h: metade dos reparos dura menos que isso
 #   apelido: como o técnico chama o equipamento na descrição da OS
 PARAMETROS_TIPO = {
@@ -112,6 +121,17 @@ PARAMETROS_TIPO = {
     "empilhadeira": {"mtbf_h": 2000, "reparo_mediana_h": 3.0, "apelido": "empilhadeira"},
     "paletizadora": {"mtbf_h": 1200, "reparo_mediana_h": 3.0, "apelido": "paletizadora"},
 }
+
+# Decisão D2 (2026-12-20): a planta opera 96 das 168 h da semana. O MTBF passa a ser
+# contado em horas de operação, então o parâmetro é multiplicado por 96/168. Assim o
+# número de falhas por semana continua parecido com o da versão anterior.
+FATOR_OPERACAO = calendario.HORAS_POR_SEMANA / 168
+
+
+def mtbf_operacao(tipo):
+    """MTBF do tipo, em horas de operação (o valor que o sorteio usa)."""
+    return round(PARAMETROS_TIPO[tipo]["mtbf_h"] * FATOR_OPERACAO, 1)
+
 
 # Espalhamento do tempo de reparo (lognormal). Com 0,8 a maioria dos
 # reparos é curta e alguns poucos são bem longos.
@@ -321,6 +341,23 @@ def baguncar_texto(texto, rng):
     return texto
 
 
+def no_horario(momento):
+    """Leva o momento para dentro do horário da planta (se cair à noite ou no domingo)."""
+    return calendario.proximo_horario_de_operacao(momento).floor("min")
+
+
+def terminar(inicio, horas_de_trabalho):
+    """Fim de um trabalho planejado: ele para à noite e no domingo, como os turnos."""
+    return calendario.avancar_horas_de_operacao(inicio, horas_de_trabalho).floor("min")
+
+
+def dia_util(vencimento):
+    """Vencimento no domingo passa para segunda (a planta não trabalha no domingo)."""
+    if vencimento.weekday() == 6:
+        return vencimento + pd.Timedelta(days=1)
+    return vencimento
+
+
 def status_no_corte(inicio, fim, programada, rng):
     """Define o status da OS olhando a 'foto' tirada na DATA_CORTE.
 
@@ -504,11 +541,11 @@ def os_periodica(plano, tipo_os, abertura, programada, rng):
         dias = int(rng.integers(-2, 1))
     else:
         dias = int(rng.integers(1, 16))
-    inicio = (programada + pd.Timedelta(days=dias) + horas(rng.uniform(0, 8))).floor("min")
+    inicio = no_horario(programada + pd.Timedelta(days=dias) + horas(rng.uniform(0, 8)))
     inicio = max(inicio, abertura)
 
     horas_reais = round(plano.horas_estimadas * rng.uniform(0.8, 1.3), 2)
-    fim = (inicio + horas(horas_reais)).floor("min")
+    fim = terminar(inicio, horas_reais)   # 1 técnico: duração = homem-hora
 
     # Tarefas longas exigem parar o equipamento
     parada = "S" if plano.horas_estimadas >= HORAS_PARA_PARAR else "N"
@@ -534,6 +571,7 @@ def os_periodica(plano, tipo_os, abertura, programada, rng):
         "data_fim": fim,
         "horas_estimadas": plano.horas_estimadas,
         "horas_reais": horas_reais,
+        "executantes": 1,
         "parada_equipamento": parada,
         "tempo_parado_h": tempo_parado,
         "causa_falha": None,
@@ -554,7 +592,7 @@ def gerar_os_periodicas(planos, tipo_os, rng):
         # A OS é aberta 7 dias antes do vencimento; só entra se abriu antes do corte
         while vencimento < DATA_CORTE + pd.Timedelta(days=7):
             abertura = max(vencimento - pd.Timedelta(days=7), DATA_INICIO)
-            lista.append(os_periodica(plano, tipo_os, abertura, vencimento, rng))
+            lista.append(os_periodica(plano, tipo_os, abertura, dia_util(vencimento), rng))
             vencimento = vencimento + periodo
     return lista
 
@@ -589,14 +627,16 @@ def os_falha(eq, momento, parado_h, rng):
         "data_fim": fim,
         "horas_estimadas": horas_estimadas,
         "horas_reais": horas_reais,
+        "executantes": n_tecnicos,
         "parada_equipamento": "S",
         "tempo_parado_h": round((fim - abertura) / UMA_HORA, 2),
         "causa_falha": causa,
         "custo_material": round(rng.lognormal(np.log(400), 0.9), 2),
     }
     status = status_no_corte(inicio, fim, abertura, rng)
-    # Tempo parado "verdadeiro", contado só até a data de corte (vai para o gabarito)
-    parado_ate_corte = (min(fim, DATA_CORTE) - abertura) / UMA_HORA
+    # Tempo parado "verdadeiro", contado só até a data de corte (vai para o gabarito).
+    # Decisão D3: nos indicadores conta só a parte dentro do horário de operação.
+    parado_ate_corte = calendario.horas_de_operacao_entre(abertura, min(fim, DATA_CORTE))
     return aplicar_status(os_dict, status), parado_ate_corte
 
 
@@ -604,23 +644,28 @@ def gerar_corretivas_com_parada(equipamentos, rng):
     """Sorteia as falhas de cada equipamento ao longo do período.
 
     Depois de cada reparo, o tempo até a próxima falha é sorteado por uma
-    distribuição exponencial com média = MTBF do tipo. A duração do reparo
-    é sorteada por uma lognormal.
+    distribuição exponencial com média = MTBF do tipo, em HORAS DE OPERAÇÃO:
+    a planta parada (noite e domingo) não desgasta o equipamento. O relógio
+    de operação (src/calendario.py) converte isso em dia e hora.
+    A duração do reparo é sorteada por uma lognormal, em horas de relógio:
+    uma emergência pode atravessar a noite.
     """
     lista_os = []
     falhas = []
     for eq in equipamentos.itertuples():
         parametros = PARAMETROS_TIPO[eq.tipo]
-        momento = DATA_INICIO
+        relogio = calendario.relogio_de_operacao(DATA_INICIO)
         while True:
-            momento = momento + horas(rng.exponential(parametros["mtbf_h"]))
+            relogio = relogio + rng.exponential(mtbf_operacao(eq.tipo))
+            momento = calendario.momento_do_relogio(relogio)
             if momento >= DATA_CORTE:
                 break
             parado_h = rng.lognormal(np.log(parametros["reparo_mediana_h"]), SIGMA_REPARO)
             os_dict, parado_ate_corte = os_falha(eq, momento, parado_h, rng)
             lista_os.append(os_dict)
             falhas.append({"tag": eq.tag, "tipo": eq.tipo, "parado_ate_corte_h": parado_ate_corte})
-            momento = momento + horas(parado_h)  # equipamento volta a operar
+            # O equipamento volta a operar depois do reparo; o relógio segue dali
+            relogio = calendario.relogio_de_operacao(momento + horas(parado_h))
     return lista_os, falhas
 
 
@@ -631,10 +676,10 @@ def os_sem_parada(eq, momento, rng):
     prioridade = escolher_com_peso(prioridades, pesos, rng)
 
     espera_dias = rng.exponential(ESPERA_MEDIA_DIAS[prioridade])
-    programada = (abertura + pd.Timedelta(days=espera_dias)).ceil("h")
-    inicio = (programada + horas(rng.uniform(0, 4))).floor("min")
+    programada = no_horario((abertura + pd.Timedelta(days=espera_dias)).ceil("h"))
+    inicio = no_horario(programada + horas(rng.uniform(0, 4)))
     duracao = rng.lognormal(np.log(4.0), 0.6)
-    fim = (inicio + horas(duracao)).floor("min")
+    fim = terminar(inicio, duracao)
     n_tecnicos = escolher_com_peso([1, 2], [0.5, 0.5], rng)
     horas_reais = round(duracao * n_tecnicos, 2)
 
@@ -654,6 +699,7 @@ def os_sem_parada(eq, momento, rng):
         "data_fim": fim,
         "horas_estimadas": max(0.5, round(horas_reais * rng.uniform(0.7, 1.3) * 2) / 2),
         "horas_reais": horas_reais,
+        "executantes": n_tecnicos,
         "parada_equipamento": "N",
         "tempo_parado_h": 0.0,
         "causa_falha": causa,
@@ -667,10 +713,12 @@ def gerar_corretivas_sem_parada(equipamentos, rng):
     """Defeitos menores, que não param o equipamento: cerca de 5 por falha."""
     lista = []
     for eq in equipamentos.itertuples():
-        intervalo_medio = PARAMETROS_TIPO[eq.tipo]["mtbf_h"] / DEFEITOS_POR_FALHA
-        momento = DATA_INICIO
+        intervalo_medio = mtbf_operacao(eq.tipo) / DEFEITOS_POR_FALHA
+        relogio = calendario.relogio_de_operacao(DATA_INICIO)
         while True:
-            momento = momento + horas(rng.exponential(intervalo_medio))
+            # O defeito é notado com a planta operando (horas de operação)
+            relogio = relogio + rng.exponential(intervalo_medio)
+            momento = calendario.momento_do_relogio(relogio)
             if momento >= DATA_CORTE:
                 break
             lista.append(os_sem_parada(eq, momento, rng))
@@ -682,11 +730,11 @@ def gerar_melhorias(equipamentos, rng, quantidade=120):
     lista = []
     for _ in range(quantidade):
         eq = equipamentos.iloc[int(rng.integers(len(equipamentos)))]
-        abertura = (DATA_INICIO + horas(rng.uniform(0, HORAS_PERIODO))).floor("min")
-        programada = (abertura + pd.Timedelta(days=rng.exponential(90))).ceil("h")
-        inicio = (programada + horas(rng.uniform(0, 4))).floor("min")
+        abertura = no_horario(DATA_INICIO + horas(rng.uniform(0, HORAS_PERIODO)))
+        programada = no_horario((abertura + pd.Timedelta(days=rng.exponential(90))).ceil("h"))
+        inicio = no_horario(programada + horas(rng.uniform(0, 4)))
         duracao = rng.uniform(6, 24)
-        fim = (inicio + horas(duracao)).floor("min")
+        fim = terminar(inicio, duracao)
         horas_reais = round(duracao * 2, 2)  # sempre 2 técnicos
         os_dict = {
             "tag": eq.tag,
@@ -700,6 +748,7 @@ def gerar_melhorias(equipamentos, rng, quantidade=120):
             "data_fim": fim,
             "horas_estimadas": max(0.5, round(horas_reais * rng.uniform(0.8, 1.2) * 2) / 2),
             "horas_reais": horas_reais,
+            "executantes": 2,
             "parada_equipamento": "N",
             "tempo_parado_h": 0.0,
             "causa_falha": None,
@@ -816,11 +865,12 @@ def montar_gabarito(equipamentos, falhas, os_sem_defeitos, os_final, defeitos):
         do_tipo = falhas[falhas["tipo"] == tipo]
         n_falhas = len(do_tipo)
         parado = float(do_tipo["parado_ate_corte_h"].sum())
-        mtbf_realizado = (n_equip * HORAS_PERIODO - parado) / n_falhas if n_falhas else None
+        mtbf_realizado = (n_equip * HORAS_OPERACAO_PERIODO - parado) / n_falhas if n_falhas else None
         mttr_realizado = parado / n_falhas if n_falhas else None
         por_tipo[tipo] = {
             "equipamentos": n_equip,
-            "mtbf_verdadeiro_h": parametros["mtbf_h"],
+            "mtbf_verdadeiro_h": mtbf_operacao(tipo),
+            "mtbf_original_horas_corridas": parametros["mtbf_h"],
             "reparo_mediana_h": parametros["reparo_mediana_h"],
             "mttr_teorico_h": round(parametros["reparo_mediana_h"] * float(np.exp(SIGMA_REPARO ** 2 / 2)), 2),
             "falhas_geradas": n_falhas,
@@ -837,13 +887,16 @@ def montar_gabarito(equipamentos, falhas, os_sem_defeitos, os_final, defeitos):
         "periodo": {
             "inicio": str(DATA_INICIO),
             "data_corte": str(DATA_CORTE),
-            "horas_periodo": HORAS_PERIODO,
-            "base_de_tempo": "horas corridas (24 h por dia, 7 dias por semana)",
+            "horas_periodo": HORAS_OPERACAO_PERIODO,
+            "horas_corridas_periodo": HORAS_PERIODO,
+            "base_de_tempo": "horas de operação (seg a sáb, 06:00 às 22:00 = 96 h por semana)",
         },
         "observacoes": [
             "MTBF e MTTR são por equipamento; aqui aparecem agregados por tipo.",
-            "mtbf_verdadeiro_h é o parâmetro do sorteio; mtbf_realizado_h é o que de fato saiu, pela fórmula do CLAUDE.md.",
-            "mttr_teorico_h é a média da lognormal: mediana x exp(sigma^2 / 2), com sigma = 0,8.",
+            "mtbf_verdadeiro_h é o parâmetro do sorteio, em horas de operação (mtbf_original_horas_corridas x 96/168).",
+            "mtbf_realizado_h é o que de fato saiu, pela fórmula do CLAUDE.md: confere a limpeza, não o método.",
+            "mttr_realizado_h conta só o tempo parado dentro do horário de operação (decisão D3).",
+            "mttr_teorico_h é a média da lognormal em horas de relógio: mediana x exp(sigma^2 / 2), com sigma = 0,8.",
             "Falha = OS corretiva com parada_equipamento = S. Preventivas longas também param o equipamento, mas não são falhas.",
             "Falhas ainda abertas na data de corte contam o tempo parado só até o corte.",
         ],
