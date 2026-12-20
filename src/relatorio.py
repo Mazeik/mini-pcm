@@ -59,7 +59,7 @@ NOMES = {
     "os_conferidas": "OS conferidas", "acertos": "Acertos", "acerto": "% de acerto", "campo": "Campo",
     "falhas_no_teste": "Falhas no teste", "falhas_pegas": "Falhas pegas", "falhas_perdidas": "Falhas perdidas",
     "alarmes": "Alarmes", "alarmes_falsos": "Alarmes falsos", "pct_falhas_pegas": "% das falhas pegas",
-    "pct_alarmes_certos": "% dos alarmes certos", "modo": "Modo de falha", "regra": "Regra de alerta",
+    "pct_alarmes_certos": "% dos alarmes certos", "modo": "Modo de falha", "regra_alerta": "Regra de alerta",
     "casos_treino": "Casos no treino", "falhas_treino": "Falhas no treino", "pct_falha": "% de falha",
     "variavel": "Variável", "regra_real": "Regra real (página da base)", "limites_da_arvore": "Limites da árvore",
 }
@@ -476,7 +476,9 @@ def gerar_preditiva(caminho, resultados, regras, por_modo, comparacao, texto_arv
         ajustar_larguras(ws)
 
         aba = "Regras de alerta"
-        escrever_tabela(writer, aba, regras, linha=4, titulo="Quando alertar (versão com variáveis de engenharia)")
+        # 'regra' no Log é a regra de limpeza; aqui é a regra de alerta da árvore
+        escrever_tabela(writer, aba, regras.rename(columns={"regra": "regra_alerta"}), linha=4,
+                        titulo="Quando alertar (versão com variáveis de engenharia)")
         ws = writer.sheets[aba]
         escrever_titulo(ws, 1, "Regras de alerta", tamanho=14)
         escrever_nota(ws, 2, "Cada linha é um caminho da árvore que termina em falha. potencia_w = torque x rotação; "
