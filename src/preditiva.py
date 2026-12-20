@@ -107,13 +107,16 @@ def separar(dados):
 # Modelo
 # ---------------------------------------------------------------------------
 
-def treinar(treino, variaveis, profundidade=PROFUNDIDADE):
-    """Árvore de decisão sem peso extra para as falhas.
+def treinar(treino, variaveis, profundidade=PROFUNDIDADE, peso_extra=False):
+    """Árvore de decisão. A versão entregue é sem peso extra para as falhas.
 
-    Com peso extra ela pegaria um pouco mais de falhas, mas daria dezenas de
-    alarmes falsos: cada um seria uma inspeção que o programador programa à toa.
+    peso_extra=True (class_weight="balanced"): as falhas, que são 3,4% da base, passam
+    a pesar tanto quanto os processos sem falha. A árvore pega um pouco mais de falhas,
+    mas dá muitos alarmes falsos: cada um seria uma inspeção que o programador programa
+    à toa. É calculada só para comparar (main mostra os números).
     """
-    modelo = DecisionTreeClassifier(max_depth=profundidade, random_state=SEMENTE)
+    modelo = DecisionTreeClassifier(max_depth=profundidade, random_state=SEMENTE,
+                                    class_weight="balanced" if peso_extra else None)
     return modelo.fit(treino[variaveis], treino["falha"])
 
 
@@ -145,19 +148,25 @@ def acerto_por_modo(modelo, teste, variaveis):
     return tabela
 
 
+def numero_br(valor, casas=1):
+    """12345.6 -> '12.345,6' (formato brasileiro)."""
+    texto = f"{valor:,.{casas}f}"
+    return texto.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
 def texto_da_condicao(nome, sinal, limite):
     """Uma condição em português. O tipo de produto vira letra (L, M, H)."""
     if nome == "tipo_num":
         letras = [letra for letra, numero in TIPO_NUMERO.items()
                   if (numero <= limite if sinal == "<=" else numero > limite)]
         return "produto tipo " + " ou ".join(letras)
-    return f"{nome} {sinal} {limite:,.1f}"
+    return f"{nome} {sinal} {numero_br(limite)}"
 
 
 def simplificar(condicoes):
     """Junta condições repetidas da mesma variável, ficando com o limite mais apertado.
 
-    [('potencia_w', '<=', 9004.5), ('potencia_w', '<=', 3496.1)] -> 'potencia_w <= 3,496.1'
+    [('potencia_w', '<=', 9004.5), ('potencia_w', '<=', 3496.1)] -> 'potencia_w <= 3.496,1'
     """
     apertado = {}
     for nome, sinal, limite in condicoes:
@@ -215,7 +224,7 @@ def comparar_com_regras_reais(modelo, variaveis):
     for modo, variavel, regra in REGRAS_REAIS:
         achados = limites.get(variavel, [])
         linhas.append({"modo": modo, "variavel": variavel, "regra_real": regra,
-                       "limites_da_arvore": ", ".join(f"{v:,.1f}" for v in achados) or "-"})
+                       "limites_da_arvore": "; ".join(numero_br(v) for v in achados) or "-"})
     return pd.DataFrame(linhas)
 
 
@@ -233,13 +242,15 @@ def main():
     treino, teste = separar(dados)
     print(f"Treino: {len(treino)} linhas. Teste: {len(teste)} linhas (o modelo não vê o teste).")
 
+    # (variáveis, peso extra para falhas). A terceira só serve de comparação.
     versoes = {
-        "Leituras dos sensores": VARIAVEIS_ORIGINAIS,
-        "Leituras + variáveis de engenharia": VARIAVEIS_ORIGINAIS + VARIAVEIS_ENGENHARIA,
+        "Leituras dos sensores": (VARIAVEIS_ORIGINAIS, False),
+        "Leituras + variáveis de engenharia": (VARIAVEIS_ORIGINAIS + VARIAVEIS_ENGENHARIA, False),
+        "Engenharia + peso extra para falhas (não entregue)": (VARIAVEIS_ORIGINAIS + VARIAVEIS_ENGENHARIA, True),
     }
     resultados, modelos = [], {}
-    for nome, variaveis in versoes.items():
-        modelo = treinar(treino, variaveis)
+    for nome, (variaveis, peso_extra) in versoes.items():
+        modelo = treinar(treino, variaveis, peso_extra=peso_extra)
         modelos[nome] = (modelo, variaveis)
         resultados.append({"versao": nome, **avaliar(modelo, teste, variaveis)})
     resultados = pd.DataFrame(resultados)
@@ -252,13 +263,15 @@ def main():
     texto_arvore = export_text(modelo, feature_names=variaveis, decimals=1)
 
     from src import relatorio  # importado aqui: o relatório só é preciso ao gravar
-    relatorio.gerar_preditiva(SAIDA, resultados, regras, por_modo, comparacao, texto_arvore, len(dados))
+    from src.arquivos import salvar
+    caminho = salvar(lambda c: relatorio.gerar_preditiva(c, resultados, regras, por_modo, comparacao,
+                                                         texto_arvore, len(dados)), SAIDA)
 
     print("\n" + resultados.to_string(index=False))
     print("\nRegras de alerta (versão com variáveis de engenharia):")
     print(regras.to_string(index=False))
     print("\n" + por_modo.to_string(index=False))
-    print(f"\nExcel salvo em: {SAIDA}")
+    print(f"\nExcel salvo em: {caminho}")
 
 
 if __name__ == "__main__":

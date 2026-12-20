@@ -37,7 +37,7 @@ def test_marcar_inconsistencias():
 
 def test_simplificar_fica_com_o_limite_mais_apertado():
     condicoes = [("potencia_w", "<=", 9004.5), ("potencia_w", "<=", 3496.1), ("tipo_num", ">", 0.5)]
-    assert pr.simplificar(condicoes) == "potencia_w <= 3,496.1 e produto tipo M ou H"
+    assert pr.simplificar(condicoes) == "potencia_w <= 3.496,1 e produto tipo M ou H"
 
 
 def test_arvore_aprende_regra_simples_e_avalia():
@@ -47,7 +47,7 @@ def test_arvore_aprende_regra_simples_e_avalia():
     modelo = pr.treinar(treino, ["esforco_min_nm"], profundidade=1)
 
     regras = pr.regras_de_alerta(modelo, ["esforco_min_nm"])
-    assert list(regras["regra"]) == ["esforco_min_nm > 10,000.0"]
+    assert list(regras["regra"]) == ["esforco_min_nm > 10.000,0"]
     assert (regras.loc[0, "casos_treino"], regras.loc[0, "falhas_treino"]) == (3, 3)
 
     # Teste: 2 falhas reais (12.000 pega; 8.000 perdida) e 1 alarme falso (10.500 sem falha)
