@@ -113,3 +113,32 @@ def test_conferir_frases_novas():
     acerto, tabela = cl.conferir_frases_novas()
     assert len(tabela) == 30
     assert list(acerto["campo"]) == ["componente", "problema", "acao", "os três campos"]
+
+
+# ---------------------------------------------------------------------------
+# Negação (Etapa 4 das correções)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("descricao, problema, acao", [
+    ("Inspecionada bomba B-101, sem vazamento", "", ""),
+    ("B-101 sem ruido e vibracao", "", ""),
+    ("B-102 não apresenta folga, lubrificado", "", "lubrificação"),
+    ("Verificado selo B-101, nao foi necessario trocar rolamento", "", ""),
+    # termos que começam com negação são problemas de verdade
+    ("C-301 sem pressao, trocada valvula de alivio", "perda de pressão", "troca"),
+    ("M-201 nao liga, trocado motor", "não liga", "troca"),
+    # a negação só vale para o termo logo depois dela
+    ("B-101 sem ruido, vazando no redutor", "vazamento", ""),
+    # 'e' não leva a negação do problema para a ação
+    ("B-101 sem ruido e lubrificado", "", "lubrificação"),
+    # a primeira ocorrência está negada, a segunda não
+    ("B-101 sem vazamento ontem, hoje vazamento no selo", "vazamento", ""),
+])
+def test_negacao(descricao, problema, acao):
+    resultado = cl.classificar(descricao)
+    assert (resultado["problema"], resultado["acao"]) == (problema, acao)
+
+
+def test_negacao_nao_vale_para_o_componente():
+    # "sem folga no rolamento" ainda fala do rolamento
+    assert cl.classificar("B-101 sem folga no rolamento")["componente"] == "rolamento"
