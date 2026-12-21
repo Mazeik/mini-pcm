@@ -14,6 +14,9 @@ import pandas as pd
 
 STATUS_ABERTOS = ["Aberta", "Programada", "Em execução", "Aguardando peça"]
 
+# Observação do plano que pode já ter sido executado
+SEM_DATA_FIM = "Conferir antes de abrir: concluída sem data de fim"
+
 # Ordem em que as situações aparecem na lista
 ORDEM_SITUACAO = {"Sem execução registrada": 0, "Atrasada": 1, "Vencendo": 2}
 
@@ -26,6 +29,22 @@ def ultima_execucao_por_plano(os_):
         & os_["id_plano"].notna()
     ]
     return concluidas.groupby("id_plano")["data_fim"].max()
+
+
+def os_sem_data_fim_por_plano(os_, ultima_execucao):
+    """Número da OS concluída sem data de fim de cada plano, se for mais nova que a última execução.
+
+    O plano pode já ter sido feito: não dá para calcular o vencimento sem a data. Para saber
+    se é mais nova, usa a data programada (ou a de abertura, se faltar).
+    """
+    sem_fim = os_[(os_["tipo"] == "Preventiva") & (os_["status"] == "Concluída")
+                  & os_["data_fim"].isna() & os_["id_plano"].notna()]
+    if sem_fim.empty:
+        return {}
+    data = sem_fim["data_programada"].fillna(sem_fim["data_abertura"])
+    ultima = pd.to_datetime(sem_fim["id_plano"].map(ultima_execucao))
+    mais_nova = sem_fim[ultima.isna() | (data > ultima)]
+    return mais_nova.groupby("id_plano")["numero_os"].max().to_dict()
 
 
 def os_aberta_por_plano(os_):
@@ -83,6 +102,9 @@ def lista_da_semana(plano, os_, referencia, horizonte_dias=7, planos_no_prazo=()
     lista["observacao"] = np.where(lista["id_plano"].isin(planos_no_prazo),
                                    "OS prometida para antes desta semana: ainda no prazo", "")
     lista.loc[lista["id_plano"].isin(planos_depois), "observacao"] = "OS prometida para depois desta semana"
+    # Pode já ter sido feita: avisa, e os_para_abrir não cria outra OS
+    sem_fim = lista["id_plano"].map(os_sem_data_fim_por_plano(os_, ultima_execucao_por_plano(os_)))
+    lista.loc[sem_fim.notna(), "observacao"] = SEM_DATA_FIM + " (OS " + sem_fim.dropna().astype(str) + ")"
     colunas = ["id_plano", "tag", "tarefa", "especialidade", "periodicidade_dias", "horas_estimadas",
                "ultima_execucao", "vencimento", "situacao", "dias_atraso", "os_aberta", "observacao"]
     return lista[colunas].reset_index(drop=True)
@@ -106,10 +128,13 @@ def horas_por_especialidade(lista, capacidade_por_especialidade):
 def os_para_abrir(lista, referencia):
     """CSV pronto para virar OS: só os planos que ainda não têm OS aberta.
 
+    Plano com OS concluída sem data de fim também fica fora: a preventiva pode já ter sido feita.
+
     Atrasada é programada para o primeiro dia da semana; as outras, para o vencimento.
     Vencimento no domingo vai para o sábado anterior, para não vencer (decisão D7).
     """
-    sem_os = lista[lista["os_aberta"].isna()].copy()
+    conferir = lista["observacao"].str.startswith(SEM_DATA_FIM)
+    sem_os = lista[lista["os_aberta"].isna() & ~conferir].copy()
     programada = sem_os["vencimento"].where(sem_os["situacao"] == "Vencendo", referencia)
     programada = programada.where(programada.dt.day_of_week != 6, programada - pd.Timedelta(days=1))
     return pd.DataFrame({

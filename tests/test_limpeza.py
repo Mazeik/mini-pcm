@@ -201,3 +201,16 @@ def test_data_do_comando_nunca_troca_dia_e_mes():
     assert limpeza.ler_data_argumento("2026-12-07") == pd.Timestamp("2026-12-07")
     with pytest.raises(argparse.ArgumentTypeError):
         limpeza.ler_data_argumento("12-07-2026")
+
+
+def test_concluida_sem_data_fim_e_marcada_e_continua_na_lista_da_semana():
+    # 1: concluída sem fim -> marca. 2: aberta (normal não ter fim). 3: concluída com fim.
+    tabela = pd.DataFrame({"numero_os": [1, 2, 3], "status": ["Concluída", "Aberta", "Concluída"],
+                           "data_fim": [pd.NaT, pd.NaT, pd.Timestamp("2025-02-04")]})
+    assert list(limpeza.marcar_sem_data_fim(tabela, [])["sem_data_fim"]) == [True, False, False]
+
+    # Aberta há 3 semanas: ainda aparece na semana de 03/02. Aberta há 1 ano: só no histórico.
+    problemas = pd.DataFrame({"numero_os": [1, 2], "problema": "OS concluída sem data de fim",
+                              "data_abertura": pd.to_datetime(["2025-01-15", "2024-02-01"]), "data_fim": pd.NaT})
+    novos = limpeza.problemas_novos(problemas, pd.Timestamp("2025-02-03"), pd.Timestamp("2025-02-10"))
+    assert list(novos["numero_os"]) == [1]

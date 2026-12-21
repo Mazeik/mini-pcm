@@ -33,6 +33,7 @@ ganha de outra e fica "para a próxima semana" para sempre.
 
 from itertools import combinations
 
+import numpy as np
 import pandas as pd
 import pulp
 
@@ -113,8 +114,10 @@ def completar_colunas(candidatas):
     """Colunas que a programação usa: executantes, prioridade com idade, valor e horas por técnico."""
     candidatas = candidatas.copy()
     if "executantes" not in candidatas.columns:
-        candidatas["executantes"] = 1
-    candidatas["executantes"] = candidatas["executantes"].fillna(1).astype(int)
+        candidatas["executantes"] = np.nan
+    # Sem o número de executantes (vazio ou zero), a OS conta como de 1 técnico e é avisada
+    candidatas["sem_executantes"] = ~(candidatas["executantes"] >= 1)
+    candidatas["executantes"] = candidatas["executantes"].mask(candidatas["sem_executantes"], 1).astype(int)
     if "tag_sem_cadastro" not in candidatas.columns:
         candidatas["tag_sem_cadastro"] = False
     if "numero_repetido" not in candidatas.columns:
@@ -144,7 +147,7 @@ def montar_candidatas(os_, novas, equipamentos, momento, exportacao=None):
         abertas = abertas[~ainda_no_prazo(abertas, exportacao, momento)]
     abertas["numero_os"] = abertas["numero_os"].astype(str)
     if "executantes" not in abertas.columns:
-        abertas["executantes"] = 1
+        abertas["executantes"] = np.nan   # completar_colunas põe 1 e marca, para avisar
 
     # As preventivas da Fase 2 ainda não têm número: ganham um provisório.
     # A data delas é só sugestão (não foi prometida), então a ferramenta pode mudar.

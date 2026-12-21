@@ -37,7 +37,7 @@ dados brutos (CSV) -> limpeza -> indicadores -> preventivas -> programação -> 
 Na segunda-feira, o programador abre **um arquivo** (`programacao_AAAA-SS.xlsx`) e começa pela aba **"Para decidir"**, que reúne só o que a ferramenta não resolve: urgentes que ficaram de fora, datas prometidas que precisaram mudar, duplas sem horário comum ou em turnos diferentes, OS sem técnicos suficientes, sem horas estimadas ou com cadastro a corrigir, paradas esquecidas abertas, preventivas a abrir no sistema, OS que ficam para a próxima semana, quantas falhas repetidas pedem análise e quantos problemas de dados novos há para corrigir.
 
 - **Calendário da planta** ([src/configuracao.py](src/configuracao.py)): a planta opera de segunda a sábado, das 06h às 22h (96 h por semana). Os indicadores contam só as horas de operação. O mesmo arquivo guarda o nome da planta, os pesos, a reserva de horas e os limites.
-- **Limpeza** ([src/limpeza.py](src/limpeza.py)): lê CSV em UTF-8 ou ANSI (datas `AAAA-MM-DD` ou `DD/MM/AAAA`), para com mensagem clara se faltar coluna ou houver valor que não conhece (status, tipo, número ou data), padroniza TAGs e grafias (`Sim` → `S`, `CONCLUIDA` → `Concluída`), converte números digitados com ponto, remove duplicadas, corrige datas trocadas e **marca** (sem excluir) horas absurdas, horas vazias e descrições sem informação. Cada regra fica registrada num log.
+- **Limpeza** ([src/limpeza.py](src/limpeza.py)): lê CSV em UTF-8 ou ANSI (datas `AAAA-MM-DD` ou `DD/MM/AAAA`), para com mensagem clara se faltar coluna ou houver valor que não conhece (status, tipo, número ou data), padroniza TAGs e grafias (`Sim` → `S`, `CONCLUIDA` → `Concluída`), converte números digitados com ponto, remove duplicadas, corrige datas trocadas e **marca** (sem excluir) horas absurdas, horas vazias, OS concluídas sem data de fim e descrições sem informação. Cada regra fica registrada num log.
 - **Indicadores** ([src/indicadores.py](src/indicadores.py)): uma função por indicador, testada com exemplos calculados à mão ([tests/](tests/)).
 - **Preventivas** ([src/preventivas.py](src/preventivas.py)): cruza o plano de preventiva com a última execução de cada plano e lista o que está atrasado e o que vence na próxima semana, com as horas por especialidade. Gera um CSV pronto para virar OS, sem duplicar OS que já estão abertas.
 - **Programação semanal** ([src/programacao.py](src/programacao.py)): põe primeiro as OS já prometidas, no dia prometido, e preenche o resto das horas com uma otimização (`pulp`) que garante antes as emergências. Uma regra simples roda junto, só para comparação.
@@ -250,7 +250,7 @@ Pela interface: abra o **Agendador de Tarefas** > **Criar Tarefa Básica** > gat
 
 - **Dados sintéticos**: 104 semanas (16/12/2024 a 13/12/2026), 29 equipamentos, 10 técnicos de 44 h/semana. Ver [src/gerar_dados.py](src/gerar_dados.py).
 - **Calendário da planta**: segunda a sábado, das 06h às 22h (2 turnos, 96 h por semana); domingo parado. As falhas são sorteadas por distribuição exponencial em **horas de operação** (a planta parada não desgasta o equipamento), com MTBF por tipo de equipamento; os reparos de emergência, por lognormal, em horas de relógio (podem atravessar a noite). O trabalho planejado acontece só no horário da planta.
-- **Executantes**: cada OS tem 1 ou 2 executantes. As horas estimadas e reais são homem-hora (HH); numa dupla, cada técnico faz metade.
+- **Executantes**: cada OS tem 1 ou 2 executantes. As horas estimadas e reais são homem-hora (HH); numa dupla, cada técnico faz metade. Se esse número faltar, a OS conta como de 1 técnico e o programa avisa quantas são.
 - **Definições dos indicadores**:
 
 | Indicador | Fórmula |
@@ -268,7 +268,7 @@ Pela interface: abra o **Agendador de Tarefas** > **Criar Tarefa Básica** > gat
 
 A falha conta no período em que a parada **começa**, e o tempo parado conta em **todos** os períodos que a parada atravessa. Por isso, numa janela curta, a disponibilidade não é exatamente MTBF ÷ (MTBF + MTTR). Uma falha concluída sem tempo parado registrado (vazio ou zero) conta como falha, mas fica fora do tempo parado e do MTTR, e aparece na aba Qualidade. Falha em TAG fora do cadastro não entra nos indicadores; o Resumo mostra quantas são.
 
-- **Vencimento da preventiva**: dia da última execução concluída + periodicidade do plano. Atrasada = venceu antes da segunda-feira da semana; Vencendo = vence de segunda a domingo. Preventiva que vence no domingo é sugerida para o sábado anterior.
+- **Vencimento da preventiva**: dia da última execução concluída + periodicidade do plano. Atrasada = venceu antes da segunda-feira da semana; Vencendo = vence de segunda a domingo. Preventiva que vence no domingo é sugerida para o sábado anterior. Se o plano já tem uma OS concluída sem data de fim, ele fica na lista com um aviso, mas não vai para o CSV: a preventiva pode já ter sido feita.
 
 As decisões por trás de cada definição estão no registro de decisões do [CLAUDE.md](CLAUDE.md).
 

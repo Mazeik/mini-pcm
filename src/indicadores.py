@@ -227,11 +227,12 @@ def indicadores_por_tipo(tabela_equipamentos, horas_periodo):
 def os_abertas_em(os_, momento):
     """OS em aberto num momento: já tinham sido abertas e ainda não tinham terminado.
 
-    OS canceladas não entram. Com momento = data da 'foto', isso é o mesmo que
+    OS canceladas não entram, nem concluídas sem data de fim (já foram feitas, só
+    não se sabe quando). Com momento = data da 'foto', isso é o mesmo que
     os status Aberta, Programada, Em execução e Aguardando peça.
     """
     ja_abriu = os_["data_abertura"] < momento
-    nao_terminou = os_["data_fim"].isna() | (os_["data_fim"] >= momento)
+    nao_terminou = (os_["data_fim"].isna() & (os_["status"] != "Concluída")) | (os_["data_fim"] >= momento)
     nao_cancelada = os_["status"] != "Cancelada"
     return os_[ja_abriu & nao_terminou & nao_cancelada]
 

@@ -9,4 +9,5 @@ OS concluída sem horas reais;marcada;104;10025, 10099, 10125, 10198, 10208
 Descrição sem informação ('feito', 'ok'...);marcada;156;'realizado', 'manutenção', 'Feito.', 'OK', 'serviço executado'
 OS em aberto sem horas estimadas;marcada;0;
 Falha concluída sem tempo parado;marcada;0;
+OS concluída sem data de fim;marcada;0;
 Conferência de totais;conferida;5408;entrada 5462 = saída 5408 + removidas 54

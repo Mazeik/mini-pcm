@@ -594,3 +594,17 @@ def test_pesos_com_casa_decimal(monkeypatch):
                                     {"numero_os": "B", "prioridade": 3, "criticidade": "A", "horas_estimadas": 2}])
     alocadas, _ = prog.programar_otimizado(candidatas, montar_tecnicos([{"id_tecnico": "T01"}]))
     assert set(alocadas["numero_os"]) == {"E", "B"}
+
+
+@pytest.mark.parametrize("executantes, esperado", [([2, None, 0], [False, True, True]), (None, [True, True, True])])
+def test_sem_executantes_conta_como_um_e_e_marcada(executantes, esperado):
+    # Coluna com vazio e zero, e depois sem a coluna
+    os_ = os_abertas([{"numero_os": n} for n in (1, 2, 3)])
+    if executantes is not None:
+        os_["executantes"] = executantes
+    novas = pd.DataFrame(columns=["tag", "tipo", "prioridade", "especialidade", "descricao",
+                                  "horas_estimadas", "data_programada"]).astype({"data_programada": "datetime64[ns]"})
+    equipamentos = pd.DataFrame({"tag": ["B-101"], "criticidade": ["A"]})
+    candidatas = prog.montar_candidatas(os_, novas, equipamentos, SEGUNDA)
+    assert list(candidatas["sem_executantes"]) == esperado
+    assert list(candidatas["executantes"]) == [1 if vazio else 2 for vazio in esperado]

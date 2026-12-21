@@ -382,3 +382,12 @@ def test_programar_atual_vale_em_qualquer_dia():
     # Tarefa agendada de segunda que só rodou na terça: continua na semana de 06/01
     assert ind.semana_a_programar(t(24 + 9), escolhida="atual") == T0
     assert ind.semana_a_programar(t(9), escolhida="atual") == T0
+
+
+def test_concluida_sem_data_fim_nao_e_backlog():
+    # As duas têm 4 h e não têm data de fim; só a Aberta é devida.
+    os_ = montar_os([
+        {"status": "Concluída", "data_abertura": t(8), "data_fim": pd.NaT, "horas_estimadas": 4.0},
+        {"status": "Aberta", "data_abertura": t(8), "data_fim": pd.NaT, "horas_estimadas": 4.0},
+    ])
+    assert ind.backlog_semanas(os_, 40, t(168)) == pytest.approx(0.1)
