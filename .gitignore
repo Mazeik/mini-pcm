@@ -22,3 +22,9 @@ __pycache__/
 # Plano de trabalho e anotações de estudo (ficam só no computador)
 PLANO_MELHORIAS.md
 estudo/
+
+# Versões anteriores e registro das execuções (ficam só no computador)
+saidas/anteriores/
+saidas/execucoes.log
+saidas/ATENCAO_A_ROTINA_PAROU.txt
+~gravando_*

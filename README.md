@@ -44,7 +44,8 @@ Na segunda-feira, o programador abre **um arquivo** (`programacao_AAAA-SS.xlsx`)
 - **Programação semanal** ([src/programacao.py](src/programacao.py)): põe primeiro as OS já prometidas, no dia prometido, e preenche o resto das horas com uma otimização (`pulp`) que garante antes as emergências. Uma regra simples roda junto, só para comparação.
 - **Classificador de texto** ([src/classificador.py](src/classificador.py)): transforma a descrição livre de cada corretiva em componente + problema + ação, por regras (abreviações, sinônimos e erros de digitação), e lista as falhas repetidas.
 - **Relatório** ([src/relatorio.py](src/relatorio.py)): Excel com 8 abas (Resumo, Equipamentos, O que mais quebra, Backlog, Preventivas, Qualidade dos dados da semana, Qualidade histórico e Log), com gráficos de tendência e ranking.
-- **Execução sem susto**: se um relatório estiver aberto no Excel na hora da execução agendada, o arquivo novo é salvo com a hora no nome e um aviso aparece, em vez de a rotina parar.
+- **Execução sem susto** ([src/arquivos.py](src/arquivos.py)): os arquivos são trocados só depois que todos ficaram prontos, e a versão anterior da semana, com as anotações do programador, vai para `saidas/anteriores/`. Se um relatório estiver aberto no Excel, o novo é salvo com a hora no nome. Cada execução fica em `saidas/execucoes.log`; se a rotina parar, aparece o arquivo `saidas/ATENCAO_A_ROTINA_PAROU.txt` com o motivo.
+- **Adaptação** ([src/configuracao.py](src/configuracao.py)): nomes de colunas e valores de outro sistema, feriados e a opção de mostrar só o código dos técnicos ficam na configuração. O passo a passo está em [docs/implantacao.md](docs/implantacao.md).
 
 ## 3. Resultado
 

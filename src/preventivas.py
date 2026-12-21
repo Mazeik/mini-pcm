@@ -12,6 +12,8 @@ Regra do vencimento: próxima data = dia da última execução + periodicidade.
 import numpy as np
 import pandas as pd
 
+from src import calendario
+
 STATUS_ABERTOS = ["Aberta", "Programada", "Em execução", "Aguardando peça"]
 
 # Observação do plano que pode já ter sido executado
@@ -125,6 +127,19 @@ def horas_por_especialidade(lista, capacidade_por_especialidade):
                    "capacidade_h", "ocupacao"]]
 
 
+def tirar_do_feriado(dia, primeiro_dia):
+    """Se o dia é feriado, recua até um dia de trabalho; se não houver na semana, avança."""
+    original = dia
+    while calendario.eh_feriado(dia) and dia > primeiro_dia:
+        dia -= pd.Timedelta(days=1)
+    if not calendario.eh_feriado(dia):
+        return dia
+    dia = original
+    while calendario.eh_feriado(dia) or dia.weekday() == 6:
+        dia += pd.Timedelta(days=1)
+    return dia
+
+
 def os_para_abrir(lista, referencia):
     """CSV pronto para virar OS: só os planos que ainda não têm OS aberta.
 
@@ -137,6 +152,8 @@ def os_para_abrir(lista, referencia):
     sem_os = lista[lista["os_aberta"].isna() & ~conferir].copy()
     programada = sem_os["vencimento"].where(sem_os["situacao"] == "Vencendo", referencia)
     programada = programada.where(programada.dt.day_of_week != 6, programada - pd.Timedelta(days=1))
+    programada = programada.map(lambda dia: tirar_do_feriado(dia, referencia), na_action="ignore")
+    programada = pd.to_datetime(programada)
     return pd.DataFrame({
         "tag": sem_os["tag"],
         "tipo": "Preventiva",

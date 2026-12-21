@@ -15,7 +15,8 @@ import unicodedata
 
 import pandas as pd
 
-from src.configuracao import LIMITE_HORAS, PESO_CRITICIDADE, PESO_PRIORIDADE
+from src.configuracao import (COLUNAS_DA_EMPRESA, LIMITE_HORAS, PESO_CRITICIDADE, PESO_PRIORIDADE,
+                              VALORES_DA_EMPRESA)
 
 COLUNAS_DATA = ["data_abertura", "data_programada", "data_inicio", "data_fim"]
 
@@ -141,14 +142,33 @@ def converter_numeros(coluna, arquivo):
     return numeros
 
 
+def valores_da_empresa(coluna, aceitos=None):
+    """Conversões de VALORES_DA_EMPRESA para uma coluna, com a grafia normalizada.
+
+    Para se a configuração apontar para um valor que o projeto não usa.
+    """
+    conversao = {normalizar_texto(de): para for de, para in VALORES_DA_EMPRESA.get(coluna, {}).items()}
+    errados = [f"{coluna}: '{para}'" for para in conversao.values() if aceitos and para not in aceitos]
+    if errados:
+        parar(f"configuracao.py: VALORES_DA_EMPRESA só pode converter para {', '.join(map(str, aceitos))}.", errados)
+    return conversao
+
+
 def padronizar_especialidade(coluna):
     """'Mecânica', 'MECANICA' -> 'mecânica'. Outras especialidades ficam só em minúsculas."""
-    return coluna.map(lambda v: v if pd.isna(v) else ESPECIALIDADES.get(normalizar_texto(v), str(v).strip().lower()))
+    grafias = {**ESPECIALIDADES, **valores_da_empresa("especialidade")}
+    return coluna.map(lambda v: v if pd.isna(v) else grafias.get(normalizar_texto(v), str(v).strip().lower()))
 
 
-def ler_csv(caminho, colunas_data=None, obrigatorias=None):
-    """Lê um CSV (UTF-8 ou ANSI), confere as colunas e converte as datas informadas."""
+def ler_csv(caminho, colunas_data=None, obrigatorias=None, renomear=None):
+    """Lê um CSV (UTF-8 ou ANSI), confere as colunas e converte as datas informadas.
+
+    renomear: {nome da coluna no sistema da empresa: nome no projeto} (COLUNAS_DA_EMPRESA).
+    """
+    renomear = renomear or {}
+    # As datas são lidas como texto, com o nome do projeto ou o da empresa
     como_texto = {coluna: str for coluna in colunas_data or []}
+    como_texto.update({da_empresa: str for da_empresa, nome in renomear.items() if nome in como_texto})
     for codificacao in CODIFICACOES:
         try:
             tabela = pd.read_csv(caminho, encoding=codificacao, dtype=como_texto, low_memory=False,
@@ -160,6 +180,10 @@ def ler_csv(caminho, colunas_data=None, obrigatorias=None):
             if codificacao == CODIFICACOES[-1]:
                 raise ErroDeDados(f"{caminho}: salve o arquivo como CSV em UTF-8 ou ANSI.")
     arquivo = str(caminho).replace("\\", "/").split("/")[-1]
+    tabela = tabela.rename(columns=renomear)
+    repetidas = list(tabela.columns[tabela.columns.duplicated()])
+    if repetidas:
+        parar(f"{arquivo}: colunas repetidas depois da conversão (veja COLUNAS_DA_EMPRESA).", repetidas)
     faltando = [c for c in obrigatorias or [] if c not in tabela.columns]
     if faltando:
         parar(f"{arquivo}: faltam colunas obrigatórias (o separador deve ser ';').", faltando)
@@ -202,7 +226,8 @@ def validar_os_abertas(tratada):
 def ler_dados(pasta):
     """Os quatro arquivos de entrada: (equipamentos, técnicos, plano, OS)."""
     def ler(nome, colunas_data=None):
-        return ler_csv(pasta / f"{nome}.csv", colunas_data, COLUNAS_OBRIGATORIAS[nome])
+        return ler_csv(pasta / f"{nome}.csv", colunas_data, COLUNAS_OBRIGATORIAS[nome],
+                       COLUNAS_DA_EMPRESA.get(nome))
 
     tecnicos, plano = ler("tecnicos"), ler("plano_preventiva")
     tecnicos["horas_semana"] = converter_numeros(tecnicos["horas_semana"], "tecnicos.csv")
@@ -310,6 +335,7 @@ def padronizar_valores(tabela, log):
     for coluna, aceitos in (("status", STATUS), ("tipo", TIPOS), ("parada_equipamento", PARADA)):
         if coluna not in tabela.columns:
             continue
+        aceitos = {**aceitos, **valores_da_empresa(coluna, set(aceitos.values()))}
         antes = tabela[coluna]
         depois = antes.map(lambda v: aceitos.get(normalizar_texto(v)), na_action="ignore")
         ruins = depois.isna() & (antes.notna() | (coluna != "parada_equipamento"))
@@ -319,6 +345,13 @@ def padronizar_valores(tabela, log):
         registrar_grafia(tabela, coluna, antes, log)
     if problemas:
         parar("ordens_servico.csv: valores que não conheço.", problemas)
+
+    # Prioridade escrita de outro jeito ("Alta" -> 2); o que não está na conversão segue como veio
+    prioridades = valores_da_empresa("prioridade", set(PESO_PRIORIDADE))
+    if prioridades and "prioridade" in tabela.columns:
+        antes = tabela["prioridade"]
+        tabela["prioridade"] = antes.map(lambda v: prioridades.get(normalizar_texto(v), v), na_action="ignore")
+        registrar_grafia(tabela, "prioridade", antes, log)
 
     if "especialidade" in tabela.columns:
         antes = tabela["especialidade"]

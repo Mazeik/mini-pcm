@@ -23,13 +23,15 @@ da semana seguinte (decisão D6).
 """
 
 import argparse
+import traceback
 from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
 
 from src import classificador, indicadores, limpeza, preventivas, programacao, relatorio, travas
-from src.arquivos import salvar
+from src.arquivos import entregar, proteger_formulas, registrar_execucao
+from src.configuracao import MOSTRAR_NOMES
 
 RAIZ = Path(__file__).resolve().parent
 BRUTOS = RAIZ / "dados" / "brutos"
@@ -71,6 +73,8 @@ def main():
     travas.conferir_tecnicos(tecnicos)
     travas.conferir_plano(plano)
     travas.conferir_os_bruta(os_bruta)
+    if not MOSTRAR_NOMES:
+        tecnicos["nome"] = tecnicos["id_tecnico"]
 
     # 2. Limpar
     tratada, removidas, log = limpeza.limpar_os(os_bruta, equipamentos["tag"])
@@ -81,8 +85,6 @@ def main():
     anteriores = travas.ler_numeros_anteriores(TRATADOS / "ordens_servico_tratadas.csv")
     travas.conferir_suspeitas(tratada, exportacao, anteriores, liberar=argumentos.mesmo_assim)
 
-    salvar(lambda c: tratada.to_csv(c, **limpeza.FORMATO_CSV), TRATADOS / "ordens_servico_tratadas.csv")
-    salvar(lambda c: log.to_csv(c, **limpeza.FORMATO_CSV), TRATADOS / "log_limpeza.csv")
     totais = (f"Entrada: {len(os_bruta)} linhas. Saída: {len(tratada)} linhas. "
               f"Diferença: {len(removidas)} OS duplicadas removidas.")
     print("Limpeza -> " + totais)
@@ -129,16 +131,15 @@ def main():
     prev_horas = preventivas.horas_por_especialidade(prev_lista, capacidade_por_esp)
     prev_abrir = preventivas.os_para_abrir(prev_lista, inicio_programada)
     rotulo_proxima = indicadores.rotulo_semana(inicio_programada)
-    caminho_prev = salvar(lambda c: prev_abrir.to_csv(c, **limpeza.FORMATO_CSV),
-                          SAIDAS / f"preventivas_para_abrir_{rotulo_proxima}.csv")
 
     # 5. Programação da semana: as duas versões, conferidas
     candidatas = programacao.montar_candidatas(tratada, prev_abrir, equipamentos, inicio_programada,
                                                exportacao)
-    capacidade_tec = programacao.capacidade_dos_tecnicos(tecnicos)
+    jornada = programacao.jornada_da_semana(inicio_programada)
+    capacidade_tec = programacao.capacidade_dos_tecnicos(tecnicos, jornada=jornada)
     resultados = {
-        "Regra simples": programacao.programar_por_regra(candidatas, capacidade_tec),
-        "Otimização": programacao.programar_otimizado(candidatas, capacidade_tec),
+        "Regra simples": programacao.programar_por_regra(candidatas, capacidade_tec, jornada),
+        "Otimização": programacao.programar_otimizado(candidatas, capacidade_tec, jornada),
     }
     for nome, (alocadas, _) in resultados.items():
         violacoes = programacao.verificar_restricoes(alocadas, candidatas, capacidade_tec,
@@ -153,7 +154,7 @@ def main():
 
     alocadas, nao_programadas = resultados[VERSAO_RECOMENDADA]
     detalhe = programacao.detalhar(alocadas, candidatas, capacidade_tec)
-    por_dia = programacao.distribuir_por_dia(detalhe, capacidade_tec, inicio_programada)
+    por_dia = programacao.distribuir_por_dia(detalhe, capacidade_tec, inicio_programada, jornada)
     avisos = programacao.avisos_de_data(por_dia, candidatas, capacidade_tec)
     paradas = programacao.paradas_para_conferir(tratada, equipamentos, inicio_programada)
     decisoes = programacao.para_decidir(candidatas, nao_programadas, avisos, paradas)
@@ -170,16 +171,15 @@ def main():
         outros = pd.concat([outros, pd.DataFrame([aviso])], ignore_index=True)
     comparacao_prog = programacao.comparar_versoes(candidatas, resultados)
 
-    caminho_prog = salvar(
-        lambda c: relatorio.gerar_programacao(c, rotulo_proxima, inicio_programada, VERSAO_RECOMENDADA, decisoes,
-                                              outros, resumos[VERSAO_RECOMENDADA], detalhe, por_dia,
-                                              comparacao_prog, resumos),
-        SAIDAS / f"programacao_{rotulo_proxima}.xlsx")
+    def gravar_programacao(caminho):
+        relatorio.gerar_programacao(caminho, rotulo_proxima, inicio_programada, VERSAO_RECOMENDADA, decisoes,
+                                    outros, resumos[VERSAO_RECOMENDADA], detalhe, por_dia,
+                                    comparacao_prog, resumos)
 
     # 6. Relatório da semana
-    caminho_rel = salvar(
-        lambda c: relatorio.gerar_relatorio(
-            c,
+    def gravar_relatorio(caminho):
+        relatorio.gerar_relatorio(
+            caminho,
             semana={"rotulo": rotulo, "inicio": inicio_semana, "fim": fim_semana,
                     "programada": inicio_programada,
                     "ressalvas": ressalvas},
@@ -198,10 +198,24 @@ def main():
             totais=totais,
             mais_quebra=(mais_quebra, sem_componente, classificador.JANELA_REPETICAO_DIAS,
                          classificador.MINIMO_REPETICOES),
-        ),
-        SAIDAS / f"relatorio_pcm_{rotulo}.xlsx")
+        )
 
-    # 7. Resumo para o programador
+    # 7. Gravar tudo de uma vez: se um arquivo falhar, nenhum é trocado
+    def gravar_csv(tabela):
+        return lambda caminho: proteger_formulas(tabela).to_csv(caminho, **limpeza.FORMATO_CSV)
+
+    da_semana = [SAIDAS / f"preventivas_para_abrir_{rotulo_proxima}.csv",
+                 SAIDAS / f"programacao_{rotulo_proxima}.xlsx",
+                 SAIDAS / f"relatorio_pcm_{rotulo}.xlsx"]
+    caminho_prev, caminho_prog, caminho_rel, _, _ = entregar([
+        (gravar_csv(prev_abrir), da_semana[0]),
+        (gravar_programacao, da_semana[1]),
+        (gravar_relatorio, da_semana[2]),
+        (gravar_csv(tratada), TRATADOS / "ordens_servico_tratadas.csv"),
+        (gravar_csv(log), TRATADOS / "log_limpeza.csv"),
+    ], guardar=da_semana)
+
+    # 8. Resumo para o programador
     programadas = candidatas[candidatas["numero_os"].isin(alocadas["numero_os"])]
     print(f"\n=== Para o programador: semana {rotulo_proxima} ===")
     print(f"Programação pronta ({VERSAO_RECOMENDADA}): {len(programadas)} OS, "
@@ -228,13 +242,25 @@ def main():
     print(f"Preventivas para abrir: {len(prev_abrir)} ({caminho_prev.name}).")
     print(f"Indicadores da semana {rotulo}: {caminho_rel.name}.")
 
-    # 8. Comparação das duas versões (a conferência com o gabarito é "python -m src.conferencia")
+    # 9. Comparação das duas versões (a conferência com o gabarito é "python -m src.conferencia")
     print("\n--- Regra simples x otimização ---")
     print(comparacao_prog.to_string(index=False))
+    return f"{totais} {len(programadas)} OS programadas na semana {rotulo_proxima}, {total} itens para decidir."
+
+
+def executar():
+    """Roda a rotina e registra o resultado em saidas/execucoes.log."""
+    try:
+        resumo = main()
+    except limpeza.ErroDeDados as erro:   # o programador resolve: dado a corrigir ou conferir
+        registrar_execucao(SAIDAS, "PAROU", str(erro))
+        raise SystemExit(f"ERRO nos dados: {erro}")
+    except Exception as erro:             # falha do programa: guarda o detalhe técnico
+        registrar_execucao(SAIDAS, "FALHOU", traceback.format_exc())
+        raise SystemExit(f"FALHA no programa: {type(erro).__name__}: {erro}\n"
+                         f"Nenhum relatório foi trocado. O detalhe está em {SAIDAS / 'execucoes.log'}.")
+    registrar_execucao(SAIDAS, "OK", resumo)
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except limpeza.ErroDeDados as erro:
-        raise SystemExit(f"ERRO nos dados: {erro}")
+    executar()

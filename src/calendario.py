@@ -21,9 +21,9 @@ import pandas as pd
 
 # Os horários ficam em src/configuracao.py (o 'except' é para "python src/gerar_dados.py")
 try:
-    from src.configuracao import DIAS_DE_OPERACAO, HORA_FIM, HORA_INICIO
+    from src.configuracao import DIAS_DE_OPERACAO, FERIADOS, HORA_FIM, HORA_INICIO
 except ModuleNotFoundError:
-    from configuracao import DIAS_DE_OPERACAO, HORA_FIM, HORA_INICIO
+    from configuracao import DIAS_DE_OPERACAO, FERIADOS, HORA_FIM, HORA_INICIO
 
 HORAS_POR_DIA = HORA_FIM - HORA_INICIO               # 16
 HORAS_POR_SEMANA = HORAS_POR_DIA * DIAS_DE_OPERACAO  # 96
@@ -32,6 +32,13 @@ HORAS_POR_SEMANA = HORAS_POR_DIA * DIAS_DE_OPERACAO  # 96
 REFERENCIA = pd.Timestamp("2000-01-03 00:00")
 UM_DIA = pd.Timedelta(days=1)
 UMA_HORA = pd.Timedelta(hours=1)
+
+DIAS_FERIADOS = sorted({pd.to_datetime(dia, format="%Y-%m-%d") for dia in FERIADOS})
+
+
+def eh_feriado(dia):
+    """True se a planta não opera nesse dia por ser feriado."""
+    return pd.Timestamp(dia).normalize() in DIAS_FERIADOS
 
 
 def relogio_de_operacao(momento):
@@ -53,7 +60,13 @@ def horas_de_operacao_entre(inicio, fim):
     """Horas de operação entre 'inicio' e 'fim' (0 se o fim vier antes)."""
     if pd.isna(inicio) or pd.isna(fim):
         return float("nan")
-    return max(relogio_de_operacao(fim) - relogio_de_operacao(inicio), 0.0)
+    horas = max(relogio_de_operacao(fim) - relogio_de_operacao(inicio), 0.0)
+    # Desconta o pedaço de cada feriado que cai entre os dois momentos
+    for feriado in DIAS_FERIADOS:
+        comeco, final = max(inicio, feriado), min(fim, feriado + UM_DIA)
+        if comeco < final:
+            horas -= relogio_de_operacao(final) - relogio_de_operacao(comeco)
+    return max(horas, 0.0)
 
 
 def momento_do_relogio(horas):

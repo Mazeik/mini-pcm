@@ -9,6 +9,7 @@ números com formato (%, horas, datas) e alinhados à direita.
 """
 
 import pandas as pd
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.chart import BarChart, LineChart, Reference
 from openpyxl.chart.shapes import GraphicalProperties
 from openpyxl.drawing.line import LineProperties
@@ -117,6 +118,24 @@ def grade_clara(eixo):
     eixo.majorGridlines.spPr = GraphicalProperties(ln=LineProperties(solidFill=CINZA_GRADE))
 
 
+def tirar_caracteres_invalidos(tabela):
+    """Tira caracteres de controle que o Excel não aceita (vêm de textos colados no sistema)."""
+    def limpar(valor):
+        return ILLEGAL_CHARACTERS_RE.sub(" ", valor) if isinstance(valor, str) else valor
+
+    # duas colunas podem ter o mesmo nome no relatório: trabalha pela posição
+    return pd.concat([tabela.iloc[:, i].map(limpar, na_action="ignore")
+                      if tabela.dtypes.iloc[i] in ("object", "str", "string") else tabela.iloc[:, i]
+                      for i in range(tabela.shape[1])], axis=1)
+
+
+def formula_vira_texto(celula):
+    """O projeto não grava fórmulas: '=...' só pode ter vindo de um texto digitado na OS."""
+    if celula.data_type in ("f", "e"):
+        celula.data_type = "s"
+        celula.quotePrefix = True   # continua texto mesmo se alguém editar a célula
+
+
 def escrever_tabela(writer, aba, tabela, linha, titulo=None, formatos_extra=None):
     """Escreve a tabela com o cabeçalho na 'linha' (contando do 1) e formata.
 
@@ -124,7 +143,7 @@ def escrever_tabela(writer, aba, tabela, linha, titulo=None, formatos_extra=None
     """
     formatos = {**FORMATOS, **(formatos_extra or {})}
     colunas_internas = list(tabela.columns)
-    tabela.rename(columns=NOMES).to_excel(writer, sheet_name=aba, startrow=linha - 1, index=False)
+    tirar_caracteres_invalidos(tabela).rename(columns=NOMES).to_excel(writer, sheet_name=aba, startrow=linha - 1, index=False)
     ws = writer.sheets[aba]
     if titulo:
         escrever_titulo(ws, linha - 1, titulo)
@@ -136,6 +155,9 @@ def escrever_tabela(writer, aba, tabela, linha, titulo=None, formatos_extra=None
         celula.border = BORDA_INFERIOR
 
     ultima = linha + len(tabela)
+    for celulas in ws.iter_rows(min_row=linha + 1, max_row=ultima, max_col=len(colunas_internas)):
+        for celula in celulas:
+            formula_vira_texto(celula)
     for numero, coluna in enumerate(colunas_internas, start=1):
         if coluna in formatos:
             for r in range(linha + 1, ultima + 1):

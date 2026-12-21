@@ -55,11 +55,12 @@ mini-pcm/
 │   └── externos/           # bases públicas baixadas (AI4I 2020); nunca editadas
 ├── saidas/                 # relatórios Excel e gráficos gerados
 ├── docs/img/               # gráficos do README
+├── docs/implantacao.md     # roteiro para usar com dados reais
 ├── src/
 │   ├── configuracao.py     # nome da planta, calendário, pesos, reserva e limites
 │   ├── conferencia.py      # conferência com o gabarito, roda à parte
 │   ├── calendario.py       # horário de operação da planta (seg a sáb, 06h-22h)
-│   ├── arquivos.py         # gravação segura (arquivo aberto no Excel)
+│   ├── arquivos.py         # gravação segura (tudo ou nada, versões anteriores), registro e alerta
 │   ├── gerar_dados.py      # fase 0
 │   ├── limpeza.py          # fase 1
 │   ├── travas.py           # travas de entrada: param a rotina se os dados forem impossíveis ou suspeitos
@@ -364,3 +365,7 @@ Anotar aqui toda decisão de regra de negócio tomada durante o projeto (data, d
 | 2026-12-21 | **Item 8 da revisão da parada 2:** OS sem o número de `executantes` (coluna ausente, vazia ou zero) conta como de 1 técnico, com aviso no terminal e em "Para decidir". | Sem a coluna, as duplas sumiam sem ninguém perceber. |
 | 2026-12-21 | **Travas de entrada, valores impossíveis:** a rotina para, sem gravar nada, se houver horas ou custo negativos, número de executantes quebrado, abertura, início ou fim depois do dia da exportação, OS em aberto acima de 500 HH, OS sem número, técnico com horas vazias ou fora de 0 a 60 ou com código repetido, e plano repetido, sem periodicidade ou sem horas. Limites propostos pelo Claude; a ajustar com dados reais. | Um técnico com horas vazias recebia 85 h na semana, "sem violar restrições". |
 | 2026-12-21 | **Travas de entrada, dados suspeitos:** a rotina também para se nenhuma OS foi aberta nos 7 dias antes da exportação, se mais de 5% das OS da última execução sumiram ou se mais de 5% das OS das últimas 12 semanas têm TAG fora do cadastro. O programador pode liberar com `--mesmo-assim`, que não vai na tarefa agendada. **Substitui** o aviso de exportação antiga. | Uma exportação de 3 semanas atrás mandava abrir 57 preventivas, e 56 já tinham OS; o aviso no terminal ninguém vê na tarefa agendada. |
+| 2026-12-21 | **Saídas protegidas:** os arquivos da semana são trocados só se todos ficarem prontos; a versão anterior vai para `saidas/anteriores/` e não é apagada sozinha. Texto que começa com `=` fica como texto no Excel e ganha apóstrofo no CSV. Toda execução vai para `saidas/execucoes.log`, e a parada cria `ATENCAO_A_ROTINA_PAROU.txt`. | Rodar de novo apagava as anotações do programador, e na tarefa agendada ninguém via o erro. |
+| 2026-12-21 | **Gerador:** `gerar_dados.py` para se `dados/brutos/` tiver algo diferente dos dados de exemplo; `--sobrescrever` libera. | Ele apagava uma exportação real sem perguntar. |
+| 2026-12-21 | **Feriados** (lista vazia por padrão): saem das horas de operação e da jornada; a capacidade da semana diminui na proporção. OS prometida para feriado vai para o próximo dia com horas, com aviso; preventiva que vence em feriado recua para o dia de trabalho anterior (ou avança, se não houver na semana). Regra proposta pelo Claude, a pedido do John de seguir sem consulta. | A planta parada não produz nem tem técnico disponível. |
+| 2026-12-21 | **Adaptação a outra empresa:** colunas e valores convertidos em `src/configuracao.py`; `MOSTRAR_NOMES = False` troca o nome do técnico pelo código nos relatórios. Dados reais nunca entram neste repositório: a empresa usa uma cópia separada (`docs/implantacao.md`). | O repositório é público e serve de portfólio. |
