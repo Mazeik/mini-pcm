@@ -262,7 +262,7 @@ Pela interface: abra o **Agendador de Tarefas** > **Criar Tarefa Básica** > gat
 
 "Tempo parado em operação" conta só a parte da parada que caiu dentro do horário da planta: um reparo que atravessa a noite só tirou produção até as 22h e depois das 6h. Por isso o MTTR daqui é menor que a duração do reparo no relógio.
 
-A falha conta no período em que a parada **começa**, e o tempo parado conta em **todos** os períodos que a parada atravessa. Por isso, numa janela curta, a disponibilidade não é exatamente MTBF ÷ (MTBF + MTTR). Uma falha concluída sem tempo parado registrado conta como falha, mas fica fora do tempo parado e do MTTR, e aparece na aba Qualidade.
+A falha conta no período em que a parada **começa**, e o tempo parado conta em **todos** os períodos que a parada atravessa. Por isso, numa janela curta, a disponibilidade não é exatamente MTBF ÷ (MTBF + MTTR). Uma falha concluída sem tempo parado registrado (vazio ou zero) conta como falha, mas fica fora do tempo parado e do MTTR, e aparece na aba Qualidade. Falha em TAG fora do cadastro não entra nos indicadores; o Resumo mostra quantas são.
 
 - **Vencimento da preventiva**: dia da última execução concluída + periodicidade do plano. Atrasada = venceu antes da segunda-feira da semana; Vencendo = vence de segunda a domingo.
 
