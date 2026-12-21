@@ -366,3 +366,61 @@ def test_verificacao_recusa_os_sem_horas():
     alocadas = pd.DataFrame({"numero_os": ["1"], "id_tecnico": ["T01"]})
     problemas = prog.verificar_restricoes(alocadas, candidatas, montar_tecnicos([{"id_tecnico": "T01"}]))
     assert problemas == ["OS 1: programada sem horas estimadas"]
+
+
+# ---------------------------------------------------------------------------
+# Emergência primeiro e dupla no mesmo turno (Etapa 3 das correções)
+# ---------------------------------------------------------------------------
+
+def test_emergencia_vale_mais_que_muitas_os_pequenas():
+    # Técnico de 35,2 h, tudo criticidade A.
+    #   P1 de 30 h vale 8 x 3 = 24. Cinco P3 de 7 h valem 5 x (2 x 3) = 30, e não cabem junto com ela.
+    #   Somando valor, ganhariam as P3. Por níveis, entra só a P1 (sobram 5,2 h).
+    candidatas = montar_candidatas(
+        [{"numero_os": "E", "prioridade": 1, "criticidade": "A", "horas_estimadas": 30}]
+        + [{"numero_os": str(i), "prioridade": 3, "criticidade": "A", "horas_estimadas": 7} for i in range(5)])
+    tecnicos = montar_tecnicos([{"id_tecnico": "T01", "capacidade_h": 35.2}])
+    alocadas, _ = prog.programar_otimizado(candidatas, tecnicos)
+    assert list(alocadas["numero_os"]) == ["E"]
+
+
+def test_p4_antiga_nao_tira_a_p1():
+    # P4 de 60 dias em equipamento A vale como P2: 4 x 3 = 12. P1 em equipamento C vale 8 x 1 = 8.
+    # Só cabe uma: entra a P1, porque o nível usa a prioridade ORIGINAL.
+    candidatas = montar_candidatas([
+        {"numero_os": "VELHA", "prioridade": 4, "criticidade": "A", "idade_dias": 60, "horas_estimadas": 8},
+        {"numero_os": "E", "prioridade": 1, "criticidade": "C", "horas_estimadas": 8},
+    ])
+    tecnicos = montar_tecnicos([{"id_tecnico": "T01"}])
+    for programar in VERSOES:
+        alocadas, _ = programar(candidatas, tecnicos)
+        assert list(alocadas["numero_os"]) == ["E"]
+
+
+@pytest.mark.parametrize("programar", VERSOES)
+@pytest.mark.parametrize("dia_fixo", [float("nan"), 0])
+def test_dupla_prefere_o_mesmo_turno(programar, dia_fixo):
+    # T02 é o mais livre (30 h), mas está sozinho no 2º turno. A dupla vai para T01 e T03.
+    candidatas = montar_candidatas([{"numero_os": "D", "horas_estimadas": 8, "executantes": 2,
+                                     "dia_fixo": dia_fixo}])
+    tecnicos = montar_tecnicos([
+        {"id_tecnico": "T01", "turno": 1, "capacidade_h": 35.2},
+        {"id_tecnico": "T02", "turno": 2, "capacidade_h": 70.0},
+        {"id_tecnico": "T03", "turno": 1, "capacidade_h": 35.2},
+    ])
+    alocadas, _ = programar(candidatas, tecnicos)
+    assert sorted(alocadas["id_tecnico"]) == ["T01", "T03"]
+
+
+@pytest.mark.parametrize("programar", VERSOES)
+def test_um_tecnico_por_turno_programa_a_dupla_e_avisa(programar):
+    candidatas = montar_candidatas([{"numero_os": "D", "horas_estimadas": 4, "executantes": 2}])
+    tecnicos = montar_tecnicos([{"id_tecnico": "T08", "turno": 1}, {"id_tecnico": "T09", "turno": 2}])
+    alocadas, nao = programar(candidatas, tecnicos)
+    assert sorted(alocadas["id_tecnico"]) == ["T08", "T09"]
+
+    por_dia = prog.distribuir_por_dia(prog.detalhar(alocadas, candidatas, tecnicos), tecnicos, SEGUNDA)
+    avisos = prog.avisos_de_data(por_dia, candidatas, tecnicos)
+    decisoes = prog.para_decidir(candidatas, nao, avisos)
+    assert list(decisoes["assunto"]) == ["Dupla em turnos diferentes"]
+    assert "T09 no 2º turno" in decisoes.loc[0, "detalhe"]

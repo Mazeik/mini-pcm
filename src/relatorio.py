@@ -47,7 +47,7 @@ NOMES = {
     "dias_atraso": "Dias de atraso", "os_aberta": "OS já aberta",
     "horas_atrasadas": "Atrasadas (h)", "horas_vencendo": "Vencendo (h)",
     "horas_necessarias": "Necessárias (h)", "capacidade_h": "Capacidade (h/semana)", "ocupacao": "Ocupação",
-    "id_tecnico": "Técnico", "nome": "Nome", "os_programadas": "OS programadas",
+    "turno": "Turno", "id_tecnico": "Técnico", "nome": "Nome", "os_programadas": "OS programadas",
     "horas_programadas": "Horas programadas", "data": "Data", "dia": "Dia", "horas": "Horas",
     "valor": "Valor", "motivo": "Motivo", "versao": "Versão",
     "data_fim": "Fim", "novos_semana": "Novos na semana", "historico": "No histórico",
@@ -417,6 +417,7 @@ def aba_comparacao(writer, comparacao, resumos):
     escrever_titulo(ws, 1, "Comparação das duas versões", tamanho=14)
     escrever_nota(ws, 2, "As OS prometidas entram iguais nas duas; elas só diferem no resto das horas. "
                          "Capacidade programável: 80% das 44 h. Valor da OS = peso da prioridade x peso da criticidade.")
+    escrever_nota(ws, 3, "A otimização garante primeiro as OS de prioridade 1, depois as de 2 e só então o valor total.")
     formato_linha = {"Horas programadas": HORAS, "% do valor possível": PCT}
     for r in range(6, 6 + len(comparacao)):
         formato = formato_linha.get(ws.cell(row=r, column=1).value, INTEIRO)

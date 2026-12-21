@@ -152,7 +152,7 @@ def main():
     alocadas, nao_programadas = resultados[VERSAO_RECOMENDADA]
     detalhe = programacao.detalhar(alocadas, candidatas, capacidade_tec)
     por_dia = programacao.distribuir_por_dia(detalhe, capacidade_tec, fim_semana)
-    avisos = programacao.avisos_de_data(por_dia, candidatas)
+    avisos = programacao.avisos_de_data(por_dia, candidatas, capacidade_tec)
     decisoes = programacao.para_decidir(candidatas, nao_programadas, avisos)
     outros = pd.DataFrame([
         {"assunto": "Analisar falha repetida", "quantidade": repetidas,
