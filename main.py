@@ -10,10 +10,12 @@ Entrega ao programador:
 Como rodar, na pasta do projeto:
     python main.py                     # foto = segunda-feira desta semana (uso real, agendado)
     python main.py --foto 2026-12-14   # foto numa data escolhida (os dados sintéticos do repositório)
+    python main.py --programar 2026-12-28   # escolhe a semana a programar
 
 A "foto" é a segunda-feira 00:00 do dia da exportação dos dados (ou antes dele).
-O relatório mostra a semana completa que termina na foto, e a programação é a
-da semana que começa nela.
+O relatório mostra a semana completa que termina na foto. A programação é a da
+semana que começa nela se a exportação foi na segunda; de terça a domingo, é a
+da semana seguinte (decisão D6).
 """
 
 import argparse
@@ -63,6 +65,7 @@ def comparar_com_gabarito(por_tipo):
 def ler_argumentos():
     leitor = argparse.ArgumentParser(description="Rotina semanal do programador de PCM.")
     leitor.add_argument("--foto", help="data da exportação dos dados (AAAA-MM-DD). Padrão: agora.")
+    leitor.add_argument("--programar", help="qualquer dia da semana a programar (AAAA-MM-DD).")
     return leitor.parse_args()
 
 
@@ -97,6 +100,8 @@ def main():
               "A exportação está atualizada? Para os dados de exemplo, use --foto 2026-12-14.")
     inicio_semana = fim_semana - indicadores.UMA_SEMANA
     rotulo = indicadores.rotulo_semana(inicio_semana)
+    escolhida = pd.Timestamp(argumentos.programar) if argumentos.programar else None
+    inicio_programada = indicadores.semana_a_programar(exportacao, escolhida)
 
     serie = indicadores.serie_semanal(tratada, equipamentos, capacidade, fim_semana, semanas=12)
     periodo_12 = indicadores.indicadores_do_periodo(tratada, equipamentos, capacidade, fim_semana, semanas=12)
@@ -124,16 +129,19 @@ def main():
     mais_quebra, sem_componente = classificador.o_que_mais_quebra(classificadas, fim_semana)
     repetidas = (mais_quebra["repetida"] == "Sim").sum()
 
-    # 4. Preventivas da próxima semana (a que começa no momento da 'foto')
-    prev_lista = preventivas.lista_da_semana(plano, tratada, fim_semana)
+    # 4. Preventivas da semana programada
+    no_prazo = tratada[programacao.ainda_no_prazo(tratada, exportacao, inicio_programada)]
+    prev_lista = preventivas.lista_da_semana(plano, tratada, inicio_programada,
+                                             planos_no_prazo=set(no_prazo["id_plano"].dropna()))
     prev_horas = preventivas.horas_por_especialidade(prev_lista, capacidade_por_esp)
-    prev_abrir = preventivas.os_para_abrir(prev_lista, fim_semana)
-    rotulo_proxima = indicadores.rotulo_semana(fim_semana)
+    prev_abrir = preventivas.os_para_abrir(prev_lista, inicio_programada)
+    rotulo_proxima = indicadores.rotulo_semana(inicio_programada)
     caminho_prev = salvar(lambda c: prev_abrir.to_csv(c, **FORMATO_CSV),
                           SAIDAS / f"preventivas_para_abrir_{rotulo_proxima}.csv")
 
-    # 5. Programação da próxima semana: as duas versões, conferidas
-    candidatas = programacao.montar_candidatas(tratada, prev_abrir, equipamentos, fim_semana)
+    # 5. Programação da semana: as duas versões, conferidas
+    candidatas = programacao.montar_candidatas(tratada, prev_abrir, equipamentos, inicio_programada,
+                                               exportacao)
     capacidade_tec = programacao.capacidade_dos_tecnicos(tecnicos)
     resultados = {
         "Regra simples": programacao.programar_por_regra(candidatas, capacidade_tec),
@@ -152,9 +160,9 @@ def main():
 
     alocadas, nao_programadas = resultados[VERSAO_RECOMENDADA]
     detalhe = programacao.detalhar(alocadas, candidatas, capacidade_tec)
-    por_dia = programacao.distribuir_por_dia(detalhe, capacidade_tec, fim_semana)
+    por_dia = programacao.distribuir_por_dia(detalhe, capacidade_tec, inicio_programada)
     avisos = programacao.avisos_de_data(por_dia, candidatas, capacidade_tec)
-    paradas = programacao.paradas_para_conferir(tratada, equipamentos, fim_semana)
+    paradas = programacao.paradas_para_conferir(tratada, equipamentos, inicio_programada)
     decisoes = programacao.para_decidir(candidatas, nao_programadas, avisos, paradas)
     outros = pd.DataFrame([
         {"assunto": "Analisar falha repetida", "quantidade": repetidas,
@@ -165,7 +173,7 @@ def main():
     comparacao_prog = programacao.comparar_versoes(candidatas, resultados)
 
     caminho_prog = salvar(
-        lambda c: relatorio.gerar_programacao(c, rotulo_proxima, fim_semana, VERSAO_RECOMENDADA, decisoes,
+        lambda c: relatorio.gerar_programacao(c, rotulo_proxima, inicio_programada, VERSAO_RECOMENDADA, decisoes,
                                               outros, resumos[VERSAO_RECOMENDADA], detalhe, por_dia,
                                               comparacao_prog, resumos),
         SAIDAS / f"programacao_{rotulo_proxima}.xlsx")
@@ -175,6 +183,7 @@ def main():
         lambda c: relatorio.gerar_relatorio(
             c,
             semana={"rotulo": rotulo, "inicio": inicio_semana, "fim": fim_semana,
+                    "programada": inicio_programada,
                     "ressalvas": ressalvas},
             serie=serie,
             periodo_12=periodo_12,
@@ -206,6 +215,9 @@ def main():
         print(f"  - {assunto}: {quantidade}")
     print(f"  - Analisar falha repetida: {repetidas} (aba 'O que mais quebra' do relatório)")
     print(f"  - Corrigir dados no sistema de origem: {len(problemas_semana)} (aba 'Qualidade dos dados')")
+    if len(no_prazo):
+        print(f"Fora da programação: {len(no_prazo)} OS prometidas antes de {inicio_programada:%d/%m} "
+              "que ainda estão no prazo.")
     print(f"Preventivas para abrir: {len(prev_abrir)} ({caminho_prev.name}).")
     print(f"Indicadores da semana {rotulo}: {caminho_rel.name}.")
 

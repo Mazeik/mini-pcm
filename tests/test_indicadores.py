@@ -367,3 +367,12 @@ def test_parada_aberta_com_falha_nova_e_avisada():
     avisos = ind.paradas_abertas_com_falha_nova(os_, t(168))
     assert list(avisos["numero_os"]) == [1]
     assert "1 falha(s)" in avisos["detalhe"].iloc[0] and "(OS 2)" in avisos["detalhe"].iloc[0]
+
+
+def test_semana_a_programar():
+    # Segunda 06/01: a própria semana. Quarta 08/01 e sexta 10/01: a de 13/01.
+    assert ind.semana_a_programar(t(9)) == T0
+    assert ind.semana_a_programar(t(2 * 24 + 9)) == t(168)
+    assert ind.semana_a_programar(t(4 * 24 + 9)) == t(168)
+    # --programar vence a regra: quinta 23/01 -> semana de 20/01
+    assert ind.semana_a_programar(t(4 * 24), escolhida=pd.Timestamp("2025-01-23")) == t(2 * 168)

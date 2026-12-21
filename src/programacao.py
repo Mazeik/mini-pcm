@@ -91,6 +91,17 @@ def dia_prometido(candidatas, inicio_semana):
     return dia_fixo, aviso
 
 
+def ainda_no_prazo(os_, exportacao, inicio_semana):
+    """True nas OS prometidas entre o dia da exportação e a semana programada.
+
+    Exportando na sexta para programar a segunda seguinte, a OS prometida para
+    sexta ou sábado ainda não atrasou: não entra de novo na programação.
+    """
+    dia = os_["data_programada"].dt.normalize()
+    return ((os_["status"] == "Programada")
+            & (dia >= pd.Timestamp(exportacao).normalize()) & (dia < inicio_semana))
+
+
 def prioridade_com_idade(prioridade, idade_dias):
     """Prioridade depois do envelhecimento: P4 com 8 semanas na fila vira P2.
 
@@ -121,12 +132,18 @@ def completar_colunas(candidatas):
     return candidatas
 
 
-def montar_candidatas(os_, novas, equipamentos, momento):
-    """OS que podem ser programadas: abertas (sem 'Aguardando peça') + preventivas novas."""
+def montar_candidatas(os_, novas, equipamentos, momento, exportacao=None):
+    """OS que podem ser programadas: abertas (sem 'Aguardando peça') + preventivas novas.
+
+    momento: segunda-feira da semana programada. exportacao: dia em que os dados foram
+    exportados; se informado, ficam de fora as OS prometidas que ainda não venceram.
+    """
     colunas = ["numero_os", "tag", "tipo", "prioridade", "especialidade", "descricao",
                "status", "data_abertura", "data_programada", "horas_estimadas", "executantes"]
 
     abertas = os_[os_["status"].isin(STATUS_PROGRAMAVEIS)].copy()
+    if exportacao is not None:
+        abertas = abertas[~ainda_no_prazo(abertas, exportacao, momento)]
     abertas["numero_os"] = abertas["numero_os"].astype(str)
     if "executantes" not in abertas.columns:
         abertas["executantes"] = 1

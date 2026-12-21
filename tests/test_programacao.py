@@ -542,3 +542,28 @@ def test_parada_esquecida_aberta_aparece_no_para_decidir():
     decisoes = prog.para_decidir(candidatas, vazio, sem_avisos, paradas)
     assert list(decisoes["assunto"]) == ["Parada aberta com falha nova"]
     assert decisoes.loc[0, "numero_os"] == "1" and decisoes.loc[0, "criticidade"] == "A"
+
+
+# ---------------------------------------------------------------------------
+# Semana programada (Etapa 5 das correções)
+# ---------------------------------------------------------------------------
+
+def test_prometida_ainda_no_prazo_fica_fora():
+    # Exportação na sexta 31/01; programando a semana de 03/02.
+    #   1: prometida sexta 31/01 e 2: sábado 01/02 -> ainda no prazo, fora.
+    #   3: prometida quinta 30/01 -> já passou: entra na segunda, com aviso.
+    #   4: prometida para 04/02 -> entra normalmente. 5: Aberta com data no sábado -> entra.
+    os_ = os_abertas([
+        {"numero_os": 1, "status": "Programada", "data_programada": pd.Timestamp("2025-01-31 07:00")},
+        {"numero_os": 2, "status": "Programada", "data_programada": pd.Timestamp("2025-02-01 07:00")},
+        {"numero_os": 3, "status": "Programada", "data_programada": pd.Timestamp("2025-01-30 07:00")},
+        {"numero_os": 4, "status": "Programada", "data_programada": pd.Timestamp("2025-02-04 07:00")},
+        {"numero_os": 5, "data_programada": pd.Timestamp("2025-02-01 07:00")},
+    ])
+    novas = pd.DataFrame(columns=["tag", "tipo", "prioridade", "especialidade", "descricao",
+                                  "horas_estimadas", "data_programada"]).astype({"data_programada": "datetime64[ns]"})
+    equipamentos = pd.DataFrame({"tag": ["B-101"], "criticidade": ["A"]})
+    candidatas = prog.montar_candidatas(os_, novas, equipamentos, SEGUNDA, pd.Timestamp("2025-01-31 15:00"))
+
+    assert list(candidatas["numero_os"]) == ["3", "4", "5"]
+    assert "já passou" in candidatas.set_index("numero_os").loc["3", "aviso_data"]

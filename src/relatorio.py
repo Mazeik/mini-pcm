@@ -50,7 +50,7 @@ NOMES = {
     "turno": "Turno", "id_tecnico": "Técnico", "nome": "Nome", "os_programadas": "OS programadas",
     "horas_programadas": "Horas programadas", "data": "Data", "dia": "Dia", "horas": "Horas",
     "valor": "Valor", "motivo": "Motivo", "versao": "Versão",
-    "data_fim": "Fim", "novos_semana": "Novos na semana", "historico": "No histórico",
+    "data_fim": "Fim", "observacao": "Observação", "novos_semana": "Novos na semana", "historico": "No histórico",
     "assunto": "Assunto", "data_prometida": "Data prometida", "dia_fixo": "Dia prometido",
     "onde_ver": "Onde ver", "base_mtbf": "Base do MTBF",
     "prioridade_efetiva": "Prioridade com idade", "executantes": "Técnicos na OS",
@@ -461,7 +461,7 @@ def gerar_relatorio(caminho, semana, serie, periodo_12, ranking, periodo, backlo
         tabela, sem_componente, dias, minimo = mais_quebra
         aba_o_que_mais_quebra(writer, tabela, sem_componente, semana["fim"], dias, minimo)
         aba_backlog(writer, backlog_resumo, backlog_lista, semana["fim"])
-        aba_preventivas(writer, preventivas_horas, preventivas_lista, semana["fim"])
+        aba_preventivas(writer, preventivas_horas, preventivas_lista, semana["programada"])
         aba_qualidade(writer, problemas, problemas_semana)
         aba_log(writer, log, diagnostico, totais)
 

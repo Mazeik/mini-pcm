@@ -339,6 +339,19 @@ def momento_da_foto(exportacao):
     return dia - pd.Timedelta(days=dia.weekday())
 
 
+def semana_a_programar(exportacao, escolhida=None):
+    """Segunda-feira da semana a programar (decisão D6).
+
+    Exportou na segunda: a semana que começa. De terça a domingo: a próxima,
+    porque a corrente já está em andamento. 'escolhida' (--programar) troca a
+    regra: vale a semana que contém essa data.
+    """
+    if escolhida is not None:
+        return momento_da_foto(escolhida)
+    foto = momento_da_foto(exportacao)
+    return foto if pd.Timestamp(exportacao).weekday() == 0 else foto + UMA_SEMANA
+
+
 def dados_parecem_antigos(os_, foto, dias=7):
     """True se nenhuma OS foi aberta nos 'dias' antes da foto (exportação velha?)."""
     return os_["data_abertura"].max() < foto - pd.Timedelta(days=dias)
