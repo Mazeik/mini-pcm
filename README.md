@@ -37,7 +37,7 @@ dados brutos (CSV) -> limpeza -> indicadores -> preventivas -> programação -> 
 Na segunda-feira, o programador abre **um arquivo** (`programacao_AAAA-SS.xlsx`) e começa pela aba **"Para decidir"**, que reúne só o que a ferramenta não resolve: urgentes que ficaram de fora, datas prometidas que precisaram mudar, duplas sem horário comum ou em turnos diferentes, OS sem técnicos suficientes, sem horas estimadas ou com cadastro a corrigir, paradas esquecidas abertas, preventivas a abrir no sistema, OS que ficam para a próxima semana, quantas falhas repetidas pedem análise e quantos problemas de dados novos há para corrigir.
 
 - **Calendário da planta** ([src/configuracao.py](src/configuracao.py)): a planta opera de segunda a sábado, das 06h às 22h (96 h por semana). Os indicadores contam só as horas de operação. O mesmo arquivo guarda o nome da planta, os pesos, a reserva de horas e os limites.
-- **Limpeza** ([src/limpeza.py](src/limpeza.py)): lê CSV em UTF-8 ou ANSI (datas `AAAA-MM-DD` ou `DD/MM/AAAA`), para com mensagem clara se faltar coluna ou houver valor impossível, padroniza TAGs, converte números digitados com ponto, remove duplicadas, corrige datas trocadas e **marca** (sem excluir) horas absurdas, horas vazias e descrições sem informação. Cada regra fica registrada num log.
+- **Limpeza** ([src/limpeza.py](src/limpeza.py)): lê CSV em UTF-8 ou ANSI (datas `AAAA-MM-DD` ou `DD/MM/AAAA`), para com mensagem clara se faltar coluna ou houver valor que não conhece (status, tipo, número ou data), padroniza TAGs e grafias (`Sim` → `S`, `CONCLUIDA` → `Concluída`), converte números digitados com ponto, remove duplicadas, corrige datas trocadas e **marca** (sem excluir) horas absurdas, horas vazias e descrições sem informação. Cada regra fica registrada num log.
 - **Indicadores** ([src/indicadores.py](src/indicadores.py)): uma função por indicador, testada com exemplos calculados à mão ([tests/](tests/)).
 - **Preventivas** ([src/preventivas.py](src/preventivas.py)): cruza o plano de preventiva com a última execução de cada plano e lista o que está atrasado e o que vence na próxima semana, com as horas por especialidade. Gera um CSV pronto para virar OS, sem duplicar OS que já estão abertas.
 - **Programação semanal** ([src/programacao.py](src/programacao.py)): põe primeiro as OS já prometidas, no dia prometido, e preenche o resto das horas com uma otimização (`pulp`) que garante antes as emergências. Uma regra simples roda junto, só para comparação.
@@ -176,7 +176,7 @@ As 30 frases estão em [tests/dados/frases_novas.csv](tests/dados/frases_novas.c
 - **Palavra nova não é reconhecida.** *Retentor*, *inversor*, *cavitando*, *calibrada*, *incrustação* e *empenado* passaram em branco até serem acrescentadas. Numa planta real, o dicionário cresce assim, uma palavra por vez: esse é o custo de manter a versão por regras.
 - **A correção de digitação pode inventar.** *isolamento* virava *rolamento*, *patinando* virava *pingando* e *queimado* virava *queimador*, até essas palavras entrarem na lista de palavras comuns.
 - **Peça x conjunto é ambíguo.** Em "válvula de fundo dando passagem, substituída gaxeta da haste", o técnico trocou a gaxeta, mas o planejador quer saber que a válvula falhou. 4 dos 5 erros que restam são desse tipo; o quinto é "desarmando por alta temperatura" (o problema é o aquecimento, e não o desarme).
-- **Negação só antes do termo.** "sem vazamento" e "não foi necessário trocar" são ignorados; "vazamento não encontrado" ainda conta como vazamento.
+- **Negação só antes do termo.** "sem vazamento", "não está vazando" e "não foi necessário trocar" são ignorados; "vazamento não encontrado" ainda conta como vazamento. A negação não atravessa a vírgula: em "sem vazamento, folga ou ruído", a folga ainda conta.
 - **33 corretivas dos últimos 90 dias não citam o componente** ("parou sem motivo aparente, resetado"). O classificador não inventa: deixa em branco e conta à parte.
 
 A versão com IA (modelo de linguagem por API) ficou de fora por decisão do projeto. Ela seria o próximo passo natural para as palavras novas que o dicionário não conhece.
@@ -223,13 +223,14 @@ python -m venv .venv
 .venv\Scripts\python src\gerar_dados.py                    # gera os dados (só na primeira vez)
 .venv\Scripts\python main.py --foto 2026-12-14             # limpa, calcula e gera os relatórios
 .venv\Scripts\python main.py --programar 2026-12-28         # escolhe outra semana para programar
+.venv\Scripts\python main.py --programar atual              # a semana de hoje, em qualquer dia
 .venv\Scripts\python -m pytest                             # roda os testes
 .venv\Scripts\python -m src.preditiva                      # Fase 5 (opcional): estudo na base AI4I 2020
 .venv\Scripts\python -m src.conferencia                    # confere os resultados com o gabarito do gerador
 .venv\Scripts\python -m src.graficos_readme --foto 2026-12-14   # refaz os gráficos deste README
 ```
 
-**A data da foto.** `--foto` é a data em que os dados foram exportados do sistema. O relatório mostra a última semana completa (segunda a domingo) antes dela, e a programação é da semana que começa na segunda dessa data, se a exportação foi na segunda; de terça a domingo, é a da semana seguinte, e as OS prometidas que ainda não venceram ficam de fora. `--programar` escolhe outra semana. Sem `--foto`, vale a data de hoje: é o uso real, com a exportação feita na hora. Os dados de exemplo foram "exportados" na segunda 14/12/2026; se a exportação parecer antiga (nenhuma OS aberta nos 7 dias antes da foto), o programa avisa.
+**A data da foto.** `--foto` é a data em que os dados foram exportados do sistema. O relatório mostra a última semana completa (segunda a domingo) antes dela, e a programação é da semana que começa na segunda dessa data, se a exportação foi na segunda; de terça a domingo, é a da semana seguinte, e as OS prometidas que ainda não venceram ficam de fora. OS prometida para depois da semana programada também fica fora, com a data mantida, e o terminal diz quantas são. `--programar` escolhe outra semana, e `--programar atual` usa a semana da foto em qualquer dia. Sem `--foto`, vale a data de hoje: é o uso real, com a exportação feita na hora. Os dados de exemplo foram "exportados" na segunda 14/12/2026; se a exportação parecer antiga (nenhuma OS aberta nos 7 dias antes da foto), o programa avisa.
 
 O programador começa por `saidas/programacao_AAAA-SS.xlsx` (aba "Para decidir"). O relatório de indicadores sai em `saidas/relatorio_pcm_AAAA-SS.xlsx`, a lista de preventivas a abrir em `saidas/preventivas_para_abrir_AAAA-SS.csv` e os dados tratados em `dados/tratados/`. O terminal mostra primeiro um resumo para o programador e, no fim, a comparação das duas versões da programação. A conferência com o gabarito dos dados sintéticos roda à parte (`python -m src.conferencia`).
 
@@ -238,12 +239,12 @@ O programador começa por `saidas/programacao_AAAA-SS.xlsx` (aba "Para decidir")
 Pelo PowerShell, trocando `C:\caminho\mini-pcm` pela pasta do projeto:
 
 ```powershell
-schtasks /Create /SC WEEKLY /D MON /ST 07:00 /TN "Mini-PCM relatorio semanal" /TR "\"C:\caminho\mini-pcm\.venv\Scripts\python.exe\" \"C:\caminho\mini-pcm\main.py\""
+schtasks /Create /SC WEEKLY /D MON /ST 07:00 /TN "Mini-PCM relatorio semanal" /TR "\"C:\caminho\mini-pcm\.venv\Scripts\python.exe\" \"C:\caminho\mini-pcm\main.py\" --programar atual"
 ```
 
 Isso roda o relatório toda segunda-feira às 7h, com a foto na própria segunda. Os caminhos do projeto são resolvidos a partir do `main.py`, então não é preciso definir a pasta de trabalho.
 
-Pela interface: abra o **Agendador de Tarefas** > **Criar Tarefa Básica** > gatilho **Semanalmente** (segunda, 07:00) > ação **Iniciar um programa**, com o `python.exe` do `.venv` em *Programa* e o caminho do `main.py` em *Argumentos*. Nas propriedades da tarefa, marque **"Executar a tarefa o mais cedo possível após uma inicialização agendada ter sido perdida"**, para o relatório sair mesmo se o computador estiver desligado no horário.
+Pela interface: abra o **Agendador de Tarefas** > **Criar Tarefa Básica** > gatilho **Semanalmente** (segunda, 07:00) > ação **Iniciar um programa**, com o `python.exe` do `.venv` em *Programa* e o caminho do `main.py`, seguido de `--programar atual`, em *Argumentos*. Nas propriedades da tarefa, marque **"Executar a tarefa o mais cedo possível após uma inicialização agendada ter sido perdida"**, para o relatório sair mesmo se o computador estiver desligado no horário. O `--programar atual` garante que, mesmo rodando na terça, saia a programação desta semana, e não a da próxima; nesse caso ela ainda distribui horas na segunda que já passou.
 
 ## 5. Premissas
 
