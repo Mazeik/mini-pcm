@@ -43,6 +43,8 @@ MARCACOES = [
     ("horas_absurdas", "Horas reais absurdas"),
     ("horas_vazias", "OS concluída sem horas reais"),
     ("descricao_inutil", "Descrição sem informação"),
+    ("sem_horas_estimadas", "OS em aberto sem horas estimadas"),
+    ("numero_os_repetido", "Número de OS repetido"),
 ]
 
 
@@ -194,6 +196,16 @@ def marcar_horas_vazias(tabela, log):
     return tabela
 
 
+def marcar_sem_horas_estimadas(tabela, log):
+    """OS que ainda vai ser feita, mas sem estimativa: não dá para programar."""
+    tabela = tabela.copy()
+    em_aberto = ~tabela["status"].isin(["Concluída", "Cancelada"])
+    sem_horas = em_aberto & ~(tabela["horas_estimadas"] > 0)   # pega vazio e zero
+    tabela["sem_horas_estimadas"] = sem_horas
+    registrar(log, "OS em aberto sem horas estimadas", "marcada", sem_horas.sum(), listar_os(tabela, sem_horas))
+    return tabela
+
+
 def marcar_descricoes_inuteis(tabela, log):
     tabela = tabela.copy()
     normalizada = tabela["descricao"].map(normalizar_texto)
@@ -222,6 +234,7 @@ def limpar_os(tabela, tags_validas):
     tabela = marcar_horas_absurdas(tabela, log)
     tabela = marcar_horas_vazias(tabela, log)
     tabela = marcar_descricoes_inuteis(tabela, log)
+    tabela = marcar_sem_horas_estimadas(tabela, log)
 
     # Conferência de totais: entrada = saída + removidas
     linhas_saida = len(tabela)
@@ -272,4 +285,8 @@ def detalhar(linhas, coluna):
                 + linhas["horas_estimadas"].map("{:g}".format) + " h estimadas")
     if coluna == "horas_vazias":
         return "preencher horas reais"
+    if coluna == "sem_horas_estimadas":
+        return "preencher horas estimadas"
+    if coluna == "numero_os_repetido":
+        return "mesmo número em OS com conteúdo diferente"
     return "'" + linhas["descricao"] + "'"

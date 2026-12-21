@@ -71,3 +71,17 @@ def test_problemas_novos_so_da_semana():
     })
     novos = limpeza.problemas_novos(problemas, pd.Timestamp("2025-02-03"), pd.Timestamp("2025-02-10"))
     assert list(novos["numero_os"]) == [1, 2]
+
+
+def test_marcar_sem_horas_estimadas_aparece_na_aba_qualidade():
+    # Só conta OS que ainda vai ser feita: a 3 (concluída) e a 4 (cancelada) não.
+    tabela = pd.DataFrame({
+        "numero_os": [1, 2, 3, 4, 5],
+        "status": ["Aberta", "Programada", "Concluída", "Cancelada", "Aberta"],
+        "horas_estimadas": [np.nan, 0.0, np.nan, 0.0, 2.0],
+    })
+    resultado = limpeza.marcar_sem_horas_estimadas(tabela, [])
+    assert list(resultado["sem_horas_estimadas"]) == [True, True, False, False, False]
+
+    marcadas = [coluna for coluna, _ in limpeza.MARCACOES]
+    assert "sem_horas_estimadas" in marcadas and "numero_os_repetido" in marcadas

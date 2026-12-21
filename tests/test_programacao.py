@@ -294,3 +294,75 @@ def test_dupla_trabalha_nos_mesmos_dias():
     por_dia = prog.distribuir_por_dia(detalhe, tecnicos, SEGUNDA)
     dupla = por_dia[por_dia["numero_os"] == "D"]
     assert list(zip(dupla["id_tecnico"], dupla["dia"], dupla["horas"])) == [("T01", "Ter", 4.0), ("T02", "Ter", 4.0)]
+
+
+# ---------------------------------------------------------------------------
+# Dado faltando não pode sumir nem travar (Etapa 1 das correções)
+# ---------------------------------------------------------------------------
+
+def os_abertas(linhas):
+    """OS como saem da limpeza, para passar pelo montar_candidatas."""
+    padrao = {"tag": "B-101", "tipo": "Corretiva", "prioridade": 3, "especialidade": "mecânica",
+              "status": "Aberta", "descricao": "x", "horas_estimadas": 2.0,
+              "data_abertura": pd.Timestamp("2025-01-24"), "data_programada": pd.NaT}
+    return pd.DataFrame([{**padrao, **linha} for linha in linhas])
+
+
+def programar_tudo(os_, programar):
+    """Do montar_candidatas até a distribuição por dia e a lista de decisões."""
+    novas = pd.DataFrame(columns=["tag", "tipo", "prioridade", "especialidade", "descricao",
+                                  "horas_estimadas", "data_programada"]).astype({"data_programada": "datetime64[ns]"})
+    equipamentos = pd.DataFrame({"tag": ["B-101"], "criticidade": ["A"]})
+    tecnicos = montar_tecnicos([{"id_tecnico": "T01", "capacidade_h": 35.2}])
+    candidatas = prog.montar_candidatas(os_, novas, equipamentos, SEGUNDA)
+    alocadas, nao = programar(candidatas, tecnicos)
+    assert prog.verificar_restricoes(alocadas, candidatas, tecnicos) == []
+    por_dia = prog.distribuir_por_dia(prog.detalhar(alocadas, candidatas, tecnicos), tecnicos, SEGUNDA)
+    # toda OS alocada precisa aparecer em algum dia
+    assert set(por_dia["numero_os"]) == set(alocadas["numero_os"])
+    decisoes = prog.para_decidir(candidatas, nao, prog.avisos_de_data(por_dia, candidatas))
+    return candidatas, alocadas, decisoes
+
+
+VERSOES = [prog.programar_por_regra, prog.programar_otimizado]
+
+
+@pytest.mark.parametrize("programar", VERSOES)
+@pytest.mark.parametrize("status", ["Aberta", "Programada"])
+@pytest.mark.parametrize("horas", [float("nan"), 0.0])
+def test_os_sem_horas_vai_para_decidir(programar, status, horas):
+    # A Programada ainda tem data já passada: não pode dizer que foi "colocada na segunda"
+    os_ = os_abertas([{"numero_os": 1, "status": status, "horas_estimadas": horas,
+                       "data_programada": pd.Timestamp("2025-01-27")}])
+    _, alocadas, decisoes = programar_tudo(os_, programar)
+
+    assert alocadas.empty
+    assert list(decisoes["assunto"]) == ["Estimar horas da OS"]
+    assert decisoes.loc[0, "detalhe"] == "sem horas estimadas"
+
+
+@pytest.mark.parametrize("programar", VERSOES)
+def test_tag_fora_do_cadastro_e_programada_com_aviso(programar):
+    candidatas, alocadas, decisoes = programar_tudo(os_abertas([{"numero_os": 1, "tag": "XX-9"}]), programar)
+
+    assert candidatas.loc[0, "criticidade"] == "B"
+    assert list(alocadas["numero_os"]) == ["1"]
+    assert list(decisoes["assunto"]) == ["Conferir TAG no cadastro"]
+
+
+@pytest.mark.parametrize("programar", VERSOES)
+def test_numero_repetido_programa_as_duas_linhas(programar):
+    os_ = os_abertas([{"numero_os": 15064, "horas_estimadas": 2.0},
+                      {"numero_os": 15064, "horas_estimadas": 3.0},
+                      {"numero_os": 15065}])
+    candidatas, alocadas, _ = programar_tudo(os_, programar)
+
+    assert list(candidatas["numero_os"]) == ["15064/1", "15064/2", "15065"]
+    assert sorted(alocadas["numero_os"]) == ["15064/1", "15064/2", "15065"]
+
+
+def test_verificacao_recusa_os_sem_horas():
+    candidatas = montar_candidatas([{"numero_os": "1", "horas_estimadas": float("nan")}])
+    alocadas = pd.DataFrame({"numero_os": ["1"], "id_tecnico": ["T01"]})
+    problemas = prog.verificar_restricoes(alocadas, candidatas, montar_tecnicos([{"id_tecnico": "T01"}]))
+    assert problemas == ["OS 1: programada sem horas estimadas"]

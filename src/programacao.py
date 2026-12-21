@@ -50,6 +50,10 @@ FOLGA = 1e-9  # tolerância para comparar horas com casas decimais
 
 SEM_HORAS = "sem horas livres na especialidade"
 DIVIDIR = "maior que a semana de um técnico: dividir em etapas"
+SEM_ESTIMATIVA = "sem horas estimadas"
+
+# OS com TAG fora do cadastro: não se sabe a criticidade (decisão de 2026-12-21)
+CRITICIDADE_PROVISORIA = "B"
 
 
 # ---------------------------------------------------------------------------
@@ -93,6 +97,8 @@ def completar_colunas(candidatas):
     if "executantes" not in candidatas.columns:
         candidatas["executantes"] = 1
     candidatas["executantes"] = candidatas["executantes"].fillna(1).astype(int)
+    if "tag_sem_cadastro" not in candidatas.columns:
+        candidatas["tag_sem_cadastro"] = False
     candidatas["prioridade_efetiva"] = [prioridade_com_idade(p, i) for p, i in
                                         zip(candidatas["prioridade"], candidatas["idade_dias"])]
     candidatas["valor"] = (candidatas["prioridade_efetiva"].map(PESO_PRIORIDADE)
@@ -121,7 +127,15 @@ def montar_candidatas(os_, novas, equipamentos, momento):
     novas["executantes"] = 1
 
     candidatas = pd.concat([abertas[colunas], novas[colunas]], ignore_index=True)
+
+    # Número repetido (OS diferentes com o mesmo número): vira 15064/1, 15064/2
+    repetido = candidatas["numero_os"].duplicated(keep=False)
+    ordem_no_numero = candidatas.groupby("numero_os").cumcount() + 1
+    candidatas.loc[repetido, "numero_os"] += "/" + ordem_no_numero[repetido].astype(str)
+
     candidatas = candidatas.merge(equipamentos[["tag", "criticidade"]], on="tag", how="left")
+    candidatas["tag_sem_cadastro"] = candidatas["criticidade"].isna()
+    candidatas["criticidade"] = candidatas["criticidade"].fillna(CRITICIDADE_PROVISORIA)
     candidatas["idade_dias"] = (momento - candidatas["data_abertura"]).dt.days
     candidatas = completar_colunas(candidatas)
     candidatas["dia_fixo"], candidatas["aviso_data"] = dia_prometido(candidatas, momento)
@@ -143,6 +157,9 @@ def ordenar_por_regra(candidatas):
 
 def motivo_impossivel(os_, tecnicos):
     """Motivo para uma OS que nenhuma versão conseguiria programar (ou None)."""
+    # Primeiro as horas: comparações com vazio dão sempre False e deixariam a OS passar
+    if not os_.horas_por_tecnico > 0:
+        return SEM_ESTIMATIVA
     da_especialidade = tecnicos[tecnicos["especialidade"] == os_.especialidade]
     if da_especialidade.empty:
         return "nenhum técnico da especialidade"
@@ -304,6 +321,8 @@ def programar_otimizado(candidatas, tecnicos):
     # Só cria a variável quando a combinação é permitida (mesma especialidade e cabe no que sobrou)
     x, y = {}, {}
     for i, os_ in enumerate(soltas.itertuples()):
+        if motivo_impossivel(os_, tecnicos):
+            continue
         possiveis = [t for t in tecnicos.itertuples()
                      if t.especialidade == os_.especialidade
                      and os_.horas_por_tecnico <= livres[t.id_tecnico] + FOLGA]
@@ -363,6 +382,9 @@ def verificar_restricoes(alocadas, candidatas, tecnicos):
 
     for linha in alocadas[alocadas.duplicated()].itertuples():
         problemas.append(f"OS {linha.numero_os}: técnico {linha.id_tecnico} aparece duas vezes")
+
+    for numero in junta.loc[~(junta["horas_estimadas"] > 0), "numero_os"].unique():
+        problemas.append(f"OS {numero}: programada sem horas estimadas")
 
     contagem = junta.groupby("numero_os").agg(tecnicos=("id_tecnico", "nunique"),
                                               precisa=("executantes", "first"))
@@ -455,7 +477,9 @@ def distribuir_por_dia(detalhe, tecnicos, inicio_semana):
 def avisos_de_data(por_dia, candidatas):
     """Avisos para o programador: data prometida que mudou (passada, domingo ou dia cheio)
     e dupla que não conseguiu trabalhar junta nos mesmos dias."""
-    avisos = candidatas.loc[candidatas["aviso_data"] != "", ["numero_os", "aviso_data"]]
+    # Só das OS que entraram: dizer "colocada na segunda" de uma OS que ficou de fora confunde
+    mudou = (candidatas["aviso_data"] != "") & candidatas["numero_os"].isin(por_dia["numero_os"])
+    avisos = candidatas.loc[mudou, ["numero_os", "aviso_data"]]
     avisos = avisos.rename(columns={"aviso_data": "detalhe"}).to_dict("records")
 
     prometidas = por_dia[por_dia["data_prometida"].notna()]
@@ -482,6 +506,8 @@ def avisos_de_data(por_dia, candidatas):
 def para_decidir(candidatas, nao_programadas, avisos):
     """Tudo o que a ferramenta não resolve sozinha: a agenda de decisões do programador."""
     def assunto_do_motivo(motivo):
+        if motivo == SEM_ESTIMATIVA:
+            return "Estimar horas da OS"
         if motivo == DIVIDIR:
             return "Dividir em etapas"
         if motivo == "nenhum técnico da especialidade" or motivo.startswith("precisa de"):
@@ -497,13 +523,18 @@ def para_decidir(candidatas, nao_programadas, avisos):
     novas = candidatas.loc[candidatas["status"] == "Nova", ["numero_os"]].assign(
         assunto="Abrir preventiva no sistema", detalhe="preventiva nova da semana (CSV de OS a abrir)")
 
+    sem_cadastro = candidatas.loc[candidatas["tag_sem_cadastro"], ["numero_os"]].assign(
+        assunto="Conferir TAG no cadastro",
+        detalhe=f"TAG fora do cadastro: criticidade {CRITICIDADE_PROVISORIA} provisória")
+
     # Urgentes de verdade (prioridade 1 e 2 ORIGINAL) que ficaram de fora vêm em destaque.
     # OS que só chegou a P2 pelo envelhecimento não é urgência.
-    tabela = pd.concat([fora, datas, novas], ignore_index=True).merge(candidatas, on="numero_os")
+    tabela = pd.concat([fora, datas, novas, sem_cadastro], ignore_index=True).merge(candidatas, on="numero_os")
     tabela.loc[(tabela["assunto"] == "Fica para a próxima semana") & (tabela["prioridade"] <= 2),
                "assunto"] = "Urgente fora da semana"
 
-    ordem = ["Urgente fora da semana", "Data prometida não cabe", "Sem técnicos suficientes na especialidade",
+    ordem = ["Urgente fora da semana", "Data prometida não cabe", "Estimar horas da OS",
+             "Conferir TAG no cadastro", "Sem técnicos suficientes na especialidade",
              "Dividir em etapas", "Dupla em dias diferentes", "Data prometida ajustada",
              "Abrir preventiva no sistema", "Fica para a próxima semana"]
     tabela["ordem"] = tabela["assunto"].map(ordem.index)
