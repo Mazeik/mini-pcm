@@ -23,6 +23,7 @@ import re
 
 import pandas as pd
 
+from src.configuracao import JANELA_REPETICAO_DIAS, MINIMO_REPETICOES
 from src.limpeza import normalizar_texto
 
 # ---------------------------------------------------------------------------
@@ -365,8 +366,6 @@ def comparar_com_gabarito(classificadas, gabarito):
 # ---------------------------------------------------------------------------
 
 # Falha repetida = mesmo equipamento e mesmo componente com 3 ou mais corretivas em 90 dias
-JANELA_REPETICAO_DIAS = 90
-MINIMO_REPETICOES = 3
 
 
 def mais_comum(valores):

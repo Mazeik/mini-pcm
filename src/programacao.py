@@ -37,22 +37,13 @@ import pandas as pd
 import pulp
 
 from src import indicadores
+from src.configuracao import (CRITICIDADE_PROVISORIA, DIAS_POR_NIVEL, FRACAO_PROGRAMAVEL, JORNADA_DIA,
+                              PESO_CRITICIDADE, PESO_PRIORIDADE, PRIORIDADE_MAXIMA_POR_IDADE)
 
 STATUS_PROGRAMAVEIS = ["Aberta", "Programada", "Em execução"]
 
-# Valor da OS = peso da prioridade (já com o envelhecimento) x peso da criticidade
-PESO_PRIORIDADE = {1: 8, 2: 4, 3: 2, 4: 1}
-PESO_CRITICIDADE = {"A": 3, "B": 2, "C": 1}
+# Pesos, reserva e jornada ficam em src/configuracao.py
 
-# Envelhecimento: sobe 1 nível a cada 28 dias na fila, até P2 (P1 é só emergência)
-DIAS_POR_NIVEL = 28
-PRIORIDADE_MAXIMA_POR_IDADE = 2
-
-# Só 80% das horas são programadas; 20% ficam de reserva para emergências
-FRACAO_PROGRAMAVEL = 0.8
-
-# Jornada de 44 h: 8 h de segunda a sexta e 4 h no sábado
-JORNADA_DIA = [8, 8, 8, 8, 8, 4]
 NOMES_DIAS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]
 SABADO = 5
 
@@ -63,8 +54,6 @@ DIVIDIR = "maior que a semana de um técnico: dividir em etapas"
 SEM_ESTIMATIVA = "sem horas estimadas"
 SEM_DUPLA_NO_TURNO = "sem técnicos do mesmo turno com horas livres para a dupla"
 
-# OS com TAG fora do cadastro: não se sabe a criticidade (decisão de 2026-12-21)
-CRITICIDADE_PROVISORIA = "B"
 
 
 # ---------------------------------------------------------------------------

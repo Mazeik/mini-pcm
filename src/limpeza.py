@@ -14,14 +14,32 @@ import unicodedata
 
 import pandas as pd
 
+from src.configuracao import LIMITE_HORAS, PESO_CRITICIDADE, PESO_PRIORIDADE
+
 COLUNAS_DATA = ["data_abertura", "data_programada", "data_inicio", "data_fim"]
 
-# Mesmo formato usado pelo gerador (padrão do Excel em português)
-FORMATO_LEITURA = {"sep": ";", "decimal": ",", "encoding": "utf-8-sig"}
-FORMATO_DATA = "%Y-%m-%d %H:%M"
+# Padrão do Excel em português. A codificação é testada: UTF-8 e, se falhar, ANSI
+FORMATO_LEITURA = {"sep": ";", "decimal": ","}
+CODIFICACOES = ["utf-8-sig", "cp1252"]
 
-# horas_reais acima de 5 vezes a estimativa é considerado absurdo
-LIMITE_HORAS = 5
+# Formato de gravação igual ao dos dados brutos (abre direto no Excel em português)
+FORMATO_CSV = {"sep": ";", "decimal": ",", "encoding": "utf-8-sig", "index": False,
+               "date_format": "%Y-%m-%d %H:%M"}
+
+# Datas aceitas, com ou sem hora. O formato é sempre declarado: se o pandas
+# adivinhasse, 03/04 poderia virar 4 de março.
+DATA_VALIDA = r"(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}/\d{1,2}/\d{4})( \d{1,2}:\d{2}(:\d{2})?)?"
+FORMATOS_DATA = [dia + hora for dia in ("%Y-%m-%d", "%d/%m/%Y") for hora in (" %H:%M", " %H:%M:%S", "")]
+
+# Colunas sem as quais a rotina não funciona, por arquivo
+COLUNAS_OBRIGATORIAS = {
+    "equipamentos": ["tag", "descricao", "tipo", "criticidade"],
+    "tecnicos": ["id_tecnico", "nome", "especialidade", "horas_semana"],
+    "plano_preventiva": ["id_plano", "tag", "tarefa", "especialidade", "periodicidade_dias", "horas_estimadas"],
+    "ordens_servico": ["numero_os", "tag", "tipo", "id_plano", "prioridade", "especialidade", "descricao",
+                       *COLUNAS_DATA, "horas_estimadas", "horas_reais", "status", "parada_equipamento",
+                       "tempo_parado_h"],
+}
 
 # Palavras que, sozinhas, não dizem nada (já sem acento e em minúsculas).
 # Descrição feita SÓ dessas palavras é inútil: "feito", "executado ok", "serviço realizado".
@@ -53,12 +71,88 @@ MARCACOES = [
 # Leitura e diagnóstico
 # ---------------------------------------------------------------------------
 
-def ler_csv(caminho, colunas_data=None):
-    """Lê um CSV do projeto e converte as colunas de data informadas."""
-    tabela = pd.read_csv(caminho, **FORMATO_LEITURA)
+class ErroDeDados(ValueError):
+    """Problema no arquivo de entrada que o programador precisa corrigir."""
+
+
+def parar(mensagem, problemas):
+    """Para a rotina listando os primeiros problemas."""
+    resto = f"\n  ... e mais {len(problemas) - 10}" if len(problemas) > 10 else ""
+    raise ErroDeDados(mensagem + "\n  " + "\n  ".join(problemas[:10]) + resto)
+
+
+def converter_datas(coluna, arquivo):
+    """Texto -> data. Para com coluna, linha e valor se alguma data não encaixar."""
+    texto = coluna.astype("string").str.strip().replace("", pd.NA)
+    validas = texto.where(texto.str.fullmatch(DATA_VALIDA, na=False))
+    datas = pd.to_datetime(validas, format=FORMATOS_DATA[0], errors="coerce")
+    for formato in FORMATOS_DATA[1:]:
+        datas = datas.fillna(pd.to_datetime(validas, format=formato, errors="coerce"))
+    ruins = texto.notna() & datas.isna()
+    if ruins.any():
+        # linha do arquivo = posição + 2 (a linha 1 é o cabeçalho)
+        parar(f"{arquivo}: data que não consigo ler (use AAAA-MM-DD ou DD/MM/AAAA).",
+              [f"coluna {coluna.name}, linha {i + 2}: '{v}'" for i, v in texto[ruins].items()])
+    return datas.astype("datetime64[us]")   # mesmo tipo, seja qual for o formato do arquivo
+
+
+def ler_csv(caminho, colunas_data=None, obrigatorias=None):
+    """Lê um CSV (UTF-8 ou ANSI), confere as colunas e converte as datas informadas."""
+    como_texto = {coluna: str for coluna in colunas_data or []}
+    for codificacao in CODIFICACOES:
+        try:
+            tabela = pd.read_csv(caminho, encoding=codificacao, dtype=como_texto, **FORMATO_LEITURA)
+            break
+        except UnicodeDecodeError:
+            if codificacao == CODIFICACOES[-1]:
+                raise ErroDeDados(f"{caminho}: salve o arquivo como CSV em UTF-8 ou ANSI.")
+    arquivo = str(caminho).replace("\\", "/").split("/")[-1]
+    faltando = [c for c in obrigatorias or [] if c not in tabela.columns]
+    if faltando:
+        parar(f"{arquivo}: faltam colunas obrigatórias (o separador deve ser ';').", faltando)
     for coluna in colunas_data or []:
-        tabela[coluna] = pd.to_datetime(tabela[coluna], format=FORMATO_DATA)
+        tabela[coluna] = converter_datas(tabela[coluna], arquivo)
     return tabela
+
+
+def validar_cadastro(equipamentos):
+    """Criticidade em maiúscula ('a' -> 'A'). Para se houver valor desconhecido ou TAG repetida."""
+    equipamentos = equipamentos.copy()
+    equipamentos["criticidade"] = equipamentos["criticidade"].str.strip().str.upper()
+    repetidas = equipamentos.loc[equipamentos["tag"].duplicated(), "tag"]
+    problemas = [f"TAG repetida: {tag}" for tag in repetidas]
+    ruins = equipamentos["criticidade"].notna() & ~equipamentos["criticidade"].isin(list(PESO_CRITICIDADE))
+    problemas += [f"{linha.tag}: criticidade '{linha.criticidade}' (use A, B ou C)"
+                  for linha in equipamentos[ruins].itertuples()]
+    if problemas:
+        parar("equipamentos.csv: corrija o cadastro.", problemas)
+    return equipamentos
+
+
+def validar_os_abertas(tratada):
+    """OS que ainda vai ser feita precisa de data de abertura e prioridade de 1 a 4."""
+    tratada = tratada.copy()
+    prioridade = pd.to_numeric(tratada["prioridade"], errors="coerce")
+    abertas = ~tratada["status"].isin(["Concluída", "Cancelada"])
+    problemas = [f"OS {n}: sem data de abertura"
+                 for n in tratada.loc[abertas & tratada["data_abertura"].isna(), "numero_os"]]
+    ruins = tratada[abertas & ~prioridade.isin(list(PESO_PRIORIDADE))]
+    problemas += [f"OS {linha.numero_os}: prioridade '{linha.prioridade}' (use 1 a 4)"
+                  for linha in ruins.itertuples()]
+    if problemas:
+        parar("ordens_servico.csv: corrija estas OS no sistema de origem.", problemas)
+    # sem vazios, a coluna fica inteira (senão o relatório mostraria 'P1.0')
+    tratada["prioridade"] = prioridade if prioridade.isna().any() else prioridade.astype(int)
+    return tratada
+
+
+def ler_dados(pasta):
+    """Os quatro arquivos de entrada: (equipamentos, técnicos, plano, OS)."""
+    def ler(nome, colunas_data=None):
+        return ler_csv(pasta / f"{nome}.csv", colunas_data, COLUNAS_OBRIGATORIAS[nome])
+
+    return (validar_cadastro(ler("equipamentos")), ler("tecnicos"), ler("plano_preventiva"),
+            ler("ordens_servico", COLUNAS_DATA))
 
 
 def diagnosticar(tabela):

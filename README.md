@@ -223,12 +223,13 @@ python -m venv .venv
 .venv\Scripts\python main.py --foto 2026-12-14             # limpa, calcula e gera os relatórios
 .venv\Scripts\python -m pytest                             # roda os testes
 .venv\Scripts\python -m src.preditiva                      # Fase 5 (opcional): estudo na base AI4I 2020
+.venv\Scripts\python -m src.conferencia                    # confere os resultados com o gabarito do gerador
 .venv\Scripts\python -m src.graficos_readme --foto 2026-12-14   # refaz os gráficos deste README
 ```
 
 **A data da foto.** `--foto` é a data em que os dados foram exportados do sistema. O relatório mostra a última semana completa (segunda a domingo) antes dela, e a programação é da semana que começa na segunda dessa data. Sem `--foto`, vale a data de hoje: é o uso real, com a exportação feita na hora. Os dados de exemplo foram "exportados" na segunda 14/12/2026; se a exportação parecer antiga (nenhuma OS aberta nos 7 dias antes da foto), o programa avisa.
 
-O programador começa por `saidas/programacao_AAAA-SS.xlsx` (aba "Para decidir"). O relatório de indicadores sai em `saidas/relatorio_pcm_AAAA-SS.xlsx`, a lista de preventivas a abrir em `saidas/preventivas_para_abrir_AAAA-SS.csv` e os dados tratados em `dados/tratados/`. O terminal mostra primeiro um resumo para o programador e, no fim, a conferência técnica (comparação das versões e com o gabarito).
+O programador começa por `saidas/programacao_AAAA-SS.xlsx` (aba "Para decidir"). O relatório de indicadores sai em `saidas/relatorio_pcm_AAAA-SS.xlsx`, a lista de preventivas a abrir em `saidas/preventivas_para_abrir_AAAA-SS.csv` e os dados tratados em `dados/tratados/`. O terminal mostra primeiro um resumo para o programador e, no fim, a comparação das duas versões da programação. A conferência com o gabarito dos dados sintéticos roda à parte (`python -m src.conferencia`).
 
 ### Agendar a execução semanal (Agendador de Tarefas do Windows)
 

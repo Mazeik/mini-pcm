@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from src import limpeza
 
@@ -100,3 +101,54 @@ def test_marcar_paradas_sem_duracao():
     resultado = limpeza.marcar_paradas_sem_duracao(tabela, [])
     assert list(resultado["parada_sem_duracao"]) == [True, True, False, False, False]
     assert "parada_sem_duracao" in [coluna for coluna, _ in limpeza.MARCACOES]
+
+
+# ---------------------------------------------------------------------------
+# Arquivo que não veio do gerador (Etapa 6 das correções)
+# ---------------------------------------------------------------------------
+
+def test_le_ansi_e_datas_brasileiras(tmp_path):
+    # ANSI (cp1252) com acento; 03/04/2026 é 3 de abril, não 4 de março
+    arquivo = tmp_path / "os.csv"
+    arquivo.write_bytes("descricao;data\nmanutenção;03/04/2026 07:30\nx;2026-04-03\ny;\n".encode("cp1252"))
+    tabela = limpeza.ler_csv(arquivo, ["data"])
+    assert tabela.loc[0, "descricao"] == "manutenção"
+    assert tabela.loc[0, "data"] == pd.Timestamp("2026-04-03 07:30")
+    assert tabela.loc[1, "data"] == pd.Timestamp("2026-04-03")
+    assert pd.isna(tabela.loc[2, "data"])
+
+
+@pytest.mark.parametrize("valor", ["31/02/2026", "03/04/26", "04-03-2026", "ontem"])
+def test_data_ilegivel_para_com_coluna_linha_e_valor(tmp_path, valor):
+    arquivo = tmp_path / "os.csv"
+    arquivo.write_text(f"data_abertura\n01/04/2026\n{valor}\n", encoding="utf-8")
+    with pytest.raises(limpeza.ErroDeDados, match=f"coluna data_abertura, linha 3: '{valor}'"):
+        limpeza.ler_csv(arquivo, ["data_abertura"])
+
+
+def test_colunas_que_faltam_sao_listadas(tmp_path):
+    arquivo = tmp_path / "tecnicos.csv"
+    arquivo.write_text("id_tecnico;nome\nT01;Ana\n", encoding="utf-8")
+    with pytest.raises(limpeza.ErroDeDados) as erro:
+        limpeza.ler_csv(arquivo, obrigatorias=limpeza.COLUNAS_OBRIGATORIAS["tecnicos"])
+    assert "especialidade" in str(erro.value) and "horas_semana" in str(erro.value)
+
+
+def test_validar_cadastro():
+    ok = limpeza.validar_cadastro(pd.DataFrame({"tag": ["B-101", "B-102"], "criticidade": ["a ", None]}))
+    assert ok.loc[0, "criticidade"] == "A" and pd.isna(ok.loc[1, "criticidade"])
+    for tags, criticidades in ([["B-101", "B-101"], ["A", "A"]], [["B-101", "B-102"], ["A", "X"]]):
+        with pytest.raises(limpeza.ErroDeDados):
+            limpeza.validar_cadastro(pd.DataFrame({"tag": tags, "criticidade": criticidades}))
+
+
+def test_validar_os_abertas():
+    base = {"numero_os": [1, 2], "status": ["Aberta", "Concluída"],
+            "data_abertura": [pd.Timestamp("2026-01-05"), pd.NaT], "prioridade": [3, np.nan]}
+    # a OS concluída pode estar incompleta: não trava a rotina
+    limpeza.validar_os_abertas(pd.DataFrame(base))
+    for campo, valor in (("prioridade", 5), ("prioridade", np.nan), ("data_abertura", pd.NaT)):
+        tabela = pd.DataFrame(base)
+        tabela.loc[0, campo] = valor
+        with pytest.raises(limpeza.ErroDeDados, match="OS 1"):
+            limpeza.validar_os_abertas(tabela)

@@ -56,6 +56,8 @@ mini-pcm/
 ├── saidas/                 # relatórios Excel e gráficos gerados
 ├── docs/img/               # gráficos do README
 ├── src/
+│   ├── configuracao.py     # nome da planta, calendário, pesos, reserva e limites
+│   ├── conferencia.py      # conferência com o gabarito, roda à parte
 │   ├── calendario.py       # horário de operação da planta (seg a sáb, 06h-22h)
 │   ├── arquivos.py         # gravação segura (arquivo aberto no Excel)
 │   ├── gerar_dados.py      # fase 0
@@ -352,3 +354,4 @@ Anotar aqui toda decisão de regra de negócio tomada durante o projeto (data, d
 | 2026-12-21 | **Revisão da parada 1:** falha em TAG fora do cadastro continua fora dos indicadores, e o Resumo mostra quantas são. | Sem o cadastro não há horas de operação para ela; antes ela sumia sem aviso. |
 | 2026-12-21 | **Correções, etapa 4:** problema e ação negados são ignorados (`sem`, `nao`, `nem`, `nenhum` antes do termo, pulando palavras de ligação; "sem ruído e vibração" nega os dois). Termos que começam com negação ("sem pressão", "não liga") continuam valendo, e o componente não é afetado. | "sem vazamento" era contado como vazamento. |
 | 2026-12-21 | **Correções, etapa 5:** a semana programada é separada da semana do relatório (D6). OS prometida entre o dia da exportação e a semana programada fica fora (ainda no prazo); o terminal diz quantas são, e a preventiva ligada a ela ganha uma observação. Preventivas, idade das OS e nomes dos arquivos de programação usam a semana programada. | Exportar na sexta programava a semana que estava acabando. |
+| 2026-12-21 | **Correções, etapa 6:** a entrada aceita UTF-8 ou ANSI e datas `AAAA-MM-DD` ou `DD/MM/AAAA`. A rotina **para com mensagem** se faltar coluna, se uma data for ilegível, se o cadastro tiver TAG repetida ou criticidade fora de A/B/C, ou se uma OS em aberto estiver sem data de abertura ou sem prioridade de 1 a 4. Criticidade minúscula é corrigida. Planta, calendário, pesos e limites em `src/configuracao.py`; conferência com o gabarito em `python -m src.conferencia`. | Arquivo de outro sistema não pode gerar número errado em silêncio. |

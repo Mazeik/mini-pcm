@@ -15,6 +15,8 @@ from openpyxl.drawing.line import LineProperties
 from openpyxl.styles import Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
+from src import configuracao as cfg
+
 COR_DESTAQUE = "1F4E79"   # azul escuro: a única cor de destaque
 CINZA = "A6A6A6"
 CINZA_GRADE = "D9D9D9"
@@ -226,11 +228,12 @@ def aba_resumo(writer, semana, serie, periodo_12):
         ws.cell(row=6 + i, column=2).number_format = formato
         ws.cell(row=6 + i, column=3).number_format = "0.0" if formato == INTEIRO else formato
 
-    escrever_titulo(ws, 1, "Relatório semanal de PCM - Lubrificantes Serra Azul (fictícia)", tamanho=14)
+    escrever_titulo(ws, 1, f"Relatório semanal de PCM - {cfg.NOME_PLANTA}", tamanho=14)
     fim = semana["fim"] - pd.Timedelta(days=1)
     escrever_nota(ws, 2, f"Semana {semana['rotulo']}: {semana['inicio']:%d/%m/%Y} a {fim:%d/%m/%Y}. "
-                         "Dados 100% sintéticos.")
-    escrever_nota(ws, 3, "MTBF e disponibilidade em horas de operação (seg a sáb, 06h às 22h). Numa semana há "
+                         f"{cfg.AVISO_DADOS}".strip())
+    escrever_nota(ws, 3, f"MTBF e disponibilidade em horas de operação (seg a {DIAS[cfg.DIAS_DE_OPERACAO - 1].lower()}, "
+                         f"{cfg.HORA_INICIO:02d}h às {cfg.HORA_FIM}h). Numa semana há "
                          "poucas falhas: para tendência, use a coluna das 12 semanas.")
 
     na_semana, no_periodo = semana["ressalvas"]["semana"], semana["ressalvas"]["periodo"]
@@ -420,7 +423,7 @@ def aba_comparacao(writer, comparacao, resumos):
     ws = writer.sheets[aba]
     escrever_titulo(ws, 1, "Comparação das duas versões", tamanho=14)
     escrever_nota(ws, 2, "As OS prometidas entram iguais nas duas; elas só diferem no resto das horas. "
-                         "Capacidade programável: 80% das 44 h. Valor da OS = peso da prioridade x peso da criticidade.")
+                         f"Capacidade programável: {cfg.FRACAO_PROGRAMAVEL:.0%} das {sum(cfg.JORNADA_DIA)} h. Valor da OS = peso da prioridade x peso da criticidade.")
     escrever_nota(ws, 3, "A otimização garante primeiro as OS de prioridade 1, depois as de 2 e só então o valor total.")
     formato_linha = {"Horas programadas": HORAS, "% do valor possível": PCT}
     for r in range(6, 6 + len(comparacao)):
@@ -478,7 +481,7 @@ def gerar_preditiva(caminho, resultados, regras, por_modo, comparacao, texto_arv
         ws = writer.sheets[aba]
         escrever_titulo(ws, 1, "Preditiva: árvore de decisão na base AI4I 2020", tamanho=14)
         escrever_nota(ws, 2, f"Base pública e SINTÉTICA ({linhas_base} processos de uma máquina), muito usada em "
-                             "cursos. Não é da planta Serra Azul: é um estudo.")
+                             f"cursos. Não é da planta {cfg.NOME_CURTO}: é um estudo.")
         escrever_nota(ws, 3, "Fonte: AI4I 2020 Predictive Maintenance Dataset, UCI Machine Learning Repository, "
                              "DOI 10.24432/C5HS5C, licença CC BY 4.0.")
         escrever_nota(ws, 4, "Alarme falso = inspeção que o programador programaria à toa.")

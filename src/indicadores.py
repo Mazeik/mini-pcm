@@ -16,6 +16,7 @@ import numpy as np
 import pandas as pd
 
 from src import calendario
+from src.configuracao import MINIMO_FALHAS_MTBF
 
 UMA_HORA = pd.Timedelta(hours=1)
 UMA_SEMANA = pd.Timedelta(days=7)
@@ -29,10 +30,6 @@ def horas_entre(inicio, fim):
 def horas_de_operacao(inicio, fim):
     """Horas de operação da planta entre dois momentos (ver src/calendario.py)."""
     return calendario.horas_de_operacao_entre(inicio, fim)
-
-
-# Decisão D4: MTBF com menos falhas que isso tem pouca base estatística
-MINIMO_FALHAS_MTBF = 10
 
 
 def base_do_mtbf(falhas):
@@ -258,7 +255,7 @@ def backlog_por_especialidade(lista, capacidade_por_especialidade):
     """Horas em aberto por especialidade e prioridade, e quantas semanas isso representa."""
     tabela = lista.pivot_table(index="especialidade", columns="prioridade",
                                values="horas_estimadas", aggfunc="sum", fill_value=0)
-    tabela.columns = [f"P{p} (h)" for p in tabela.columns]
+    tabela.columns = [f"P{int(p)} (h)" for p in tabela.columns]
     tabela["Total (h)"] = tabela.sum(axis=1)
     tabela["Nº de OS"] = lista.groupby("especialidade").size()
     aguardando = lista[lista["status"] == "Aguardando peça"].groupby("especialidade")["horas_estimadas"].sum()
