@@ -1,19 +1,111 @@
-"""Gravação segura de arquivos de saída (usada pelo main.py e pela preditiva)."""
+"""Gravação segura dos arquivos de saída e registro das execuções.
 
+Três cuidados:
+  - tudo ou nada: os arquivos são escritos com nome temporário e só trocados no fim.
+    Se um deles falhar, os da última execução boa continuam inteiros;
+  - a versão anterior não se perde: vai para a pasta 'anteriores' (com as anotações do programador);
+  - arquivo aberto no Excel não derruba a rotina: grava com outro nome e avisa.
+"""
+
+import os
+import shutil
 from datetime import datetime
+
+import pandas as pd
+
+# Texto que o Excel trataria como fórmula ao abrir um CSV
+INICIO_DE_FORMULA = ("=", "+", "-", "@", "\t", "\r")
+
+ARQUIVO_REGISTRO = "execucoes.log"
+ARQUIVO_ALERTA = "ATENCAO_A_ROTINA_PAROU.txt"
+
+
+def guardar_versao(caminho):
+    """Copia o arquivo atual para 'anteriores', com data e hora no nome. Devolve a cópia."""
+    pasta = caminho.parent / "anteriores"
+    pasta.mkdir(exist_ok=True)
+    copia = pasta / f"{caminho.stem}_{datetime.now():%Y-%m-%d_%Hh%Mm%S}{caminho.suffix}"
+    shutil.copy2(caminho, copia)
+    return copia
+
+
+def publicar(temporario, caminho, guardar):
+    """Troca o arquivo antigo pelo novo. Devolve o caminho em que ele ficou."""
+    copia = None
+    try:
+        if guardar and caminho.exists():
+            copia = guardar_versao(caminho)
+        os.replace(temporario, caminho)
+    except PermissionError:   # aberto no Excel: o antigo fica como está
+        if copia is not None:
+            copia.unlink()
+        alternativo = caminho.with_name(f"{caminho.stem}_{datetime.now():%Hh%M}{caminho.suffix}")
+        os.replace(temporario, alternativo)
+        print(f"AVISO: {caminho.name} está aberto (provavelmente no Excel). Salvo como {alternativo.name}.")
+        return alternativo
+    if copia is not None:
+        print(f"{caminho.name} já existia: a versão anterior está em {copia.parent.name}/{copia.name}.")
+    return caminho
+
+
+def entregar(arquivos, guardar=()):
+    """Grava vários arquivos: ou todos ficam prontos, ou nenhum é trocado.
+
+    arquivos: lista de (gravar, caminho); 'gravar' recebe um caminho e escreve nele.
+    guardar: caminhos cuja versão anterior deve ser guardada.
+    Devolve os caminhos finais, na mesma ordem.
+    """
+    temporarios = []
+    try:
+        for gravar, caminho in arquivos:
+            # A extensão fica no fim: o pandas precisa dela para gravar o Excel
+            temporario = caminho.with_name(f"~gravando_{os.getpid()}_{caminho.name}")
+            temporarios.append(temporario)
+            gravar(temporario)
+        return [publicar(temporario, caminho, caminho in guardar)
+                for temporario, (_, caminho) in zip(temporarios, arquivos)]
+    finally:
+        for temporario in temporarios:
+            temporario.unlink(missing_ok=True)   # só sobra algum se deu erro
 
 
 def salvar(gravar, caminho):
-    """Grava o arquivo. Se ele estiver aberto no Excel, grava com outro nome e avisa.
+    """Um arquivo só, com o mesmo cuidado (usado pela conferência e pela preditiva)."""
+    return entregar([(gravar, caminho)])[0]
 
-    Sem isso, um relatório esquecido aberto derruba a execução semanal inteira.
-    'gravar' é uma função que recebe o caminho e grava o arquivo nele.
+
+def proteger_formulas(tabela):
+    """Para CSV: põe um apóstrofo antes de texto que o Excel abriria como fórmula."""
+    def proteger(valor):
+        return "'" + valor if isinstance(valor, str) and valor.startswith(INICIO_DE_FORMULA) else valor
+
+    tabela = tabela.copy()
+    for coluna in tabela.columns:
+        if not (pd.api.types.is_numeric_dtype(tabela[coluna])
+                or pd.api.types.is_datetime64_any_dtype(tabela[coluna])):
+            tabela[coluna] = tabela[coluna].map(proteger, na_action="ignore")
+    return tabela
+
+
+# ---------------------------------------------------------------------------
+# Registro: a tarefa agendada roda sem ninguém olhando o terminal
+# ---------------------------------------------------------------------------
+
+def registrar_execucao(pasta, resultado, detalhe=""):
+    """Acrescenta a execução em execucoes.log e cria (ou apaga) o arquivo de alerta.
+
+    Nunca derruba a rotina: se não der para gravar o registro, só avisa.
     """
+    agora = datetime.now()
+    alerta = pasta / ARQUIVO_ALERTA
     try:
-        gravar(caminho)
-        return caminho
-    except PermissionError:
-        alternativo = caminho.with_name(f"{caminho.stem}_{datetime.now():%Hh%M}{caminho.suffix}")
-        gravar(alternativo)
-        print(f"AVISO: {caminho.name} está aberto (provavelmente no Excel). Salvo como {alternativo.name}.")
-        return alternativo
+        pasta.mkdir(parents=True, exist_ok=True)
+        with open(pasta / ARQUIVO_REGISTRO, "a", encoding="utf-8") as arquivo:
+            arquivo.write(f"{agora:%Y-%m-%d %H:%M:%S} | {resultado} | {detalhe.strip()}\n")
+        if resultado == "OK":
+            alerta.unlink(missing_ok=True)
+        else:
+            alerta.write_text(f"A rotina de {agora:%d/%m/%Y %H:%M} parou. Os arquivos desta pasta são de uma "
+                              f"execução anterior.\n\n{detalhe.strip()}\n", encoding="utf-8-sig")
+    except OSError as erro:
+        print(f"AVISO: não consegui gravar o registro da execução ({erro}).")
