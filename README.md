@@ -251,9 +251,9 @@ Pela interface: abra o **Agendador de Tarefas** > **Criar Tarefa Básica** > gat
 
 | Indicador | Fórmula |
 |---|---|
-| Falha | OS corretiva com parada do equipamento |
+| Falha | Parada registrada em OS corretiva (cancelada não conta); paradas sobrepostas do mesmo equipamento são uma só |
 | MTBF (h) | (horas de operação do período − tempo parado em operação) ÷ nº de falhas |
-| MTTR (h) | tempo parado em operação ÷ nº de falhas |
+| MTTR (h) | tempo parado em operação das falhas iniciadas no período ÷ essas falhas (só as de duração conhecida) |
 | Disponibilidade | (horas de operação − tempo parado em operação) ÷ horas de operação |
 | Backlog (semanas) | horas estimadas das OS não concluídas ÷ capacidade semanal da equipe |
 | % preventiva | horas em preventiva ÷ horas executadas (sem horas absurdas) |
@@ -261,6 +261,8 @@ Pela interface: abra o **Agendador de Tarefas** > **Criar Tarefa Básica** > gat
 | Cumprimento da programação | OS programadas e concluídas na semana ÷ OS programadas (sem emergências) |
 
 "Tempo parado em operação" conta só a parte da parada que caiu dentro do horário da planta: um reparo que atravessa a noite só tirou produção até as 22h e depois das 6h. Por isso o MTTR daqui é menor que a duração do reparo no relógio.
+
+A falha conta no período em que a parada **começa**, e o tempo parado conta em **todos** os períodos que a parada atravessa. Por isso, numa janela curta, a disponibilidade não é exatamente MTBF ÷ (MTBF + MTTR). Uma falha concluída sem tempo parado registrado conta como falha, mas fica fora do tempo parado e do MTTR, e aparece na aba Qualidade.
 
 - **Vencimento da preventiva**: dia da última execução concluída + periodicidade do plano. Atrasada = venceu antes da segunda-feira da semana; Vencendo = vence de segunda a domingo.
 

@@ -101,6 +101,13 @@ def main():
     serie = indicadores.serie_semanal(tratada, equipamentos, capacidade, fim_semana, semanas=12)
     periodo_12 = indicadores.indicadores_do_periodo(tratada, equipamentos, capacidade, fim_semana, semanas=12)
 
+    # Falhas sem duração registrada (contam como falha, mas fora do tempo parado)
+    sem_duracao = {
+        "semana": int(indicadores.falhas_e_paradas(tratada, inicio_semana, fim_semana)["falhas_sem_duracao"].sum()),
+        "periodo": int(indicadores.falhas_e_paradas(
+            tratada, fim_semana - 12 * indicadores.UMA_SEMANA, fim_semana)["falhas_sem_duracao"].sum()),
+    }
+
     # Histórico completo: da segunda-feira da primeira OS até o fim da última semana
     primeira = tratada["data_abertura"].min().normalize()
     inicio_hist = primeira - pd.Timedelta(days=primeira.weekday())
@@ -165,7 +172,8 @@ def main():
     caminho_rel = salvar(
         lambda c: relatorio.gerar_relatorio(
             c,
-            semana={"rotulo": rotulo, "inicio": inicio_semana, "fim": fim_semana},
+            semana={"rotulo": rotulo, "inicio": inicio_semana, "fim": fim_semana,
+                    "sem_duracao": sem_duracao},
             serie=serie,
             periodo_12=periodo_12,
             ranking=ranking,

@@ -233,6 +233,11 @@ def aba_resumo(writer, semana, serie, periodo_12):
     escrever_nota(ws, 3, "MTBF e disponibilidade em horas de operação (seg a sáb, 06h às 22h). Numa semana há "
                          "poucas falhas: para tendência, use a coluna das 12 semanas.")
 
+    sem_duracao = semana["sem_duracao"]
+    escrever_nota(ws, 6 + len(INDICADORES_RESUMO) + 1,
+                  f"Falhas sem duração registrada: {sem_duracao['semana']} na semana, {sem_duracao['periodo']} "
+                  "nas 12 semanas. Contam como falha, mas ficam fora do tempo parado e do MTTR.")
+
     linha_serie = 17
     ultima = escrever_tabela(writer, aba, serie, linha=linha_serie, titulo="Últimas 12 semanas")
     colunas = list(serie.columns)

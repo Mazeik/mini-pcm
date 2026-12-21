@@ -170,10 +170,10 @@ Definições usadas no projeto. Se alguma for alterada, registrar aqui.
 
 | Indicador | Fórmula |
 |---|---|
-| Falha | OS corretiva com `parada_equipamento = S` |
+| Falha | Parada por OS corretiva com `parada_equipamento = S`, não cancelada; paradas sobrepostas do mesmo equipamento são uma só |
 | MTBF (h) | (horas de operação do período − tempo parado em operação) ÷ nº de falhas, por equipamento |
-| MTTR (h) | tempo parado em operação ÷ nº de falhas |
-| Disponibilidade | MTBF ÷ (MTBF + MTTR) |
+| MTTR (h) | tempo parado em operação das falhas iniciadas no período ÷ essas falhas (só as de duração conhecida) |
+| Disponibilidade | (horas de operação − tempo parado em operação) ÷ horas de operação |
 | Backlog (semanas) | horas estimadas das OS abertas ÷ capacidade semanal da equipe |
 | % preventiva | horas em preventiva ÷ horas totais executadas |
 | Aderência à preventiva | preventivas concluídas até a data programada ÷ preventivas vencidas no período |
@@ -343,3 +343,4 @@ Anotar aqui toda decisão de regra de negócio tomada durante o projeto (data, d
 | 2026-12-21 | **Correções, D5** (aceita pelo John; vale quando a etapa correspondente for implementada): OS com TAG fora do cadastro recebe criticidade B provisória, com aviso. | Não travar a programação por cadastro incompleto. |
 | 2026-12-21 | **Correções, D6** (aceita pelo John; vale quando a etapa correspondente for implementada): Semana programada: exportação na segunda = a semana que começa; de terça a domingo = a próxima. `--programar AAAA-MM-DD` escolhe outra. | Exportar na sexta programava a semana que estava acabando. |
 | 2026-12-21 | **Correções, D7** (aceita pelo John; vale quando a etapa correspondente for implementada): Preventiva que vence no domingo vai para o sábado anterior. | Para não vencer. |
+| 2026-12-21 | **Correções, etapa 2:** falha conta no período em que a parada **começa**; o tempo parado conta em todos os períodos que a parada atravessa, mesmo sem falha nova. Sem `tempo_parado_h` e não concluída = ainda parada. Numa janela curta, disponibilidade não é exatamente MTBF ÷ (MTBF + MTTR). **Completa** as decisões de 2026-12-18 sobre falha aberta. | A parada longa sumia depois da 1ª semana e a OS concluída sem tempo parado contava como parada até hoje. |

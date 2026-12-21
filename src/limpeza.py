@@ -45,6 +45,7 @@ MARCACOES = [
     ("descricao_inutil", "Descrição sem informação"),
     ("sem_horas_estimadas", "OS em aberto sem horas estimadas"),
     ("numero_os_repetido", "Número de OS repetido"),
+    ("parada_sem_duracao", "Parada sem duração registrada"),
 ]
 
 
@@ -206,6 +207,17 @@ def marcar_sem_horas_estimadas(tabela, log):
     return tabela
 
 
+def marcar_paradas_sem_duracao(tabela, log):
+    """Falha já concluída sem tempo parado: não dá para saber quanto o equipamento parou."""
+    tabela = tabela.copy()
+    sem_duracao = ((tabela["tipo"] == "Corretiva") & (tabela["parada_equipamento"] == "S")
+                   & (tabela["status"] == "Concluída") & tabela["tempo_parado_h"].isna())
+    tabela["parada_sem_duracao"] = sem_duracao
+    registrar(log, "Falha concluída sem tempo parado", "marcada", sem_duracao.sum(),
+              listar_os(tabela, sem_duracao))
+    return tabela
+
+
 def marcar_descricoes_inuteis(tabela, log):
     tabela = tabela.copy()
     normalizada = tabela["descricao"].map(normalizar_texto)
@@ -235,6 +247,7 @@ def limpar_os(tabela, tags_validas):
     tabela = marcar_horas_vazias(tabela, log)
     tabela = marcar_descricoes_inuteis(tabela, log)
     tabela = marcar_sem_horas_estimadas(tabela, log)
+    tabela = marcar_paradas_sem_duracao(tabela, log)
 
     # Conferência de totais: entrada = saída + removidas
     linhas_saida = len(tabela)
@@ -287,6 +300,8 @@ def detalhar(linhas, coluna):
         return "preencher horas reais"
     if coluna == "sem_horas_estimadas":
         return "preencher horas estimadas"
+    if coluna == "parada_sem_duracao":
+        return "preencher tempo parado"
     if coluna == "numero_os_repetido":
         return "mesmo número em OS com conteúdo diferente"
     return "'" + linhas["descricao"] + "'"
