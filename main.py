@@ -11,6 +11,7 @@ Como rodar, na pasta do projeto:
     python main.py                     # foto = segunda-feira desta semana (uso real, agendado)
     python main.py --foto 2026-12-14   # foto numa data escolhida (os dados sintéticos do repositório)
     python main.py --programar 2026-12-28   # escolhe a semana a programar
+    python main.py --programar atual        # a semana de hoje, em qualquer dia (tarefa agendada)
 
 A planta, o calendário e os pesos ficam em src/configuracao.py.
 
@@ -39,10 +40,17 @@ SAIDAS = RAIZ / "saidas"
 VERSAO_RECOMENDADA = "Otimização"
 
 
+def ler_semana(texto):
+    """Argumento --programar: 'atual' ou uma data."""
+    return texto if texto == "atual" else limpeza.ler_data_argumento(texto)
+
+
 def ler_argumentos():
     leitor = argparse.ArgumentParser(description="Rotina semanal do programador de PCM.")
-    leitor.add_argument("--foto", help="data da exportação dos dados (AAAA-MM-DD). Padrão: agora.")
-    leitor.add_argument("--programar", help="qualquer dia da semana a programar (AAAA-MM-DD).")
+    leitor.add_argument("--foto", type=limpeza.ler_data_argumento,
+                        help="data da exportação dos dados (AAAA-MM-DD ou DD/MM/AAAA). Padrão: agora.")
+    leitor.add_argument("--programar", type=ler_semana,
+                        help="qualquer dia da semana a programar, ou 'atual' para a semana da foto.")
     return leitor.parse_args()
 
 
@@ -68,15 +76,14 @@ def main():
     # 3. Indicadores da última semana completa
     capacidade = tecnicos["horas_semana"].sum()
     capacidade_por_esp = tecnicos.groupby("especialidade")["horas_semana"].sum()
-    exportacao = pd.Timestamp(argumentos.foto) if argumentos.foto else pd.Timestamp(datetime.now())
+    exportacao = argumentos.foto if argumentos.foto is not None else pd.Timestamp(datetime.now())
     fim_semana = indicadores.momento_da_foto(exportacao)
     if indicadores.dados_parecem_antigos(tratada, fim_semana):
         print(f"AVISO: nenhuma OS aberta nos 7 dias antes de {fim_semana:%d/%m/%Y}. "
               "A exportação está atualizada? Para os dados de exemplo, use --foto 2026-12-14.")
     inicio_semana = fim_semana - indicadores.UMA_SEMANA
     rotulo = indicadores.rotulo_semana(inicio_semana)
-    escolhida = pd.Timestamp(argumentos.programar) if argumentos.programar else None
-    inicio_programada = indicadores.semana_a_programar(exportacao, escolhida)
+    inicio_programada = indicadores.semana_a_programar(exportacao, argumentos.programar)
 
     serie = indicadores.serie_semanal(tratada, equipamentos, capacidade, fim_semana, semanas=12)
     periodo_12 = indicadores.indicadores_do_periodo(tratada, equipamentos, capacidade, fim_semana, semanas=12)
@@ -105,8 +112,10 @@ def main():
 
     # 4. Preventivas da semana programada
     no_prazo = tratada[programacao.ainda_no_prazo(tratada, exportacao, inicio_programada)]
+    depois = tratada[programacao.prometida_para_depois(tratada, inicio_programada)]
     prev_lista = preventivas.lista_da_semana(plano, tratada, inicio_programada,
-                                             planos_no_prazo=set(no_prazo["id_plano"].dropna()))
+                                             planos_no_prazo=set(no_prazo["id_plano"].dropna()),
+                                             planos_depois=set(depois["id_plano"].dropna()))
     prev_horas = preventivas.horas_por_especialidade(prev_lista, capacidade_por_esp)
     prev_abrir = preventivas.os_para_abrir(prev_lista, inicio_programada)
     rotulo_proxima = indicadores.rotulo_semana(inicio_programada)
@@ -192,6 +201,8 @@ def main():
     if len(no_prazo):
         print(f"Fora da programação: {len(no_prazo)} OS prometidas antes de {inicio_programada:%d/%m} "
               "que ainda estão no prazo.")
+    if len(depois):
+        print(f"Fora da programação: {len(depois)} OS prometidas para depois desta semana (data mantida).")
     print(f"Preventivas para abrir: {len(prev_abrir)} ({caminho_prev.name}).")
     print(f"Indicadores da semana {rotulo}: {caminho_rel.name}.")
 

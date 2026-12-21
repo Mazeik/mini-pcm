@@ -61,11 +61,12 @@ def classificar(vencimento, referencia, horizonte_dias=7):
     return "Em dia"
 
 
-def lista_da_semana(plano, os_, referencia, horizonte_dias=7, planos_no_prazo=()):
+def lista_da_semana(plano, os_, referencia, horizonte_dias=7, planos_no_prazo=(), planos_depois=()):
     """Preventivas atrasadas e vencendo na semana que começa em 'referencia'.
 
     planos_no_prazo: planos cuja OS aberta está prometida para antes dessa semana e
     ainda não venceu (exportação no meio da semana); ganham uma observação.
+    planos_depois: planos cuja OS aberta está prometida para depois dessa semana.
     """
     tabela = calcular_vencimentos(plano, os_)
     tabela["situacao"] = tabela["vencimento"].map(lambda v: classificar(v, referencia, horizonte_dias))
@@ -81,6 +82,7 @@ def lista_da_semana(plano, os_, referencia, horizonte_dias=7, planos_no_prazo=()
     lista = lista.sort_values(["ordem", "dias_atraso", "vencimento"], ascending=[True, False, True])
     lista["observacao"] = np.where(lista["id_plano"].isin(planos_no_prazo),
                                    "OS prometida para antes desta semana: ainda no prazo", "")
+    lista.loc[lista["id_plano"].isin(planos_depois), "observacao"] = "OS prometida para depois desta semana"
     colunas = ["id_plano", "tag", "tarefa", "especialidade", "periodicidade_dias", "horas_estimadas",
                "ultima_execucao", "vencimento", "situacao", "dias_atraso", "os_aberta", "observacao"]
     return lista[colunas].reset_index(drop=True)

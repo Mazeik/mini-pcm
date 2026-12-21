@@ -376,3 +376,9 @@ def test_semana_a_programar():
     assert ind.semana_a_programar(t(4 * 24 + 9)) == t(168)
     # --programar vence a regra: quinta 23/01 -> semana de 20/01
     assert ind.semana_a_programar(t(4 * 24), escolhida=pd.Timestamp("2025-01-23")) == t(2 * 168)
+
+
+def test_programar_atual_vale_em_qualquer_dia():
+    # Tarefa agendada de segunda que só rodou na terça: continua na semana de 06/01
+    assert ind.semana_a_programar(t(24 + 9), escolhida="atual") == T0
+    assert ind.semana_a_programar(t(9), escolhida="atual") == T0

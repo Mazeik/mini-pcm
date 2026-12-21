@@ -341,8 +341,10 @@ def semana_a_programar(exportacao, escolhida=None):
 
     Exportou na segunda: a semana que começa. De terça a domingo: a próxima,
     porque a corrente já está em andamento. 'escolhida' (--programar) troca a
-    regra: vale a semana que contém essa data.
+    regra: vale a semana que contém essa data, ou a da exportação se for "atual".
     """
+    if isinstance(escolhida, str) and escolhida == "atual":
+        return momento_da_foto(exportacao)
     if escolhida is not None:
         return momento_da_foto(escolhida)
     foto = momento_da_foto(exportacao)

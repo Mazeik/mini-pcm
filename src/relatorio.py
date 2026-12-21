@@ -82,7 +82,7 @@ FORMATOS = {
     "data_fim": DATA_HORA, "novos_semana": INTEIRO, "historico": INTEIRO, "data_prometida": DATA,
 }
 
-DIAS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]
+DIAS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
 
 
 # ---------------------------------------------------------------------------

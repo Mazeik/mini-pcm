@@ -65,7 +65,8 @@ def dia_prometido(candidatas, inicio_semana):
 
     - data já passou: vai para segunda, com aviso;
     - data no domingo (a planta não trabalha): vai para sábado, com aviso;
-    - OS sem data prometida nesta semana: dia vazio (a ferramenta escolhe).
+    - OS sem data prometida: dia vazio (a ferramenta escolhe). As prometidas para depois
+      desta semana nem chegam aqui (ver prometida_para_depois).
     """
     dias = (candidatas["data_programada"].dt.normalize() - inicio_semana.normalize()).dt.days
     prometida = (candidatas["status"] == "Programada") & dias.notna() & (dias <= 6)
@@ -89,6 +90,12 @@ def ainda_no_prazo(os_, exportacao, inicio_semana):
     dia = os_["data_programada"].dt.normalize()
     return ((os_["status"] == "Programada")
             & (dia >= pd.Timestamp(exportacao).normalize()) & (dia < inicio_semana))
+
+
+def prometida_para_depois(os_, inicio_semana):
+    """True nas OS prometidas para depois da semana programada: a data combinada é mantida."""
+    fim_semana = inicio_semana + indicadores.UMA_SEMANA
+    return (os_["status"] == "Programada") & (os_["data_programada"] >= fim_semana)
 
 
 def prioridade_com_idade(prioridade, idade_dias):
@@ -126,11 +133,13 @@ def montar_candidatas(os_, novas, equipamentos, momento, exportacao=None):
 
     momento: segunda-feira da semana programada. exportacao: dia em que os dados foram
     exportados; se informado, ficam de fora as OS prometidas que ainda não venceram.
+    OS prometida para depois da semana programada também fica fora.
     """
     colunas = ["numero_os", "tag", "tipo", "prioridade", "especialidade", "descricao",
                "status", "data_abertura", "data_programada", "horas_estimadas", "executantes"]
 
     abertas = os_[os_["status"].isin(STATUS_PROGRAMAVEIS)].copy()
+    abertas = abertas[~prometida_para_depois(abertas, momento)]
     if exportacao is not None:
         abertas = abertas[~ainda_no_prazo(abertas, exportacao, momento)]
     abertas["numero_os"] = abertas["numero_os"].astype(str)
@@ -430,8 +439,10 @@ def programar_otimizado(candidatas, tecnicos):
         modelo.solve(pulp.PULP_CBC_CMD(msg=False))
         if pulp.LpStatus[modelo.status] != "Optimal":
             raise RuntimeError(f"O otimizador não achou solução ótima: {pulp.LpStatus[modelo.status]}")
-        # os valores são inteiros: round tira o ruído de casas decimais do solver
-        modelo += objetivo >= round(pulp.value(objetivo)) - 1e-6
+        # round em cada y (0 ou 1) tira o ruído do solver; o valor pode ter casas decimais,
+        # porque os pesos de configuracao.py podem ser quebrados
+        alcancado = sum(valor[n] * round(y[n].value()) for n in numeros)
+        modelo += objetivo >= alcancado - 1e-6
 
     escolhidas = [{"numero_os": n, "id_tecnico": t} for (n, t), var in x.items() if var.value() > 0.5]
     alocadas = pd.DataFrame(fixas_alocadas + escolhidas, columns=["numero_os", "id_tecnico"])

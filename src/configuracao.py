@@ -13,7 +13,7 @@ AVISO_DADOS = "Dados 100% sintéticos."   # aparece no relatório; deixe "" para
 # --- Calendário de operação --------------------------------------------------
 HORA_INICIO = 6          # começo do 1º turno
 HORA_FIM = 22            # fim do 2º turno
-DIAS_DE_OPERACAO = 6     # segunda (0) a sábado (5); a programação semanal supõe 6 dias
+DIAS_DE_OPERACAO = 6     # 6 = segunda a sábado, 7 = todo dia. A programação é sempre de segunda a sábado
 
 # --- Programação -------------------------------------------------------------
 JORNADA_DIA = [8, 8, 8, 8, 8, 4]     # horas de um técnico, de segunda a sábado

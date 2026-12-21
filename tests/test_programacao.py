@@ -567,3 +567,30 @@ def test_prometida_ainda_no_prazo_fica_fora():
 
     assert list(candidatas["numero_os"]) == ["3", "4", "5"]
     assert "já passou" in candidatas.set_index("numero_os").loc["3", "aviso_data"]
+
+
+# ---------------------------------------------------------------------------
+# Revisão da parada 2
+# ---------------------------------------------------------------------------
+
+def test_prometida_para_outra_semana_nao_e_puxada():
+    # Semana de 03/02 a 09/02. 1: domingo 09/02 -> entra (vai para sábado).
+    # 2: segunda 10/02 e 3: 20/03 -> ficam fora, com a data mantida. 4: Aberta com data em março -> entra.
+    os_ = os_abertas([
+        {"numero_os": 1, "status": "Programada", "data_programada": pd.Timestamp("2025-02-09 07:00")},
+        {"numero_os": 2, "status": "Programada", "data_programada": pd.Timestamp("2025-02-10 00:00")},
+        {"numero_os": 3, "status": "Programada", "data_programada": pd.Timestamp("2025-03-20 07:00")},
+        {"numero_os": 4, "data_programada": pd.Timestamp("2025-03-20 07:00")},
+    ])
+    candidatas, alocadas, _ = programar_tudo(os_, prog.programar_otimizado)
+    assert list(candidatas["numero_os"]) == ["1", "4"]
+    assert set(alocadas["numero_os"]) == {"1", "4"}
+
+
+def test_pesos_com_casa_decimal(monkeypatch):
+    # P1 em equipamento A vale 2,5 x 3 = 7,5. Arredondar para 8 deixava o nível seguinte sem solução.
+    monkeypatch.setitem(prog.PESO_PRIORIDADE, 1, 2.5)
+    candidatas = montar_candidatas([{"numero_os": "E", "prioridade": 1, "criticidade": "A", "horas_estimadas": 2},
+                                    {"numero_os": "B", "prioridade": 3, "criticidade": "A", "horas_estimadas": 2}])
+    alocadas, _ = prog.programar_otimizado(candidatas, montar_tecnicos([{"id_tecnico": "T01"}]))
+    assert set(alocadas["numero_os"]) == {"E", "B"}
