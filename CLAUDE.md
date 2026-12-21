@@ -62,6 +62,7 @@ mini-pcm/
 │   ├── arquivos.py         # gravação segura (arquivo aberto no Excel)
 │   ├── gerar_dados.py      # fase 0
 │   ├── limpeza.py          # fase 1
+│   ├── travas.py           # travas de entrada: param a rotina se os dados forem impossíveis ou suspeitos
 │   ├── indicadores.py      # fase 1
 │   ├── relatorio.py        # fase 1
 │   ├── preventivas.py      # fase 2
@@ -361,3 +362,5 @@ Anotar aqui toda decisão de regra de negócio tomada durante o projeto (data, d
 | 2026-12-21 | **Revisão da parada 2:** a negação não atravessa a vírgula, e depois de "e" só passa para um termo da mesma forma ("sem ruído e vibração", mas não "sem ruído e vazando"). | "não está vazando" contava como vazamento, e "sem ruído e vazando" escondia um vazamento real. |
 | 2026-12-21 | **Item 8 da revisão da parada 2:** OS concluída sem data de fim **sai do backlog** e vai para a aba Qualidade (na da semana, se aberta nas últimas 12 semanas). A data não é estimada. A preventiva dela continua na lista com o aviso "Conferir antes de abrir", mas fora do CSV de OS a abrir. Na aderência e no cumprimento, continua contando como não cumprida. | Ela contava como serviço por fazer, e a preventiva já executada era aberta de novo. |
 | 2026-12-21 | **Item 8 da revisão da parada 2:** OS sem o número de `executantes` (coluna ausente, vazia ou zero) conta como de 1 técnico, com aviso no terminal e em "Para decidir". | Sem a coluna, as duplas sumiam sem ninguém perceber. |
+| 2026-12-21 | **Travas de entrada, valores impossíveis:** a rotina para, sem gravar nada, se houver horas ou custo negativos, número de executantes quebrado, abertura, início ou fim depois do dia da exportação, OS em aberto acima de 500 HH, OS sem número, técnico com horas vazias ou fora de 0 a 60 ou com código repetido, e plano repetido, sem periodicidade ou sem horas. Limites propostos pelo Claude; a ajustar com dados reais. | Um técnico com horas vazias recebia 85 h na semana, "sem violar restrições". |
+| 2026-12-21 | **Travas de entrada, dados suspeitos:** a rotina também para se nenhuma OS foi aberta nos 7 dias antes da exportação, se mais de 5% das OS da última execução sumiram ou se mais de 5% das OS das últimas 12 semanas têm TAG fora do cadastro. O programador pode liberar com `--mesmo-assim`, que não vai na tarefa agendada. **Substitui** o aviso de exportação antiga. | Uma exportação de 3 semanas atrás mandava abrir 57 preventivas, e 56 já tinham OS; o aviso no terminal ninguém vê na tarefa agendada. |
