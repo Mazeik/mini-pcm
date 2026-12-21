@@ -15,6 +15,9 @@ Como rodar, na pasta do projeto:
 
 import json
 import unicodedata
+import shutil
+import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -929,10 +932,29 @@ def montar_gabarito_descricoes(os_sem_defeitos, defeitos):
 # 9. PROGRAMA PRINCIPAL
 # ===========================================================================
 
-def main():
+def arquivos_diferentes(nova, atual):
+    """Arquivos que já existem em 'atual' com conteúdo diferente do que seria gerado."""
+    def conteudo(caminho):
+        return caminho.read_bytes().replace(b"\r\n", b"\n")   # o Git pode trocar o fim de linha
+
+    return [arquivo.name for arquivo in sorted(nova.iterdir())
+            if (atual / arquivo.name).exists() and conteudo(arquivo) != conteudo(atual / arquivo.name)]
+
+
+def gravar_sem_perder(nova, atual, sobrescrever=False):
+    """Copia os arquivos gerados, mas para se for apagar dados que não são os de exemplo."""
+    diferentes = arquivos_diferentes(nova, atual)
+    if diferentes and not sobrescrever:
+        raise SystemExit(f"PAREI: {', '.join(diferentes)} em {atual} não são os dados de exemplo. Podem ser dados "
+                         "reais. Nada foi alterado. Para trocar mesmo assim, use --sobrescrever.")
+    atual.mkdir(parents=True, exist_ok=True)
+    for arquivo in nova.iterdir():
+        shutil.copyfile(arquivo, atual / arquivo.name)
+
+
+def main(sobrescrever=False):
     # Um único gerador de números aleatórios para tudo, com semente fixa
     rng = np.random.default_rng(SEMENTE)
-    PASTA_BRUTOS.mkdir(parents=True, exist_ok=True)
 
     equipamentos = gerar_equipamentos(rng)
     tecnicos = gerar_tecnicos()
@@ -952,13 +974,17 @@ def main():
     gabarito = montar_gabarito(equipamentos, falhas, os_sem_defeitos, os_final, defeitos)
     gabarito_descricoes = montar_gabarito_descricoes(os_sem_defeitos, defeitos)
 
-    equipamentos.to_csv(PASTA_BRUTOS / "equipamentos.csv", **FORMATO_CSV)
-    tecnicos.to_csv(PASTA_BRUTOS / "tecnicos.csv", **FORMATO_CSV)
-    plano.to_csv(PASTA_BRUTOS / "plano_preventiva.csv", **FORMATO_CSV)
-    os_final[COLUNAS_OS].to_csv(PASTA_BRUTOS / "ordens_servico.csv", **FORMATO_CSV)
-    gabarito_descricoes.to_csv(PASTA_BRUTOS / "gabarito_descricoes.csv", **FORMATO_CSV)
-    with open(PASTA_BRUTOS / "gabarito.json", "w", encoding="utf-8") as arquivo:
-        json.dump(gabarito, arquivo, ensure_ascii=False, indent=2)
+    # Grava primeiro numa pasta temporária, para comparar antes de tocar em dados/brutos/
+    with tempfile.TemporaryDirectory() as temporaria:
+        nova = Path(temporaria)
+        equipamentos.to_csv(nova / "equipamentos.csv", **FORMATO_CSV)
+        tecnicos.to_csv(nova / "tecnicos.csv", **FORMATO_CSV)
+        plano.to_csv(nova / "plano_preventiva.csv", **FORMATO_CSV)
+        os_final[COLUNAS_OS].to_csv(nova / "ordens_servico.csv", **FORMATO_CSV)
+        gabarito_descricoes.to_csv(nova / "gabarito_descricoes.csv", **FORMATO_CSV)
+        with open(nova / "gabarito.json", "w", encoding="utf-8") as arquivo:
+            json.dump(gabarito, arquivo, ensure_ascii=False, indent=2)
+        gravar_sem_perder(nova, PASTA_BRUTOS, sobrescrever)
 
     # Resumo na tela
     print(f"Arquivos salvos em: {PASTA_BRUTOS}")
@@ -976,4 +1002,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(sobrescrever="--sobrescrever" in sys.argv)
