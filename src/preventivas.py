@@ -104,7 +104,7 @@ def lista_da_semana(plano, os_, referencia, horizonte_dias=7, planos_no_prazo=()
     lista.loc[lista["id_plano"].isin(planos_depois), "observacao"] = "OS prometida para depois desta semana"
     # Pode já ter sido feita: avisa, e os_para_abrir não cria outra OS
     sem_fim = lista["id_plano"].map(os_sem_data_fim_por_plano(os_, ultima_execucao_por_plano(os_)))
-    lista.loc[sem_fim.notna(), "observacao"] = SEM_DATA_FIM + " (OS " + sem_fim.dropna() + ")"
+    lista.loc[sem_fim.notna(), "observacao"] = SEM_DATA_FIM + " (OS " + sem_fim.dropna().astype(str) + ")"
     colunas = ["id_plano", "tag", "tarefa", "especialidade", "periodicidade_dias", "horas_estimadas",
                "ultima_execucao", "vencimento", "situacao", "dias_atraso", "os_aberta", "observacao"]
     return lista[colunas].reset_index(drop=True)
