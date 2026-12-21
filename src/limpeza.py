@@ -208,10 +208,14 @@ def marcar_sem_horas_estimadas(tabela, log):
 
 
 def marcar_paradas_sem_duracao(tabela, log):
-    """Falha já concluída sem tempo parado: não dá para saber quanto o equipamento parou."""
+    """Falha já concluída sem tempo parado: não dá para saber quanto o equipamento parou.
+
+    Zero vale como vazio: se o equipamento parou (S), o tempo não pode ser zero. É o
+    valor que muitos sistemas gravam quando ninguém preenche o campo.
+    """
     tabela = tabela.copy()
     sem_duracao = ((tabela["tipo"] == "Corretiva") & (tabela["parada_equipamento"] == "S")
-                   & (tabela["status"] == "Concluída") & tabela["tempo_parado_h"].isna())
+                   & (tabela["status"] == "Concluída") & ~(tabela["tempo_parado_h"] > 0))   # pega vazio e zero
     tabela["parada_sem_duracao"] = sem_duracao
     registrar(log, "Falha concluída sem tempo parado", "marcada", sem_duracao.sum(),
               listar_os(tabela, sem_duracao))

@@ -320,3 +320,35 @@ def test_parada_que_comecou_antes_da_janela():
     assert linha["tempo_parado_h"] == pytest.approx(96.0)
     assert np.isnan(linha["mtbf_h"]) and np.isnan(linha["mttr_h"])
     assert linha["base_mtbf"] == "sem falhas"
+
+
+def test_tempo_parado_zero_numa_parada_aberta_vale_como_vazio():
+    # Parada na segunda 08:00, OS ainda aberta e tempo parado gravado como 0.
+    #   Semana 0: segunda 08h-22h = 14 h + terça a sábado 5 x 16 = 80 h -> 94 h parado de 96 h.
+    #   Semana 1: parado as 96 h.
+    os_ = montar_os([{**FALHA, "status": "Aberta", "tempo_parado_h": 0.0, "data_abertura": t(8)}])
+    assert semana(os_, 0)["tempo_parado_h"] == pytest.approx(94.0)
+    assert semana(os_, 1)["disponibilidade"] == pytest.approx(0.0)
+
+
+def test_tempo_parado_zero_numa_concluida_nao_baixa_o_mttr():
+    # Falha A: 4 h. Falha B: concluída com 0 h (não preenchida). MTTR = 4/1 = 4 h, e não 4/2 = 2 h.
+    os_ = montar_os([
+        {**FALHA, "tempo_parado_h": 4.0, "data_abertura": t(8)},
+        {**FALHA, "tempo_parado_h": 0.0, "data_abertura": t(32)},
+    ])
+    linha = semana(os_, 0)
+    assert linha["falhas"] == 2
+    assert linha["falhas_sem_duracao"] == 1
+    assert linha["mttr_h"] == pytest.approx(4.0)
+
+
+def test_falhas_com_ressalva_separa_sem_duracao_e_fora_do_cadastro():
+    # B-101: 1 falha sem duração. ZZ-999 não existe no cadastro: 2 falhas, uma delas sem duração
+    # (conta só em fora_do_cadastro, porque não entra em nenhum indicador).
+    os_ = montar_os([
+        {**FALHA, "tempo_parado_h": np.nan, "data_abertura": t(8)},
+        {**FALHA, "tag": "ZZ-999", "tempo_parado_h": 2.0, "data_abertura": t(8)},
+        {**FALHA, "tag": "ZZ-999", "tempo_parado_h": np.nan, "data_abertura": t(32)},
+    ])
+    assert ind.falhas_com_ressalva(os_, EQUIPAMENTOS, t(0), t(168)) == {"sem_duracao": 1, "fora_do_cadastro": 2}

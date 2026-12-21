@@ -85,3 +85,18 @@ def test_marcar_sem_horas_estimadas_aparece_na_aba_qualidade():
 
     marcadas = [coluna for coluna, _ in limpeza.MARCACOES]
     assert "sem_horas_estimadas" in marcadas and "numero_os_repetido" in marcadas
+
+
+def test_marcar_paradas_sem_duracao():
+    # 1: falha concluída sem tempo parado -> marca. 2: tempo zero vale como vazio -> marca.
+    # 3: tempo preenchido, 4: não parou (N) e 5: ainda aberta -> não marca.
+    tabela = pd.DataFrame({
+        "numero_os": [1, 2, 3, 4, 5],
+        "tipo": "Corretiva",
+        "parada_equipamento": ["S", "S", "S", "N", "S"],
+        "status": ["Concluída", "Concluída", "Concluída", "Concluída", "Aberta"],
+        "tempo_parado_h": [np.nan, 0.0, 2.0, 0.0, np.nan],
+    })
+    resultado = limpeza.marcar_paradas_sem_duracao(tabela, [])
+    assert list(resultado["parada_sem_duracao"]) == [True, True, False, False, False]
+    assert "parada_sem_duracao" in [coluna for coluna, _ in limpeza.MARCACOES]

@@ -101,11 +101,11 @@ def main():
     serie = indicadores.serie_semanal(tratada, equipamentos, capacidade, fim_semana, semanas=12)
     periodo_12 = indicadores.indicadores_do_periodo(tratada, equipamentos, capacidade, fim_semana, semanas=12)
 
-    # Falhas sem duração registrada (contam como falha, mas fora do tempo parado)
-    sem_duracao = {
-        "semana": int(indicadores.falhas_e_paradas(tratada, inicio_semana, fim_semana)["falhas_sem_duracao"].sum()),
-        "periodo": int(indicadores.falhas_e_paradas(
-            tratada, fim_semana - 12 * indicadores.UMA_SEMANA, fim_semana)["falhas_sem_duracao"].sum()),
+    # Falhas que os indicadores não contam por inteiro (sem duração ou com TAG fora do cadastro)
+    ressalvas = {
+        "semana": indicadores.falhas_com_ressalva(tratada, equipamentos, inicio_semana, fim_semana),
+        "periodo": indicadores.falhas_com_ressalva(
+            tratada, equipamentos, fim_semana - 12 * indicadores.UMA_SEMANA, fim_semana),
     }
 
     # Histórico completo: da segunda-feira da primeira OS até o fim da última semana
@@ -173,7 +173,7 @@ def main():
         lambda c: relatorio.gerar_relatorio(
             c,
             semana={"rotulo": rotulo, "inicio": inicio_semana, "fim": fim_semana,
-                    "sem_duracao": sem_duracao},
+                    "ressalvas": ressalvas},
             serie=serie,
             periodo_12=periodo_12,
             ranking=ranking,

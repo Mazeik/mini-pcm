@@ -70,8 +70,10 @@ def fim_da_parada(falha, fim):
     - sem tempo parado e ainda não concluída: continua parado, até o fim da janela;
     - sem tempo parado e concluída: duração desconhecida (decisão D1). Conta como
       falha, mas sem tempo parado. Não usamos data_fim: a OS costuma ser fechada depois.
+
+    Tempo parado zero vale como vazio: numa falha com parada ele não foi preenchido.
     """
-    if pd.notna(falha.tempo_parado_h):
+    if falha.tempo_parado_h > 0:   # vazio também dá False
         return falha.data_abertura + pd.Timedelta(hours=falha.tempo_parado_h), True
     if falha.status != "Concluída":
         return fim, True
@@ -131,6 +133,20 @@ def falhas_e_paradas(os_, inicio, fim):
         tempo_parado_h=("parado_h", "sum"),
         parado_mttr_h=("parado_mttr_h", "sum"),
     ).reset_index()
+
+
+def falhas_com_ressalva(os_, equipamentos, inicio, fim):
+    """Falhas da janela que os indicadores não conseguem contar por inteiro (nota do Resumo).
+
+    - sem_duracao: contam como falha, mas ficam fora do tempo parado e do MTTR;
+    - fora_do_cadastro: a TAG não existe no cadastro, então não entram em nenhum indicador.
+    """
+    por_tag = falhas_e_paradas(os_, inicio, fim)
+    cadastrada = por_tag["tag"].isin(equipamentos["tag"])
+    return {
+        "sem_duracao": int(por_tag.loc[cadastrada, "falhas_sem_duracao"].sum()),
+        "fora_do_cadastro": int(por_tag.loc[~cadastrada, "falhas"].sum()),
+    }
 
 
 def indicadores_por_equipamento(os_, equipamentos, inicio, fim):
