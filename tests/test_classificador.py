@@ -142,3 +142,24 @@ def test_negacao(descricao, problema, acao):
 def test_negacao_nao_vale_para_o_componente():
     # "sem folga no rolamento" ainda fala do rolamento
     assert cl.classificar("B-101 sem folga no rolamento")["componente"] == "rolamento"
+
+
+@pytest.mark.parametrize("descricao, problema, acao", [
+    ("B-101 não está vazando", "", ""),
+    ("B-101 não havia vazamento", "", ""),
+    ("Inspecionada B-101, não foi encontrado vazamento", "", ""),
+    ("B-101 não apresentou mais vazamento", "", ""),
+    ("B-101 não está vazando e vibrando", "", ""),
+    ("B-101 não precisa trocar rolamento", "", ""),
+    ("B-101 precisa trocar selo", "", "troca"),
+    # o segundo termo tem outra forma: não herda a negação
+    ("B-101 sem ruido e vazando no selo", "vazamento", ""),
+    ("B-101 sem lubrificacao e trocado rolamento", "", "troca"),
+    # a negação não atravessa a vírgula
+    ("B-101 causa não encontrada, vazamento no selo", "vazamento", ""),
+    # vírgula no meio da palavra é erro de digitação, não separador
+    ("EV-401 não lig,a refeita conexão", "não liga", "reparo de conexão"),
+])
+def test_negacao_revisao_parada_2(descricao, problema, acao):
+    resultado = cl.classificar(descricao)
+    assert (resultado["problema"], resultado["acao"]) == (problema, acao)

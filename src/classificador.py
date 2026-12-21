@@ -163,10 +163,16 @@ SEM_INFORMACAO = ""   # o texto não diz (ex.: "feito", ou falha sem componente 
 # Negação: "sem vazamento" não é vazamento, "não foi necessário trocar" não é troca
 NEGACOES = {"sem", "nao", "nem", "nenhum", "nenhuma"}
 # Palavras que podem ficar entre a negação e o termo ("não foi necessário trocar").
-# 'apresentando' está aqui porque o corretor de digitação troca 'apresenta' por ela.
-PALAVRAS_DE_LIGACAO = {"apresenta", "apresentando", "apresentou", "ha", "houve", "tem", "teve", "foi",
+PALAVRAS_DE_LIGACAO = {"apresenta", "apresentando", "apresentou", "apresentava", "ha", "havia", "houve",
+                       "tem", "teve", "foi", "foram", "esta", "estava", "estao", "estar", "mais",
+                       "encontrado", "encontrada", "constatado", "constatada", "identificado", "identificada",
+                       "detectado", "detectada", "observado", "observada", "verificado", "verificada",
                        "ser", "necessario", "necessaria", "necessidade", "precisou", "precisa", "possivel",
                        "de", "o", "a", "qualquer", "sinal", "sinais", "indicio", "indicios"}
+
+# Vírgula ou ponto e vírgula no texto preparado: a negação não atravessa
+# ("causa não encontrada, vazamento no selo" é um vazamento de verdade)
+SEPARADOR = "|"
 
 # Similaridade mínima para considerar uma palavra como erro de digitação de outra
 SIMILARIDADE_MINIMA = 0.8
@@ -212,6 +218,9 @@ def corrigir_palavra(palavra):
       - duas letras vizinhas invertidas ('lburif' -> 'lubrif'), em qualquer tamanho de palavra;
       - palavra parecida (80% ou mais), só em palavras de 5 letras ou mais.
     """
+    # As palavras da negação ficam como estão ('precisa' virava 'presa')
+    if palavra in NEGACOES or palavra in PALAVRAS_DE_LIGACAO:
+        return palavra
     if palavra in VOCABULARIO or any(c.isdigit() for c in palavra):
         return palavra
     if palavra not in ABREVIACOES and len(palavra) >= 3:
@@ -246,7 +255,9 @@ def preparar_texto(descricao):
     cita o motor antes da TAG); problema e ação, só depois da TAG.
     O último trecho (depois da última vírgula) costuma dizer o que o técnico FEZ.
     """
-    palavras = normalizar_texto(descricao).split()
+    # Só vírgula seguida de espaço separa: em 'não lig,a' ela é erro de digitação
+    partes = [normalizar_texto(parte) for parte in re.split(r"[,;](?=\s|$)", str(descricao))]
+    palavras = f" {SEPARADOR} ".join(parte for parte in partes if parte).split()
     resto = depois_da_tag(palavras)
     inicio = palavras[:len(palavras) - len(resto)]
     corrigidas = [corrigir_palavra(p) for p in resto]
@@ -262,13 +273,24 @@ def preparar_texto(descricao):
 # Classificação
 # ---------------------------------------------------------------------------
 
-def negado(antes, dicionario):
-    """True se o termo que vem depois das palavras 'antes' está negado.
+def forma(termo):
+    """Forma da palavra: 'gerúndio' (vazando), 'particípio' (trocado) ou 'nome' (ruído, vibração)."""
+    palavra = termo.split()[0]
+    if palavra.endswith("ndo"):
+        return "gerúndio"
+    if re.search(r"[ai]d[oa]s?$", palavra) and palavra != "ruido":
+        return "particípio"
+    return "nome"
+
+
+def negado(antes, termo, dicionario):
+    """True se o 'termo', que vem depois das palavras 'antes', está negado.
 
     Olha só a palavra anterior (pulando as de ligação): em "parou sem motivo
     aparente, vazando", o vazamento é real. Em "sem ruído e vibração", a negação
-    vale para os dois termos, desde que sejam do mesmo dicionário: em "sem ruído
-    e lubrificado", a lubrificação foi feita.
+    vale para os dois termos, desde que sejam do mesmo dicionário e da mesma forma:
+    em "sem ruído e lubrificado", a lubrificação foi feita; em "sem ruído e vazando",
+    o vazamento é real.
     """
     fim = len(antes)
     while fim and antes[fim - 1] in PALAVRAS_DE_LIGACAO:
@@ -282,8 +304,8 @@ def negado(antes, dicionario):
     trecho = " " + " ".join(antes[:fim - 1])
     for variantes in dicionario.values():
         for variante in variantes:
-            if trecho.endswith(" " + variante):
-                return negado(antes[:fim - 1 - len(variante.split())], dicionario)
+            if trecho.endswith(" " + variante) and forma(variante) == forma(termo):
+                return negado(antes[:fim - 1 - len(variante.split())], variante, dicionario)
     return False
 
 
@@ -300,7 +322,7 @@ def encontrar(texto, dicionario, mais_longo=False, ignorar_negados=False):
         for variante in variantes:
             pode_negar = ignorar_negados and variante.split()[0] not in NEGACOES
             for busca in re.finditer(rf"\b{re.escape(variante)}\b", texto):
-                if pode_negar and negado(texto[:busca.start()].split(), dicionario):
+                if pode_negar and negado(texto[:busca.start()].split(), variante, dicionario):
                     continue   # esta está negada; pode haver outra mais à frente
                 achados.append((busca.start(), -len(variante), nome))
                 break
