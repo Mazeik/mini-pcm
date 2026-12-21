@@ -166,4 +166,6 @@ def test_concluida_sem_data_fim_nao_abre_outra_os():
     os_["data_abertura"] = os_["data_programada"]
     lista = prev.lista_da_semana(plano, os_, REFERENCIA)
     assert len(lista) == 2   # os dois continuam na lista
+    aviso = lista.set_index("id_plano").loc["PP-001", "observacao"]
+    assert aviso.startswith(prev.SEM_DATA_FIM) and ".0" not in aviso
     assert list(prev.os_para_abrir(lista, REFERENCIA)["id_plano"]) == ["PP-002"]
