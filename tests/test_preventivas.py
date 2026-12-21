@@ -150,3 +150,22 @@ def test_observacao_na_preventiva_com_os_prometida_para_depois():
     os_ = montar_os([{"id_plano": "PP-001", "data_fim": "2025-01-24"}])
     lista = prev.lista_da_semana(plano, os_, REFERENCIA, planos_depois={"PP-001"})
     assert lista.loc[0, "observacao"] == "OS prometida para depois desta semana"
+
+
+def test_concluida_sem_data_fim_nao_abre_outra_os():
+    # Os dois planos venceram. PP-001 tem uma OS mais nova, concluída sem data: pode já estar feita.
+    # Em PP-002 a OS sem data é mais antiga que a última execução: não muda nada.
+    plano = montar_plano([{"id_plano": "PP-001", "periodicidade_dias": 7},
+                          {"id_plano": "PP-002", "periodicidade_dias": 7}])
+    os_ = montar_os([
+        {"id_plano": "PP-001", "data_fim": "2025-01-20"}, {"id_plano": "PP-001", "data_fim": None},
+        {"id_plano": "PP-002", "data_fim": "2025-01-20"}, {"id_plano": "PP-002", "data_fim": None},
+    ])
+    os_["data_fim"] = pd.to_datetime(os_["data_fim"])
+    os_["data_programada"] = pd.to_datetime(["2025-01-20", "2025-01-27", "2025-01-20", "2025-01-06"])
+    os_["data_abertura"] = os_["data_programada"]
+    lista = prev.lista_da_semana(plano, os_, REFERENCIA)
+    assert len(lista) == 2   # os dois continuam na lista
+    aviso = lista.set_index("id_plano").loc["PP-001", "observacao"]
+    assert aviso.startswith(prev.SEM_DATA_FIM) and ".0" not in aviso
+    assert list(prev.os_para_abrir(lista, REFERENCIA)["id_plano"]) == ["PP-002"]

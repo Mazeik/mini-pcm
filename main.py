@@ -147,12 +147,17 @@ def main():
     avisos = programacao.avisos_de_data(por_dia, candidatas, capacidade_tec)
     paradas = programacao.paradas_para_conferir(tratada, equipamentos, inicio_programada)
     decisoes = programacao.para_decidir(candidatas, nao_programadas, avisos, paradas)
+    sem_executantes = int(candidatas["sem_executantes"].sum())
     outros = pd.DataFrame([
         {"assunto": "Analisar falha repetida", "quantidade": repetidas,
          "onde_ver": f"relatorio_pcm_{rotulo}.xlsx, aba O que mais quebra"},
         {"assunto": "Corrigir dados no sistema de origem", "quantidade": len(problemas_semana),
          "onde_ver": f"relatorio_pcm_{rotulo}.xlsx, aba Qualidade dos dados"},
     ])
+    if sem_executantes:
+        aviso = {"assunto": "Informar executantes da OS", "quantidade": sem_executantes,
+                 "onde_ver": "coluna 'executantes' vazia ou ausente: contadas como 1 técnico, nenhuma dupla"}
+        outros = pd.concat([outros, pd.DataFrame([aviso])], ignore_index=True)
     comparacao_prog = programacao.comparar_versoes(candidatas, resultados)
 
     caminho_prog = salvar(
@@ -198,6 +203,13 @@ def main():
         print(f"  - {assunto}: {quantidade}")
     print(f"  - Analisar falha repetida: {repetidas} (aba 'O que mais quebra' do relatório)")
     print(f"  - Corrigir dados no sistema de origem: {len(problemas_semana)} (aba 'Qualidade dos dados')")
+    if sem_executantes:
+        print(f"AVISO: {sem_executantes} OS sem o número de executantes: contadas como de 1 técnico.")
+    a_conferir = (prev_lista["observacao"].str.startswith(preventivas.SEM_DATA_FIM)
+                  & prev_lista["os_aberta"].isna()).sum()
+    if a_conferir:
+        print(f"AVISO: {a_conferir} preventivas fora do CSV: já há OS concluída sem data de fim "
+              "(aba Preventivas do relatório).")
     if len(no_prazo):
         print(f"Fora da programação: {len(no_prazo)} OS prometidas antes de {inicio_programada:%d/%m} "
               "que ainda estão no prazo.")

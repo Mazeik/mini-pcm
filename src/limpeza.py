@@ -48,7 +48,7 @@ PALAVRAS_GENERICAS = {"feito", "feita", "ok", "manutencao", "realizado", "realiz
                       "executado", "executada", "concluido", "concluida", "na", "nd"}
 
 # Colunas numéricas: se vierem como texto (ex.: "8.5" num arquivo com vírgula decimal), são convertidas
-COLUNAS_NUMERICAS = ["horas_estimadas", "horas_reais", "tempo_parado_h", "custo_material"]
+COLUNAS_NUMERICAS = ["horas_estimadas", "horas_reais", "tempo_parado_h", "custo_material", "executantes"]
 
 # Grafias aceitas de cada valor (já sem acento e em minúsculas) -> como o projeto escreve.
 # Status ou tipo fora destas listas param a rotina: contariam errado sem ninguém perceber.
@@ -74,7 +74,12 @@ MARCACOES = [
     ("sem_horas_estimadas", "OS em aberto sem horas estimadas"),
     ("numero_os_repetido", "Número de OS repetido"),
     ("parada_sem_duracao", "Parada sem duração registrada"),
+    ("sem_data_fim", "OS concluída sem data de fim"),
 ]
+
+
+# Por quantas semanas a OS concluída sem data de fim continua na aba da semana
+SEMANAS_SEM_DATA_FIM = 12
 
 
 # ---------------------------------------------------------------------------
@@ -402,6 +407,15 @@ def marcar_paradas_sem_duracao(tabela, log):
     return tabela
 
 
+def marcar_sem_data_fim(tabela, log):
+    """OS concluída sem data de fim: sai do backlog, mas não se sabe quando foi feita."""
+    tabela = tabela.copy()
+    sem_fim = (tabela["status"] == "Concluída") & tabela["data_fim"].isna()
+    tabela["sem_data_fim"] = sem_fim
+    registrar(log, "OS concluída sem data de fim", "marcada", sem_fim.sum(), listar_os(tabela, sem_fim))
+    return tabela
+
+
 def marcar_descricoes_inuteis(tabela, log):
     tabela = tabela.copy()
     normalizada = tabela["descricao"].map(normalizar_texto)
@@ -433,6 +447,7 @@ def limpar_os(tabela, tags_validas):
     tabela = marcar_descricoes_inuteis(tabela, log)
     tabela = marcar_sem_horas_estimadas(tabela, log)
     tabela = marcar_paradas_sem_duracao(tabela, log)
+    tabela = marcar_sem_data_fim(tabela, log)
 
     # Conferência de totais: entrada = saída + removidas
     linhas_saida = len(tabela)
@@ -466,10 +481,17 @@ def problemas_novos(problemas, inicio, fim):
     """Problemas de OS abertas ou concluídas na semana [inicio, fim).
 
     São os que o programador ainda não viu: os anteriores já apareceram em relatórios passados.
+    OS concluída sem data de fim não diz em que semana terminou: aparece enquanto não for
+    corrigida, se foi aberta nas últimas SEMANAS_SEM_DATA_FIM semanas.
     """
     abertas = (problemas["data_abertura"] >= inicio) & (problemas["data_abertura"] < fim)
     concluidas = (problemas["data_fim"] >= inicio) & (problemas["data_fim"] < fim)
-    return problemas[abertas | concluidas].reset_index(drop=True)
+    if "problema" not in problemas.columns:
+        return problemas[abertas | concluidas].reset_index(drop=True)
+    limite = fim - pd.Timedelta(weeks=SEMANAS_SEM_DATA_FIM)
+    sem_fim = ((problemas["problema"] == dict(MARCACOES)["sem_data_fim"])
+               & (problemas["data_abertura"] >= limite) & (problemas["data_abertura"] < fim))
+    return problemas[abertas | concluidas | sem_fim].reset_index(drop=True)
 
 
 def detalhar(linhas, coluna):
@@ -487,6 +509,8 @@ def detalhar(linhas, coluna):
         return "preencher horas estimadas"
     if coluna == "parada_sem_duracao":
         return "preencher tempo parado"
+    if coluna == "sem_data_fim":
+        return "preencher data de fim"
     if coluna == "numero_os_repetido":
         return "mesmo número em OS com conteúdo diferente"
     return "'" + linhas["descricao"] + "'"
