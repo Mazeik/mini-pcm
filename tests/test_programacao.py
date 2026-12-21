@@ -424,3 +424,121 @@ def test_um_tecnico_por_turno_programa_a_dupla_e_avisa(programar):
     decisoes = prog.para_decidir(candidatas, nao, avisos)
     assert list(decisoes["assunto"]) == ["Dupla em turnos diferentes"]
     assert "T09 no 2º turno" in decisoes.loc[0, "detalhe"]
+
+
+# ---------------------------------------------------------------------------
+# Revisão da parada 1
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("programar", VERSOES)
+def test_emergencia_comeca_na_segunda_antes_das_duplas(programar):
+    # Uma P1 de 6 h e quatro duplas P3 (6 h para cada técnico), 2 técnicos de 35,2 h: cabe tudo.
+    # A P1 ocupa a segunda (6,4 h livres); antes, as duplas passavam na frente e ela caía na quinta.
+    candidatas = montar_candidatas(
+        [{"numero_os": "E", "prioridade": 1, "horas_estimadas": 6}]
+        + [{"numero_os": f"D{i}", "horas_estimadas": 12, "executantes": 2} for i in range(4)])
+    tecnicos = montar_tecnicos([{"id_tecnico": "T01", "capacidade_h": 35.2},
+                                {"id_tecnico": "T02", "capacidade_h": 35.2}])
+    alocadas, nao = programar(candidatas, tecnicos)
+    assert nao.empty
+    por_dia = prog.distribuir_por_dia(prog.detalhar(alocadas, candidatas, tecnicos), tecnicos, SEGUNDA)
+    assert list(por_dia.loc[por_dia["numero_os"] == "E", "dia"]) == ["Seg"]
+
+
+@pytest.mark.parametrize("programar", VERSOES)
+def test_colega_de_ferias_nao_impede_a_dupla(programar):
+    # T03 é do turno do T01, mas está com 0 h na semana. A dupla sai com T01 e T02, com aviso.
+    candidatas = montar_candidatas([{"numero_os": "D", "horas_estimadas": 8, "executantes": 2}])
+    tecnicos = montar_tecnicos([{"id_tecnico": "T01", "turno": 1}, {"id_tecnico": "T02", "turno": 2},
+                                {"id_tecnico": "T03", "turno": 1, "capacidade_h": 0.0}])
+    alocadas, _ = programar(candidatas, tecnicos)
+    assert sorted(alocadas["id_tecnico"]) == ["T01", "T02"]
+    assert prog.verificar_restricoes(alocadas, candidatas, tecnicos, exigir_mesmo_turno=True) == []
+
+
+def test_dupla_sem_horas_no_turno_tem_motivo_proprio():
+    # T01 e T02 (turno 1) têm 10 h. A dupla P2 usa 8 h de cada um; a P3 precisa de 4 h de cada um
+    # e não cabe com eles. T03 está livre, mas é do turno 2: a otimização não mistura.
+    candidatas = montar_candidatas([
+        {"numero_os": "A", "prioridade": 2, "horas_estimadas": 16, "executantes": 2},
+        {"numero_os": "B", "prioridade": 3, "horas_estimadas": 8, "executantes": 2},
+    ])
+    tecnicos = montar_tecnicos([{"id_tecnico": "T01", "turno": 1}, {"id_tecnico": "T02", "turno": 1},
+                                {"id_tecnico": "T03", "turno": 2}])
+    alocadas, nao = prog.programar_otimizado(candidatas, tecnicos)
+    assert set(alocadas["numero_os"]) == {"A"}
+    assert nao.loc[0, "motivo"] == prog.SEM_DUPLA_NO_TURNO
+
+
+def test_verificacao_acusa_dupla_mista_evitavel():
+    # T01 e T02 são do mesmo turno: juntar T01 com T03 era evitável.
+    tecnicos = montar_tecnicos([{"id_tecnico": "T01", "turno": 1}, {"id_tecnico": "T02", "turno": 1},
+                                {"id_tecnico": "T03", "turno": 2}])
+    alocadas = pd.DataFrame({"numero_os": ["D", "D"], "id_tecnico": ["T01", "T03"]})
+    solta = montar_candidatas([{"numero_os": "D", "executantes": 2}])
+    problemas = prog.verificar_restricoes(alocadas, solta, tecnicos, exigir_mesmo_turno=True)
+    assert problemas == ["OS D: dupla em turnos diferentes, e um turno só daria conta"]
+
+    # Na OS prometida a mista é a última opção permitida: gera aviso, não violação
+    prometida = montar_candidatas([{"numero_os": "D", "executantes": 2, "dia_fixo": 0}])
+    assert prog.verificar_restricoes(alocadas, prometida, tecnicos, exigir_mesmo_turno=True) == []
+
+
+@pytest.mark.parametrize("programar", VERSOES)
+def test_prometida_individual_tenta_o_outro_tecnico(programar):
+    # Capacidade 35,2 h (sábado: 3,2 h). Prometidas:
+    #   F1: 29 h na segunda -> T01 fica com 6,2 h na semana, 3,2 h delas no sábado.
+    #   F2: 1 h no sábado -> os dois empatam no sábado e fica com o T01, primeiro da lista (sobram 5,2 h).
+    #   F3: 1,5 h no sábado -> T02 (3,2 h livres no dia); sobram 1,7 h no sábado e 33,7 h na semana.
+    #   F4: 12 h no sábado -> o mais livre no dia é o T01 (2,2 h), mas ele só tem 5,2 h na semana.
+    #       Tem de ir para o T02.
+    candidatas = montar_candidatas([
+        {"numero_os": "F1", "horas_estimadas": 29, "dia_fixo": 0},
+        {"numero_os": "F2", "horas_estimadas": 1, "dia_fixo": 5, "prioridade": 2},
+        {"numero_os": "F3", "horas_estimadas": 1.5, "dia_fixo": 5},
+        {"numero_os": "F4", "horas_estimadas": 12, "dia_fixo": 5, "prioridade": 4},
+    ])
+    tecnicos = montar_tecnicos([{"id_tecnico": "T01", "capacidade_h": 35.2},
+                                {"id_tecnico": "T02", "capacidade_h": 35.2}])
+    alocadas, nao = programar(candidatas, tecnicos)
+    assert nao.empty
+    assert dict(zip(alocadas["numero_os"], alocadas["id_tecnico"])) == {
+        "F1": "T01", "F2": "T01", "F3": "T02", "F4": "T02"}
+
+
+@pytest.mark.parametrize("programar", VERSOES)
+def test_urgente_grande_demais_aparece_como_urgente(programar):
+    # P1 de 40 h não cabe na semana de ninguém: é urgente, e o motivo continua no detalhe.
+    # A P3 de 40 h continua em "Dividir em etapas".
+    _, _, decisoes = programar_tudo(os_abertas([
+        {"numero_os": 1, "prioridade": 1, "horas_estimadas": 40.0},
+        {"numero_os": 2, "prioridade": 3, "horas_estimadas": 40.0},
+    ]), programar)
+    assert list(decisoes["assunto"]) == ["Urgente fora da semana", "Dividir em etapas"]
+    assert decisoes.loc[0, "detalhe"] == prog.DIVIDIR
+
+
+def test_numero_repetido_e_explicado_no_para_decidir():
+    os_ = os_abertas([{"numero_os": 15064}, {"numero_os": 15064}, {"numero_os": 15065}])
+    _, _, decisoes = programar_tudo(os_, prog.programar_otimizado)
+    assert list(decisoes["numero_os"]) == ["15064/1", "15064/2"]
+    assert set(decisoes["assunto"]) == {"Número de OS repetido"}
+
+
+def test_parada_esquecida_aberta_aparece_no_para_decidir():
+    # OS 1 está 'Aguardando peça' (não é candidata) e a bomba falhou de novo na OS 2.
+    os_ = os_abertas([
+        {"numero_os": 1, "status": "Aguardando peça", "parada_equipamento": "S", "tempo_parado_h": float("nan")},
+        {"numero_os": 2, "status": "Concluída", "parada_equipamento": "S", "tempo_parado_h": 2.0,
+         "data_abertura": pd.Timestamp("2025-01-28")},
+        {"numero_os": 3, "parada_equipamento": "N", "tempo_parado_h": 0.0},
+    ])
+    candidatas, _, _ = programar_tudo(os_, prog.programar_otimizado)
+    equipamentos = pd.DataFrame({"tag": ["B-101"], "criticidade": ["A"]})
+    paradas = prog.paradas_para_conferir(os_, equipamentos, SEGUNDA)
+
+    vazio = pd.DataFrame(columns=["numero_os", "motivo"])
+    sem_avisos = pd.DataFrame(columns=["assunto", "numero_os", "detalhe"])
+    decisoes = prog.para_decidir(candidatas, vazio, sem_avisos, paradas)
+    assert list(decisoes["assunto"]) == ["Parada aberta com falha nova"]
+    assert decisoes.loc[0, "numero_os"] == "1" and decisoes.loc[0, "criticidade"] == "A"

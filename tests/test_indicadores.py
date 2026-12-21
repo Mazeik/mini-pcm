@@ -352,3 +352,18 @@ def test_falhas_com_ressalva_separa_sem_duracao_e_fora_do_cadastro():
         {**FALHA, "tag": "ZZ-999", "tempo_parado_h": np.nan, "data_abertura": t(32)},
     ])
     assert ind.falhas_com_ressalva(os_, EQUIPAMENTOS, t(0), t(168)) == {"sem_duracao": 1, "fora_do_cadastro": 2}
+
+
+def test_parada_aberta_com_falha_nova_e_avisada():
+    # OS 1: parada esquecida aberta. OS 2: falha nova na mesma bomba -> avisa a OS 1.
+    # OS 3: parada aberta em outra bomba, sem falha depois -> não avisa.
+    # OS 4: falha depois do momento da foto -> não conta.
+    os_ = montar_os([
+        {**FALHA, "status": "Aguardando peça", "tempo_parado_h": np.nan, "data_abertura": t(8)},
+        {**FALHA, "tempo_parado_h": 2.0, "data_abertura": t(56)},
+        {**FALHA, "tag": "B-102", "status": "Aberta", "tempo_parado_h": np.nan, "data_abertura": t(8)},
+        {**FALHA, "tempo_parado_h": 2.0, "data_abertura": t(200)},
+    ])
+    avisos = ind.paradas_abertas_com_falha_nova(os_, t(168))
+    assert list(avisos["numero_os"]) == [1]
+    assert "1 falha(s)" in avisos["detalhe"].iloc[0] and "(OS 2)" in avisos["detalhe"].iloc[0]

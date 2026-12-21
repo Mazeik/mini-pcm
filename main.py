@@ -140,7 +140,8 @@ def main():
         "Otimização": programacao.programar_otimizado(candidatas, capacidade_tec),
     }
     for nome, (alocadas, _) in resultados.items():
-        violacoes = programacao.verificar_restricoes(alocadas, candidatas, capacidade_tec)
+        violacoes = programacao.verificar_restricoes(alocadas, candidatas, capacidade_tec,
+                                                     exigir_mesmo_turno=(nome == "Otimização"))
         if violacoes:
             raise ValueError(f"{nome} violou restrições: {violacoes}")
 
@@ -153,7 +154,8 @@ def main():
     detalhe = programacao.detalhar(alocadas, candidatas, capacidade_tec)
     por_dia = programacao.distribuir_por_dia(detalhe, capacidade_tec, fim_semana)
     avisos = programacao.avisos_de_data(por_dia, candidatas, capacidade_tec)
-    decisoes = programacao.para_decidir(candidatas, nao_programadas, avisos)
+    paradas = programacao.paradas_para_conferir(tratada, equipamentos, fim_semana)
+    decisoes = programacao.para_decidir(candidatas, nao_programadas, avisos, paradas)
     outros = pd.DataFrame([
         {"assunto": "Analisar falha repetida", "quantidade": repetidas,
          "onde_ver": f"relatorio_pcm_{rotulo}.xlsx, aba O que mais quebra"},

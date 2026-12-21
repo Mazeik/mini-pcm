@@ -135,6 +135,30 @@ def falhas_e_paradas(os_, inicio, fim):
     ).reset_index()
 
 
+def paradas_abertas_com_falha_nova(os_, momento):
+    """OS de parada ainda aberta em equipamento que voltou a falhar depois dela.
+
+    Enquanto a OS antiga está aberta, o equipamento conta como parado e as falhas novas
+    entram no mesmo bloco (decisão D4): somem da contagem. Se ele falhou de novo, é
+    provável que tenha voltado a funcionar e que a OS antiga só não foi concluída.
+    Devolve uma linha por OS antiga, com o detalhe para o programador.
+    """
+    falhas = os_[eh_falha(os_) & (os_["data_abertura"] < momento)].sort_values("data_abertura")
+    sem_fim = falhas[(falhas["status"] != "Concluída") & ~(falhas["tempo_parado_h"] > 0)]
+
+    linhas = []
+    for antiga in sem_fim.itertuples():
+        novas = falhas[(falhas["tag"] == antiga.tag) & (falhas["data_abertura"] > antiga.data_abertura)]
+        if novas.empty:
+            continue
+        numeros = ", ".join(novas["numero_os"].head(5).astype(str))
+        linhas.append({"indice": antiga.Index, "detalhe": (
+            f"parada aberta desde {antiga.data_abertura:%d/%m/%Y} e {len(novas)} falha(s) depois dela "
+            f"(OS {numeros}): se o equipamento já voltou, preencher o tempo parado")})
+    avisos = pd.DataFrame(linhas, columns=["indice", "detalhe"]).set_index("indice")
+    return os_.loc[avisos.index].assign(detalhe=avisos["detalhe"])
+
+
 def falhas_com_ressalva(os_, equipamentos, inicio, fim):
     """Falhas da janela que os indicadores não conseguem contar por inteiro (nota do Resumo).
 
