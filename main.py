@@ -12,6 +12,7 @@ Como rodar, na pasta do projeto:
     python main.py --foto 2026-12-14   # foto numa data escolhida (os dados sintéticos do repositório)
     python main.py --programar 2026-12-28   # escolhe a semana a programar
     python main.py --programar atual        # a semana de hoje, em qualquer dia (tarefa agendada)
+    python main.py --mesmo-assim            # segue com dados suspeitos, depois de você conferir
 
 A planta, o calendário e os pesos ficam em src/configuracao.py.
 
@@ -27,7 +28,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src import classificador, indicadores, limpeza, preventivas, programacao, relatorio
+from src import classificador, indicadores, limpeza, preventivas, programacao, relatorio, travas
 from src.arquivos import salvar
 
 RAIZ = Path(__file__).resolve().parent
@@ -51,6 +52,8 @@ def ler_argumentos():
                         help="data da exportação dos dados (AAAA-MM-DD ou DD/MM/AAAA). Padrão: agora.")
     leitor.add_argument("--programar", type=ler_semana,
                         help="qualquer dia da semana a programar, ou 'atual' para a semana da foto.")
+    leitor.add_argument("--mesmo-assim", action="store_true",
+                        help="segue mesmo com dados suspeitos (exportação velha, OS que sumiram, TAG fora do cadastro)")
     return leitor.parse_args()
 
 
@@ -59,14 +62,25 @@ def main():
     TRATADOS.mkdir(parents=True, exist_ok=True)
     SAIDAS.mkdir(parents=True, exist_ok=True)
 
+    exportacao = argumentos.foto if argumentos.foto is not None else pd.Timestamp(datetime.now())
+
     # 1. Ler
     equipamentos, tecnicos, plano, os_bruta = limpeza.ler_dados(BRUTOS)
     diagnostico = limpeza.diagnosticar(os_bruta)
     print(f"Lidas {len(os_bruta)} linhas de OS, {len(equipamentos)} equipamentos, {len(tecnicos)} técnicos.")
+    travas.conferir_tecnicos(tecnicos)
+    travas.conferir_plano(plano)
+    travas.conferir_os_bruta(os_bruta)
 
     # 2. Limpar
     tratada, removidas, log = limpeza.limpar_os(os_bruta, equipamentos["tag"])
     tratada = limpeza.validar_os_abertas(tratada)
+
+    # Travas: param aqui, antes de gravar qualquer arquivo
+    travas.conferir_valores_os(tratada, exportacao)
+    anteriores = travas.ler_numeros_anteriores(TRATADOS / "ordens_servico_tratadas.csv")
+    travas.conferir_suspeitas(tratada, exportacao, anteriores, liberar=argumentos.mesmo_assim)
+
     salvar(lambda c: tratada.to_csv(c, **limpeza.FORMATO_CSV), TRATADOS / "ordens_servico_tratadas.csv")
     salvar(lambda c: log.to_csv(c, **limpeza.FORMATO_CSV), TRATADOS / "log_limpeza.csv")
     totais = (f"Entrada: {len(os_bruta)} linhas. Saída: {len(tratada)} linhas. "
@@ -76,11 +90,7 @@ def main():
     # 3. Indicadores da última semana completa
     capacidade = tecnicos["horas_semana"].sum()
     capacidade_por_esp = tecnicos.groupby("especialidade")["horas_semana"].sum()
-    exportacao = argumentos.foto if argumentos.foto is not None else pd.Timestamp(datetime.now())
     fim_semana = indicadores.momento_da_foto(exportacao)
-    if indicadores.dados_parecem_antigos(tratada, fim_semana):
-        print(f"AVISO: nenhuma OS aberta nos 7 dias antes de {fim_semana:%d/%m/%Y}. "
-              "A exportação está atualizada? Para os dados de exemplo, use --foto 2026-12-14.")
     inicio_semana = fim_semana - indicadores.UMA_SEMANA
     rotulo = indicadores.rotulo_semana(inicio_semana)
     inicio_programada = indicadores.semana_a_programar(exportacao, argumentos.programar)

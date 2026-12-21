@@ -29,3 +29,11 @@ LIMITE_HORAS = 5              # horas reais acima de 5x a estimativa = absurdo
 MINIMO_FALHAS_MTBF = 10       # menos que isso: "poucas falhas"
 JANELA_REPETICAO_DIAS = 90    # falha repetida: mesmo equipamento e componente...
 MINIMO_REPETICOES = 3         # ...com essa quantidade de corretivas na janela
+
+# --- Travas de entrada (src/travas.py) ---------------------------------------
+HORAS_SEMANA_MAXIMA = 60      # por técnico; 0 = férias
+HORAS_OS_MAXIMA = 500         # HH estimadas de uma OS em aberto
+DIAS_SEM_OS_NOVA = 7          # nenhuma OS aberta nesse prazo = exportação velha?
+LIMITE_OS_SUMIDAS = 0.05      # fração das OS da última execução que pode sumir
+SEMANAS_CONFERIR_TAG = 12     # só as OS recentes contam na conferência de TAG
+LIMITE_TAG_DESCONHECIDA = 0.05

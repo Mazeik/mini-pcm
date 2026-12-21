@@ -352,11 +352,6 @@ def semana_a_programar(exportacao, escolhida=None):
     return foto if pd.Timestamp(exportacao).weekday() == 0 else foto + UMA_SEMANA
 
 
-def dados_parecem_antigos(os_, foto, dias=7):
-    """True se nenhuma OS foi aberta nos 'dias' antes da foto (exportação velha?)."""
-    return os_["data_abertura"].max() < foto - pd.Timedelta(days=dias)
-
-
 def rotulo_semana(inicio):
     """'2026-50': ano e número da semana no padrão ISO."""
     ano, semana, _ = inicio.isocalendar()

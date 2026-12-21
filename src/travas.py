@@ -1,0 +1,158 @@
+"""
+Travas de entrada (guardrails): param a rotina antes de um dado errado virar relatório.
+
+Há dois tipos:
+  - valor IMPOSSÍVEL (horas negativas, data no futuro, técnico sem horas): sempre para;
+  - dado SUSPEITO (exportação velha, OS que sumiram, TAGs fora do cadastro): também para,
+    mas o programador pode liberar com --mesmo-assim, depois de conferir.
+
+Nada é corrigido aqui: a correção é no sistema de origem. Os limites ficam em src/configuracao.py.
+"""
+
+import pandas as pd
+
+from src import configuracao as cfg
+from src.limpeza import parar
+
+COLUNAS_SEM_NEGATIVO = ["horas_estimadas", "horas_reais", "tempo_parado_h", "custo_material", "executantes"]
+DATAS_JA_OCORRIDAS = ["data_abertura", "data_inicio", "data_fim"]   # data_programada pode ser futura
+
+
+def vazios(coluna):
+    """True onde não há nada escrito (vazio ou só espaços)."""
+    return coluna.isna() | (coluna.astype("string").str.strip() == "").fillna(True)
+
+
+def problemas_de_codigo(tabela, coluna):
+    """Código vazio ou repetido (id do técnico, id do plano)."""
+    linhas = [f"linha {i + 2}: {coluna} vazio" for i in tabela.index[vazios(tabela[coluna])]]
+    repetidos = tabela.loc[tabela[coluna].duplicated() & ~vazios(tabela[coluna]), coluna].unique()
+    return linhas + [f"{coluna} repetido: {codigo}" for codigo in repetidos]
+
+
+# ---------------------------------------------------------------------------
+# Valores impossíveis: sempre param
+# ---------------------------------------------------------------------------
+
+def conferir_tecnicos(tecnicos):
+    """Horas vazias viravam capacidade sem limite: um técnico recebeu 85 h numa semana."""
+    if tecnicos.empty:
+        parar("tecnicos.csv: o arquivo não tem nenhum técnico.", ["confira a exportação"])
+    problemas = problemas_de_codigo(tecnicos, "id_tecnico")
+    # between dá False para vazio, então o campo em branco também é pego
+    ruins = tecnicos[~tecnicos["horas_semana"].between(0, cfg.HORAS_SEMANA_MAXIMA)]
+    problemas += [f"{linha.id_tecnico}: horas_semana '{'' if pd.isna(linha.horas_semana) else linha.horas_semana}'"
+                  for linha in ruins.itertuples()]
+    if problemas:
+        parar(f"tecnicos.csv: use horas de 0 (férias) a {cfg.HORAS_SEMANA_MAXIMA} e um código por técnico.", problemas)
+    if tecnicos["horas_semana"].sum() == 0:
+        parar("tecnicos.csv: nenhum técnico tem horas nesta semana.", ["preencha horas_semana"])
+
+
+def conferir_plano(plano):
+    problemas = problemas_de_codigo(plano, "id_plano")
+    for coluna in ["periodicidade_dias", "horas_estimadas"]:
+        ruins = plano[~(plano[coluna] > 0)]   # pega vazio, zero e negativo
+        problemas += [f"plano {linha['id_plano']}: {coluna} vazio, zero ou negativo" for _, linha in ruins.iterrows()]
+    if problemas:
+        parar("plano_preventiva.csv: corrija estes planos.", problemas)
+
+
+def conferir_os_bruta(os_bruta):
+    """Antes da limpeza: o arquivo tem OS, e todas têm número."""
+    if os_bruta.empty:
+        parar("ordens_servico.csv: o arquivo não tem nenhuma OS.", ["confira a exportação"])
+    sem_numero = os_bruta.index[vazios(os_bruta["numero_os"])]
+    if len(sem_numero):
+        parar("ordens_servico.csv: OS sem número.", [f"linha {i + 2}" for i in sem_numero])
+
+
+def conferir_valores_os(tratada, exportacao):
+    """Depois da limpeza: nada negativo, nada no futuro e nenhuma OS em aberto gigante."""
+    problemas = []
+    for coluna in COLUNAS_SEM_NEGATIVO:
+        if coluna in tratada.columns:
+            ruins = tratada[tratada[coluna] < 0]
+            problemas += [f"OS {n}: {coluna} negativo ({v:g})" for n, v in zip(ruins["numero_os"], ruins[coluna])]
+
+    if "executantes" in tratada.columns:   # 1,5 técnico viraria 1 sem aviso
+        ruins = tratada[tratada["executantes"] % 1 > 0]
+        problemas += [f"OS {n}: executantes {v:g} (use um número inteiro)"
+                      for n, v in zip(ruins["numero_os"], ruins["executantes"])]
+
+    # Vale o dia inteiro da exportação: a OS pode ter sido aberta minutos antes
+    amanha = pd.Timestamp(exportacao).normalize() + pd.Timedelta(days=1)
+    for coluna in DATAS_JA_OCORRIDAS:
+        ruins = tratada[tratada[coluna] >= amanha]
+        problemas += [f"OS {n}: {coluna} {v:%d/%m/%Y} é depois da exportação"
+                      for n, v in zip(ruins["numero_os"], ruins[coluna])]
+
+    em_aberto = ~tratada["status"].isin(["Concluída", "Cancelada"])
+    ruins = tratada[em_aberto & (tratada["horas_estimadas"] > cfg.HORAS_OS_MAXIMA)]
+    problemas += [f"OS {n}: {h:g} h estimadas (máximo {cfg.HORAS_OS_MAXIMA})"
+                  for n, h in zip(ruins["numero_os"], ruins["horas_estimadas"])]
+    if problemas:
+        parar(f"ordens_servico.csv: valores impossíveis para uma exportação de "
+              f"{pd.Timestamp(exportacao):%d/%m/%Y}.", problemas)
+
+
+# ---------------------------------------------------------------------------
+# Dados suspeitos: param, mas o programador pode liberar
+# ---------------------------------------------------------------------------
+
+def suspeita_de_exportacao_velha(tratada, exportacao):
+    """Lista com o problema, ou vazia. Dados velhos mandavam abrir preventiva que já tinha OS."""
+    ultima = tratada["data_abertura"].max()
+    limite = pd.Timestamp(exportacao).normalize() - pd.Timedelta(days=cfg.DIAS_SEM_OS_NOVA)
+    if ultima >= limite:
+        return []
+    quando = "sem nenhuma data de abertura" if pd.isna(ultima) else f"a OS mais nova é de {ultima:%d/%m/%Y}"
+    return [f"Exportação velha? Dados de {pd.Timestamp(exportacao):%d/%m/%Y}, mas {quando}."]
+
+
+def suspeita_de_os_sumidas(tratada, numeros_anteriores):
+    """Compara com a última execução: OS que existia não deveria sumir da exportação."""
+    anteriores = set(numeros_anteriores)
+    if not anteriores:
+        return []
+    sumidas = anteriores - set(tratada["numero_os"].astype(str))
+    if len(sumidas) / len(anteriores) <= cfg.LIMITE_OS_SUMIDAS:
+        return []
+    return [f"Exportação incompleta? {len(sumidas)} das {len(anteriores)} OS da última execução sumiram "
+            f"({len(sumidas) / len(anteriores):.0%}). Exemplos: {', '.join(sorted(sumidas)[:5])}."]
+
+
+def suspeita_de_cadastro(tratada, exportacao):
+    """TAGs fora do cadastro nas OS recentes. As falhas delas não entram nos indicadores.
+
+    Só as recentes: OS antiga de equipamento já desativado é normal.
+    """
+    inicio = pd.Timestamp(exportacao) - pd.Timedelta(weeks=cfg.SEMANAS_CONFERIR_TAG)
+    recentes = tratada[tratada["data_abertura"] >= inicio]
+    fora = recentes[recentes["tag_desconhecida"]]
+    if recentes.empty or len(fora) / len(recentes) <= cfg.LIMITE_TAG_DESCONHECIDA:
+        return []
+    exemplos = ", ".join(fora["tag"].dropna().astype(str).unique()[:5])
+    return [f"Cadastro não bate com as OS? {len(fora)} das {len(recentes)} OS das últimas "
+            f"{cfg.SEMANAS_CONFERIR_TAG} semanas têm TAG fora de equipamentos.csv ({len(fora) / len(recentes):.0%}). "
+            f"Exemplos: {exemplos}."]
+
+
+def ler_numeros_anteriores(caminho):
+    """Números de OS da última execução (o arquivo tratado). Lista vazia na primeira vez."""
+    if not caminho.exists():
+        return []
+    return pd.read_csv(caminho, sep=";", encoding="utf-8-sig", usecols=["numero_os"], dtype=str)["numero_os"].dropna()
+
+
+def conferir_suspeitas(tratada, exportacao, numeros_anteriores, liberar=False):
+    """Para se houver suspeita. Com liberar=True (--mesmo-assim), só avisa. Devolve as suspeitas."""
+    suspeitas = (suspeita_de_exportacao_velha(tratada, exportacao)
+                 + suspeita_de_os_sumidas(tratada, numeros_anteriores)
+                 + suspeita_de_cadastro(tratada, exportacao))
+    if suspeitas and not liberar:
+        parar("os dados parecem errados. Nada foi gravado. "
+              "Se você conferiu e está certo, rode de novo com --mesmo-assim.", suspeitas)
+    for texto in suspeitas:
+        print(f"AVISO (liberado com --mesmo-assim): {texto}")
+    return suspeitas

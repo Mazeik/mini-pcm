@@ -154,6 +154,8 @@ def ler_csv(caminho, colunas_data=None, obrigatorias=None):
             tabela = pd.read_csv(caminho, encoding=codificacao, dtype=como_texto, low_memory=False,
                                  **FORMATO_LEITURA)
             break
+        except FileNotFoundError:
+            raise ErroDeDados(f"não achei o arquivo {caminho}.")
         except UnicodeDecodeError:
             if codificacao == CODIFICACOES[-1]:
                 raise ErroDeDados(f"{caminho}: salve o arquivo como CSV em UTF-8 ou ANSI.")
