@@ -41,7 +41,7 @@ def numero_br(valor, _posicao=None):
 
 def main():
     leitor = argparse.ArgumentParser()
-    leitor.add_argument("--foto", required=True, help="mesma data usada no main.py (AAAA-MM-DD)")
+    leitor.add_argument("--foto", required=True, type=limpeza.ler_data_argumento, help="mesma data usada no main.py (AAAA-MM-DD)")
     foto = indicadores.momento_da_foto(leitor.parse_args().foto)
 
     equipamentos = limpeza.ler_csv(BRUTOS / "equipamentos.csv")

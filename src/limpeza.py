@@ -9,6 +9,7 @@ Lê o CSV bruto, aplica as regras de limpeza e devolve:
 Regra de ouro: nada em dados/brutos/ é alterado. Outliers são MARCADOS, nunca excluídos.
 """
 
+import argparse
 import re
 import unicodedata
 
@@ -48,6 +49,15 @@ PALAVRAS_GENERICAS = {"feito", "feita", "ok", "manutencao", "realizado", "realiz
 
 # Colunas numéricas: se vierem como texto (ex.: "8.5" num arquivo com vírgula decimal), são convertidas
 COLUNAS_NUMERICAS = ["horas_estimadas", "horas_reais", "tempo_parado_h", "custo_material"]
+
+# Grafias aceitas de cada valor (já sem acento e em minúsculas) -> como o projeto escreve.
+# Status ou tipo fora destas listas param a rotina: contariam errado sem ninguém perceber.
+STATUS = {"aberta": "Aberta", "programada": "Programada", "em execucao": "Em execução",
+          "aguardando peca": "Aguardando peça", "concluida": "Concluída", "cancelada": "Cancelada"}
+TIPOS = {"preventiva": "Preventiva", "corretiva": "Corretiva", "preditiva": "Preditiva", "melhoria": "Melhoria"}
+PARADA = {"s": "S", "sim": "S", "n": "N", "nao": "N"}
+ESPECIALIDADES = {"mecanica": "mecânica", "eletrica": "elétrica", "instrumentacao": "instrumentação",
+                  "lubrificacao": "lubrificação"}
 
 # TAG: letras, um separador qualquer (ou nenhum) e números, com uma letra opcional no fim.
 # Separadores aceitos: hífen, travessão, espaço, sublinhado e ponto. 'b.101' -> 'B-101'
@@ -96,12 +106,48 @@ def converter_datas(coluna, arquivo):
     return datas.astype("datetime64[us]")   # mesmo tipo, seja qual for o formato do arquivo
 
 
+def ler_data_argumento(texto):
+    """Data digitada no comando (--foto, --programar), com a mesma regra dos arquivos.
+
+    pd.Timestamp("07/12/2026") daria 12 de julho; aqui é sempre 7 de dezembro.
+    """
+    try:
+        return converter_datas(pd.Series([texto], name="data"), "comando").iloc[0]
+    except ErroDeDados:
+        raise argparse.ArgumentTypeError(f"data '{texto}' inválida (use AAAA-MM-DD ou DD/MM/AAAA)")
+
+
+def converter_numeros(coluna, arquivo):
+    """Texto -> número: '8,5', '8.5' e '1.234,5'. Para com coluna, linha e valor se não der para ler.
+
+    '1.234' também para: pode ser 1,234 ou mil duzentos e trinta e quatro.
+    """
+    if pd.api.types.is_numeric_dtype(coluna):
+        return coluna
+    texto = coluna.astype("string").str.strip().replace("", pd.NA)
+    milhar = texto.str.fullmatch(r"-?\d{1,3}(\.\d{3})+,\d+", na=False)
+    ambiguo = texto.str.fullmatch(r"-?[1-9]\d{0,2}(\.\d{3})+", na=False)
+    texto_limpo = texto.mask(milhar, texto.str.replace(".", "", regex=False)).str.replace(",", ".", regex=False)
+    numeros = pd.to_numeric(texto_limpo.mask(ambiguo), errors="coerce").astype(float)
+    ruins = texto.notna() & numeros.isna()
+    if ruins.any():
+        parar(f"{arquivo}: número que não consigo ler (use 8,5 ou 1234,5).",
+              [f"coluna {coluna.name}, linha {i + 2}: '{v}'" for i, v in texto[ruins].items()])
+    return numeros
+
+
+def padronizar_especialidade(coluna):
+    """'Mecânica', 'MECANICA' -> 'mecânica'. Outras especialidades ficam só em minúsculas."""
+    return coluna.map(lambda v: v if pd.isna(v) else ESPECIALIDADES.get(normalizar_texto(v), str(v).strip().lower()))
+
+
 def ler_csv(caminho, colunas_data=None, obrigatorias=None):
     """Lê um CSV (UTF-8 ou ANSI), confere as colunas e converte as datas informadas."""
     como_texto = {coluna: str for coluna in colunas_data or []}
     for codificacao in CODIFICACOES:
         try:
-            tabela = pd.read_csv(caminho, encoding=codificacao, dtype=como_texto, **FORMATO_LEITURA)
+            tabela = pd.read_csv(caminho, encoding=codificacao, dtype=como_texto, low_memory=False,
+                                 **FORMATO_LEITURA)
             break
         except UnicodeDecodeError:
             if codificacao == CODIFICACOES[-1]:
@@ -151,8 +197,13 @@ def ler_dados(pasta):
     def ler(nome, colunas_data=None):
         return ler_csv(pasta / f"{nome}.csv", colunas_data, COLUNAS_OBRIGATORIAS[nome])
 
-    return (validar_cadastro(ler("equipamentos")), ler("tecnicos"), ler("plano_preventiva"),
-            ler("ordens_servico", COLUNAS_DATA))
+    tecnicos, plano = ler("tecnicos"), ler("plano_preventiva")
+    tecnicos["horas_semana"] = converter_numeros(tecnicos["horas_semana"], "tecnicos.csv")
+    for coluna in ["periodicidade_dias", "horas_estimadas"]:
+        plano[coluna] = converter_numeros(plano[coluna], "plano_preventiva.csv")
+    for tabela in (tecnicos, plano):
+        tabela["especialidade"] = padronizar_especialidade(tabela["especialidade"])
+    return validar_cadastro(ler("equipamentos")), tecnicos, plano, ler("ordens_servico", COLUNAS_DATA)
 
 
 def diagnosticar(tabela):
@@ -224,7 +275,7 @@ def padronizar_tags(tabela, tags_validas, log):
 
 
 def corrigir_numeros(tabela, log):
-    """Números que vieram como texto: '8.5' (ponto) ou '8,5' viram 8.5.
+    """Números que vieram como texto: '8.5' (ponto), '8,5' ou '1.234,5' (milhar).
 
     Acontece quando alguém digita com ponto num arquivo com vírgula decimal: o pandas
     não reconhece e a coluna inteira vira texto.
@@ -235,10 +286,45 @@ def corrigir_numeros(tabela, log):
             continue
         texto = tabela[coluna].astype("string").str.strip()
         com_ponto = texto.str.contains(".", regex=False, na=False)
-        tabela[coluna] = pd.to_numeric(texto.str.replace(",", ".", regex=False), errors="coerce")
-        registrar(log, f"Número com ponto decimal em '{coluna}'", "corrigida",
+        tabela[coluna] = converter_numeros(tabela[coluna], "ordens_servico.csv")
+        registrar(log, f"Número com ponto em '{coluna}'", "corrigida",
                   com_ponto.sum(), listar_os(tabela, com_ponto))
     return tabela
+
+
+def padronizar_valores(tabela, log):
+    """'CONCLUIDA' -> 'Concluída', 'Sim' -> 'S', 'Mecânica' -> 'mecânica'.
+
+    Para se status, tipo ou parada tiver um valor desconhecido. Parada vazia vale como
+    'não informada' (não conta como falha).
+    """
+    tabela = tabela.copy()
+    problemas = []
+    for coluna, aceitos in (("status", STATUS), ("tipo", TIPOS), ("parada_equipamento", PARADA)):
+        if coluna not in tabela.columns:
+            continue
+        antes = tabela[coluna]
+        depois = antes.map(lambda v: aceitos.get(normalizar_texto(v)), na_action="ignore")
+        ruins = depois.isna() & (antes.notna() | (coluna != "parada_equipamento"))
+        problemas += [f"OS {n}: {coluna} '{'' if pd.isna(v) else v}' (use {', '.join(dict.fromkeys(aceitos.values()))})"
+                      for n, v in zip(tabela.loc[ruins, "numero_os"], antes[ruins])]
+        tabela[coluna] = depois
+        registrar_grafia(tabela, coluna, antes, log)
+    if problemas:
+        parar("ordens_servico.csv: valores que não conheço.", problemas)
+
+    if "especialidade" in tabela.columns:
+        antes = tabela["especialidade"]
+        tabela["especialidade"] = padronizar_especialidade(antes)
+        registrar_grafia(tabela, "especialidade", antes, log)
+    return tabela
+
+
+def registrar_grafia(tabela, coluna, antes, log):
+    """Põe no log quantas linhas mudaram de grafia (nada, se nenhuma mudou)."""
+    mudou = antes.notna() & (antes != tabela[coluna])
+    if mudou.any():
+        registrar(log, f"Padronizar a grafia de '{coluna}'", "corrigida", mudou.sum(), listar_os(tabela, mudou))
 
 
 def remover_duplicadas(tabela, log):
@@ -338,6 +424,7 @@ def limpar_os(tabela, tags_validas):
     linhas_entrada = len(tabela)
 
     tabela = corrigir_numeros(tabela, log)
+    tabela = padronizar_valores(tabela, log)
     tabela = padronizar_tags(tabela, tags_validas, log)
     tabela, removidas = remover_duplicadas(tabela, log)
     tabela = corrigir_datas_invertidas(tabela, log)

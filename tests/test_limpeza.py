@@ -1,5 +1,7 @@
 """Testes das regras de limpeza mais importantes."""
 
+import argparse
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -152,3 +154,50 @@ def test_validar_os_abertas():
         tabela.loc[0, campo] = valor
         with pytest.raises(limpeza.ErroDeDados, match="OS 1"):
             limpeza.validar_os_abertas(tabela)
+
+
+# ---------------------------------------------------------------------------
+# Revisão da parada 2: grafia, números e datas do comando
+# ---------------------------------------------------------------------------
+
+def test_grafia_diferente_vira_a_do_projeto():
+    tabela = pd.DataFrame({
+        "numero_os": [1, 2, 3], "status": ["Concluida", "ABERTA", "Em execucao"],
+        "tipo": ["CORRETIVA", "preventiva ", "Melhoria"], "parada_equipamento": ["Sim", "não", None],
+        "especialidade": ["Mecânica", "ELETRICA", "Caldeiraria"],
+    })
+    log = []
+    resultado = limpeza.padronizar_valores(tabela, log)
+    assert list(resultado["status"]) == ["Concluída", "Aberta", "Em execução"]
+    assert list(resultado["tipo"]) == ["Corretiva", "Preventiva", "Melhoria"]
+    assert list(resultado["parada_equipamento"][:2]) == ["S", "N"] and pd.isna(resultado["parada_equipamento"][2])
+    assert list(resultado["especialidade"]) == ["mecânica", "elétrica", "caldeiraria"]
+    assert {linha["regra"]: linha["linhas_afetadas"] for linha in log}["Padronizar a grafia de 'status'"] == 3
+
+
+@pytest.mark.parametrize("coluna, valor", [("status", "Encerrada"), ("status", None), ("tipo", "Outro"),
+                                           ("parada_equipamento", "talvez")])
+def test_valor_desconhecido_para_a_rotina(coluna, valor):
+    tabela = pd.DataFrame({"numero_os": [7], "status": ["Aberta"], "tipo": ["Corretiva"], "parada_equipamento": ["S"]})
+    tabela[coluna] = [valor]
+    with pytest.raises(limpeza.ErroDeDados, match=f"OS 7: {coluna}"):
+        limpeza.padronizar_valores(tabela, [])
+
+
+def test_converter_numeros():
+    coluna = pd.Series(["8,5", "8.5", "1.234,5", "0.125", " 3 ", ""], name="horas")
+    numeros = limpeza.converter_numeros(coluna, "x.csv")
+    assert list(numeros[:5]) == [8.5, 8.5, 1234.5, 0.125, 3.0] and pd.isna(numeros[5])
+
+
+@pytest.mark.parametrize("valor", ["3h", "abc", "1.234", "1,234.5"])   # 1.234: mil ou um vírgula dois?
+def test_numero_ilegivel_para_com_linha_e_valor(valor):
+    with pytest.raises(limpeza.ErroDeDados, match="coluna horas, linha 3"):
+        limpeza.converter_numeros(pd.Series(["2,0", valor], name="horas"), "x.csv")
+
+
+def test_data_do_comando_nunca_troca_dia_e_mes():
+    assert limpeza.ler_data_argumento("07/12/2026") == pd.Timestamp("2026-12-07")
+    assert limpeza.ler_data_argumento("2026-12-07") == pd.Timestamp("2026-12-07")
+    with pytest.raises(argparse.ArgumentTypeError):
+        limpeza.ler_data_argumento("12-07-2026")

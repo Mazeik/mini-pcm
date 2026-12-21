@@ -39,7 +39,7 @@ def comparar_mtbf(por_tipo, gabarito):
 
 def main():
     leitor = argparse.ArgumentParser(description="Conferência com o gabarito do gerador.")
-    leitor.add_argument("--foto", help="data da exportação (AAAA-MM-DD). Padrão: a data de corte do gabarito.")
+    leitor.add_argument("--foto", type=limpeza.ler_data_argumento, help="data da exportação (AAAA-MM-DD). Padrão: a data de corte do gabarito.")
     argumentos = leitor.parse_args()
 
     if not (BRUTOS / "gabarito.json").exists():
