@@ -15,6 +15,21 @@ HORA_INICIO = 6          # começo do 1º turno
 HORA_FIM = 22            # fim do 2º turno
 DIAS_DE_OPERACAO = 6     # 6 = segunda a sábado, 7 = todo dia. A programação é sempre de segunda a sábado
 
+# Dias em que a planta NÃO opera, no formato "AAAA-MM-DD". Ex.: ["2026-12-25", "2027-01-01"]
+FERIADOS = []
+
+# --- Dados de outro sistema --------------------------------------------------
+# Nome da coluna na exportação -> nome usado no projeto. Ex.:
+#   {"ordens_servico": {"Nº da Ordem": "numero_os", "Equipamento": "tag"}}
+COLUNAS_DA_EMPRESA = {"equipamentos": {}, "tecnicos": {}, "plano_preventiva": {}, "ordens_servico": {}}
+
+# Valor na exportação -> valor usado no projeto. Maiúsculas e acentos não importam. Ex.:
+#   {"status": {"Encerrada": "Concluída"}, "prioridade": {"Alta": 2}}
+VALORES_DA_EMPRESA = {"status": {}, "tipo": {}, "parada_equipamento": {}, "especialidade": {}, "prioridade": {}}
+
+# False = os relatórios mostram só o código do técnico (LGPD: usar só o dado necessário)
+MOSTRAR_NOMES = True
+
 # --- Programação -------------------------------------------------------------
 JORNADA_DIA = [8, 8, 8, 8, 8, 4]     # horas de um técnico, de segunda a sábado
 FRACAO_PROGRAMAVEL = 0.8             # o resto fica de reserva para emergências

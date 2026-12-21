@@ -31,6 +31,7 @@ import pandas as pd
 
 from src import classificador, indicadores, limpeza, preventivas, programacao, relatorio, travas
 from src.arquivos import entregar, proteger_formulas, registrar_execucao
+from src.configuracao import MOSTRAR_NOMES
 
 RAIZ = Path(__file__).resolve().parent
 BRUTOS = RAIZ / "dados" / "brutos"
@@ -72,6 +73,8 @@ def main():
     travas.conferir_tecnicos(tecnicos)
     travas.conferir_plano(plano)
     travas.conferir_os_bruta(os_bruta)
+    if not MOSTRAR_NOMES:
+        tecnicos["nome"] = tecnicos["id_tecnico"]
 
     # 2. Limpar
     tratada, removidas, log = limpeza.limpar_os(os_bruta, equipamentos["tag"])
@@ -132,10 +135,11 @@ def main():
     # 5. Programação da semana: as duas versões, conferidas
     candidatas = programacao.montar_candidatas(tratada, prev_abrir, equipamentos, inicio_programada,
                                                exportacao)
-    capacidade_tec = programacao.capacidade_dos_tecnicos(tecnicos)
+    jornada = programacao.jornada_da_semana(inicio_programada)
+    capacidade_tec = programacao.capacidade_dos_tecnicos(tecnicos, jornada=jornada)
     resultados = {
-        "Regra simples": programacao.programar_por_regra(candidatas, capacidade_tec),
-        "Otimização": programacao.programar_otimizado(candidatas, capacidade_tec),
+        "Regra simples": programacao.programar_por_regra(candidatas, capacidade_tec, jornada),
+        "Otimização": programacao.programar_otimizado(candidatas, capacidade_tec, jornada),
     }
     for nome, (alocadas, _) in resultados.items():
         violacoes = programacao.verificar_restricoes(alocadas, candidatas, capacidade_tec,
@@ -150,7 +154,7 @@ def main():
 
     alocadas, nao_programadas = resultados[VERSAO_RECOMENDADA]
     detalhe = programacao.detalhar(alocadas, candidatas, capacidade_tec)
-    por_dia = programacao.distribuir_por_dia(detalhe, capacidade_tec, inicio_programada)
+    por_dia = programacao.distribuir_por_dia(detalhe, capacidade_tec, inicio_programada, jornada)
     avisos = programacao.avisos_de_data(por_dia, candidatas, capacidade_tec)
     paradas = programacao.paradas_para_conferir(tratada, equipamentos, inicio_programada)
     decisoes = programacao.para_decidir(candidatas, nao_programadas, avisos, paradas)

@@ -37,7 +37,7 @@ import numpy as np
 import pandas as pd
 import pulp
 
-from src import indicadores
+from src import calendario, indicadores
 from src.configuracao import (CRITICIDADE_PROVISORIA, DIAS_POR_NIVEL, FRACAO_PROGRAMAVEL, JORNADA_DIA,
                               PESO_CRITICIDADE, PESO_PRIORIDADE, PRIORIDADE_MAXIMA_POR_IDADE)
 
@@ -174,8 +174,15 @@ def montar_candidatas(os_, novas, equipamentos, momento, exportacao=None):
     return candidatas
 
 
-def capacidade_dos_tecnicos(tecnicos, fracao=FRACAO_PROGRAMAVEL):
-    """Horas programáveis de cada técnico na semana."""
+def jornada_da_semana(inicio_semana):
+    """Horas de cada dia (seg a sáb) nessa semana: feriado vale 0."""
+    return [0 if calendario.eh_feriado(inicio_semana + pd.Timedelta(days=dia)) else horas
+            for dia, horas in enumerate(JORNADA_DIA)]
+
+
+def capacidade_dos_tecnicos(tecnicos, fracao=FRACAO_PROGRAMAVEL, jornada=JORNADA_DIA):
+    """Horas programáveis de cada técnico na semana. Com feriado na jornada, diminuem na proporção."""
+    fracao = fracao * sum(jornada) / sum(JORNADA_DIA)
     tabela = tecnicos[["id_tecnico", "nome", "especialidade"]].copy()
     tabela["capacidade_h"] = tecnicos["horas_semana"] * fracao
     tabela["turno"] = tecnicos["turno"] if "turno" in tecnicos.columns else 1
@@ -240,10 +247,12 @@ def cabe_num_turno_so(os_, tecnicos):
 # Grade de horas por dia de cada técnico
 # ---------------------------------------------------------------------------
 
-def grade_vazia(capacidade_h):
+def grade_vazia(capacidade_h, jornada=JORNADA_DIA):
     """Horas livres de cada dia (seg a sáb), proporcionais à jornada."""
-    total = sum(JORNADA_DIA)
-    return [h / total * capacidade_h for h in JORNADA_DIA]
+    total = sum(jornada)
+    if total == 0:   # semana inteira de feriado
+        return [0.0] * len(jornada)
+    return [h / total * capacidade_h for h in jornada]
 
 
 def encaixar(livre, horas, dia_inicial=0):
@@ -294,13 +303,13 @@ def ordenar_fixas(candidatas):
 # Passo comum: OS já prometidas
 # ---------------------------------------------------------------------------
 
-def alocar_fixas(candidatas, tecnicos):
+def alocar_fixas(candidatas, tecnicos, jornada=JORNADA_DIA):
     """Encaixa as OS prometidas no dia prometido, com o(s) técnico(s) da especialidade
     que têm mais horas livres no próprio dia (desempate: mais horas daquele dia em diante).
 
     Devolve (alocadas, nao_programadas, horas livres que sobram para cada técnico).
     """
-    grades = {t.id_tecnico: grade_vazia(t.capacidade_h) for t in tecnicos.itertuples()}
+    grades = {t.id_tecnico: grade_vazia(t.capacidade_h, jornada) for t in tecnicos.itertuples()}
     alocadas, nao_programadas = [], []
     turnos = turno_de_cada(tecnicos)
 
@@ -335,11 +344,11 @@ def alocar_fixas(candidatas, tecnicos):
 # Versão 1: regra simples
 # ---------------------------------------------------------------------------
 
-def programar_por_regra(candidatas, tecnicos):
+def programar_por_regra(candidatas, tecnicos, jornada=JORNADA_DIA):
     """Depois das prometidas, percorre as OS na ordem da regra e dá cada uma ao(s) técnico(s)
     mais livre(s) da especialidade. Devolve (alocadas, nao_programadas).
     """
-    alocadas, nao_programadas, livres = alocar_fixas(candidatas, tecnicos)
+    alocadas, nao_programadas, livres = alocar_fixas(candidatas, tecnicos, jornada)
     turnos = turno_de_cada(tecnicos)
 
     for os_ in ordenar_por_regra(candidatas[candidatas["dia_fixo"].isna()]).itertuples():
@@ -370,7 +379,7 @@ def programar_por_regra(candidatas, tecnicos):
 # Versão 2: otimização com pulp
 # ---------------------------------------------------------------------------
 
-def programar_otimizado(candidatas, tecnicos):
+def programar_otimizado(candidatas, tecnicos, jornada=JORNADA_DIA):
     """Depois das prometidas, maximiza o valor das OS programadas, em três níveis,
     respeitando as horas que sobraram para cada técnico.
 
@@ -386,7 +395,7 @@ def programar_otimizado(candidatas, tecnicos):
       - nenhum técnico passa das horas que sobraram: soma de horas_por_tecnico x x[i, j] <= livres[j].
     Devolve (alocadas, nao_programadas).
     """
-    fixas_alocadas, nao_programadas, livres = alocar_fixas(candidatas, tecnicos)
+    fixas_alocadas, nao_programadas, livres = alocar_fixas(candidatas, tecnicos, jornada)
     soltas = candidatas[candidatas["dia_fixo"].isna()]
 
     modelo = pulp.LpProblem("programacao_semanal", pulp.LpMaximize)
@@ -532,7 +541,7 @@ def resumo_por_tecnico(detalhe, tecnicos):
     return tabela
 
 
-def distribuir_por_dia(detalhe, tecnicos, inicio_semana):
+def distribuir_por_dia(detalhe, tecnicos, inicio_semana, jornada=JORNADA_DIA):
     """Encaixa as OS nos dias da semana.
 
     Primeiro as prometidas, no dia prometido; depois as outras, nos primeiros
@@ -540,7 +549,7 @@ def distribuir_por_dia(detalhe, tecnicos, inicio_semana):
     nos mesmos dias e horas para os dois técnicos; se não houver horário comum,
     cada um faz a sua parte quando tiver folga (e avisos_de_data avisa).
     """
-    grades = {t.id_tecnico: grade_vazia(t.capacidade_h) for t in tecnicos.itertuples()}
+    grades = {t.id_tecnico: grade_vazia(t.capacidade_h, jornada) for t in tecnicos.itertuples()}
     nomes = dict(zip(tecnicos["id_tecnico"], tecnicos["nome"]))
 
     # Prioridade original: 1, 2 ou "o resto" (3). Os mesmos níveis da otimização
@@ -603,8 +612,9 @@ def avisos_de_data(por_dia, candidatas, tecnicos=None):
     inicio = prometidas.groupby("numero_os").agg(comeca=("data", "min"), prometida=("data_prometida", "first"))
     for numero, linha in inicio.iterrows():
         if linha["comeca"] > linha["prometida"]:
+            motivo = "feriado" if calendario.eh_feriado(linha["prometida"]) else "dia já cheio"
             avisos.append({"numero_os": numero, "detalhe": f"começa em {linha['comeca']:%d/%m}, depois do dia "
-                                                           f"prometido ({linha['prometida']:%d/%m}): dia já cheio"})
+                                                           f"prometido ({linha['prometida']:%d/%m}): {motivo}"})
         elif linha["comeca"] < linha["prometida"]:
             avisos.append({"numero_os": numero, "detalhe": f"adiantada para {linha['comeca']:%d/%m} para terminar "
                                                            f"na semana (prometida {linha['prometida']:%d/%m})"})
