@@ -7,4 +7,6 @@ Data de fim antes da data de início;corrigida (datas trocadas de volta);26;1009
 Horas reais acima de 5x as estimadas;marcada;15;"OS 10287: 89 h reais x 1 h estimadas; OS 10473: 4135 h reais x 47.5 h estimadas; OS 11543: 123 h reais x 1 h estimadas"
 OS concluída sem horas reais;marcada;104;10025, 10099, 10125, 10198, 10208
 Descrição sem informação ('feito', 'ok'...);marcada;156;'realizado', 'manutenção', 'Feito.', 'OK', 'serviço executado'
+OS em aberto sem horas estimadas;marcada;0;
+Falha concluída sem tempo parado;marcada;0;
 Conferência de totais;conferida;5408;entrada 5462 = saída 5408 + removidas 54
