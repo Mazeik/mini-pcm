@@ -19,9 +19,11 @@ import math
 
 import pandas as pd
 
-HORA_INICIO = 6          # começo do 1º turno
-HORA_FIM = 22            # fim do 2º turno
-DIAS_DE_OPERACAO = 6     # segunda (0) a sábado (5)
+# Os horários ficam em src/configuracao.py (o 'except' é para "python src/gerar_dados.py")
+try:
+    from src.configuracao import DIAS_DE_OPERACAO, HORA_FIM, HORA_INICIO
+except ModuleNotFoundError:
+    from configuracao import DIAS_DE_OPERACAO, HORA_FIM, HORA_INICIO
 
 HORAS_POR_DIA = HORA_FIM - HORA_INICIO               # 16
 HORAS_POR_SEMANA = HORAS_POR_DIA * DIAS_DE_OPERACAO  # 96

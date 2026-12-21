@@ -125,3 +125,28 @@ def test_horas_por_especialidade():
     assert horas.loc["mecânica", "horas_necessarias"] == 3.0
     assert horas.loc["mecânica", "ocupacao"] == 3 / 44
     assert horas.loc["elétrica", "horas_necessarias"] == 0
+
+
+def test_vencimento_no_domingo_vai_para_o_sabado():
+    # Última execução 10/01, 30 dias -> vence domingo 09/02. A OS é sugerida para sábado 08/02.
+    plano = montar_plano([{"id_plano": "PP-001"}])
+    lista = prev.lista_da_semana(plano, montar_os([{"data_fim": "2025-01-10 15:00"}]), REFERENCIA)
+    abrir = prev.os_para_abrir(lista, REFERENCIA)
+    assert abrir.loc[0, "data_programada"] == pd.Timestamp("2025-02-08 07:00")
+
+
+def test_observacao_na_preventiva_com_os_ainda_no_prazo():
+    plano = montar_plano([{"id_plano": "PP-001", "periodicidade_dias": 7},
+                          {"id_plano": "PP-002", "periodicidade_dias": 7}])
+    os_ = montar_os([{"id_plano": "PP-001", "data_fim": "2025-01-24"},
+                     {"id_plano": "PP-002", "data_fim": "2025-01-24"}])
+    lista = prev.lista_da_semana(plano, os_, REFERENCIA, planos_no_prazo={"PP-001"}).set_index("id_plano")
+    assert "ainda no prazo" in lista.loc["PP-001", "observacao"]
+    assert lista.loc["PP-002", "observacao"] == ""
+
+
+def test_observacao_na_preventiva_com_os_prometida_para_depois():
+    plano = montar_plano([{"id_plano": "PP-001", "periodicidade_dias": 7}])
+    os_ = montar_os([{"id_plano": "PP-001", "data_fim": "2025-01-24"}])
+    lista = prev.lista_da_semana(plano, os_, REFERENCIA, planos_depois={"PP-001"})
+    assert lista.loc[0, "observacao"] == "OS prometida para depois desta semana"

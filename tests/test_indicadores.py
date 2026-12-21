@@ -108,19 +108,23 @@ def test_mtbf_mttr_disponibilidade_em_horas_de_operacao():
 
 def test_falha_aberta_conta_ate_o_fim_da_janela():
     # Janela de 1 semana = 96 h de operação.
-    # Falha aberta no sábado 20:00, ainda sem tempo parado: conta até o fim da janela
+    # B-102: falha aberta no sábado 20:00, ainda sem tempo parado: conta até o fim da janela
     #   (segunda 00:00), mas só 20h-22h de sábado são de operação = 2 h.
-    # Falha na quarta 12:00 que durou 300 h: cortada no fim da janela.
+    # B-101: falha na quarta 12:00 que durou 300 h: cortada no fim da janela.
     #   Quarta 12h-22h = 10 h, quinta, sexta e sábado = 3 x 16 = 48 h. Total 58 h.
-    # MTTR = (2 + 58) / 2 = 30 h ; MTBF = (96 - 60) / 2 = 18 h
+    # B-101: MTTR = 58 h ; MTBF = (96 - 58) / 1 = 38 h
+    # B-102: MTTR = 2 h ; MTBF = (96 - 2) / 1 = 94 h
+    # São equipamentos diferentes: no mesmo, as paradas se sobreporiam e seriam uma falha só (D4).
     os_ = montar_os([
-        {"parada_equipamento": "S", "tempo_parado_h": np.nan, "status": "Em execução",
+        {"tag": "B-102", "parada_equipamento": "S", "tempo_parado_h": np.nan, "status": "Em execução",
          "data_abertura": t(5 * 24 + 20)},
         {"parada_equipamento": "S", "tempo_parado_h": 300.0, "data_abertura": t(2 * 24 + 12)},
     ])
     tabela = ind.indicadores_por_equipamento(os_, EQUIPAMENTOS, t(0), t(7 * 24)).set_index("tag")
-    assert tabela.loc["B-101", "mttr_h"] == pytest.approx(30.0)
-    assert tabela.loc["B-101", "mtbf_h"] == pytest.approx(18.0)
+    assert tabela.loc["B-101", "mttr_h"] == pytest.approx(58.0)
+    assert tabela.loc["B-101", "mtbf_h"] == pytest.approx(38.0)
+    assert tabela.loc["B-102", "mttr_h"] == pytest.approx(2.0)
+    assert tabela.loc["B-102", "mtbf_h"] == pytest.approx(94.0)
 
 
 def test_resumo_por_tipo_soma_as_horas_dos_equipamentos():
@@ -237,3 +241,144 @@ def test_doze_semanas_somam_em_vez_de_tirar_media():
     assert periodo["mtbf_h"] == pytest.approx(190.0)
     assert periodo["falhas"] == pytest.approx(0.5)
     assert periodo["cumprimento_programacao"] == pytest.approx(0.75)
+
+
+# ---------------------------------------------------------------------------
+# Tempo parado e falhas (Etapa 2 das correções)
+# ---------------------------------------------------------------------------
+
+FALHA = {"parada_equipamento": "S"}
+
+
+def semana(os_, numero):
+    """Indicadores da B-101 na semana 'numero' (0 = a que começa em T0)."""
+    tabela = ind.indicadores_por_equipamento(os_, EQUIPAMENTOS, t(numero * 168), t((numero + 1) * 168))
+    return tabela.set_index("tag").loc["B-101"]
+
+
+def test_parada_que_cruza_tres_semanas():
+    # Parada começa na sexta 08:00 (t = 104) e o equipamento continua parado.
+    #   Semana 0: sexta 08h-22h = 14 h + sábado 16 h = 30 h. Disponibilidade = 66/96 = 68,75%.
+    #   Semanas 1, 2 e 3: parado as 96 h. Disponibilidade 0%.
+    # A falha conta só na semana em que começou.
+    os_ = montar_os([{**FALHA, "status": "Aguardando peça", "tempo_parado_h": np.nan,
+                      "data_abertura": t(4 * 24 + 8)}])
+
+    assert semana(os_, 0)["falhas"] == 1
+    assert semana(os_, 0)["disponibilidade"] == pytest.approx(66 / 96)
+    for numero in (1, 2, 3):
+        assert semana(os_, numero)["falhas"] == 0
+        assert semana(os_, numero)["tempo_parado_h"] == pytest.approx(96.0)
+        assert semana(os_, numero)["disponibilidade"] == pytest.approx(0.0)
+
+
+def test_concluida_sem_tempo_parado_conta_falha_mas_nao_parada():
+    # Semana de 96 h. Falha A: segunda 08:00, 4 h. Falha B: terça, concluída e sem tempo parado.
+    # Falhas = 2; tempo parado = 4 h; MTBF = (96 - 4)/2 = 46 h; MTTR = 4/1 = 4 h (só a conhecida).
+    os_ = montar_os([
+        {**FALHA, "tempo_parado_h": 4.0, "data_abertura": t(8)},
+        {**FALHA, "tempo_parado_h": np.nan, "data_abertura": t(32)},
+    ])
+    linha = semana(os_, 0)
+    assert linha["falhas"] == 2
+    assert linha["falhas_sem_duracao"] == 1
+    assert linha["tempo_parado_h"] == pytest.approx(4.0)
+    assert linha["mtbf_h"] == pytest.approx(46.0)
+    assert linha["mttr_h"] == pytest.approx(4.0)
+    # e não derruba a semana seguinte
+    assert semana(os_, 1)["disponibilidade"] == pytest.approx(1.0)
+
+
+def test_os_cancelada_nao_e_falha():
+    os_ = montar_os([{**FALHA, "status": "Cancelada", "tempo_parado_h": np.nan, "data_abertura": t(8)}])
+    for numero in (0, 1):
+        assert semana(os_, numero)["falhas"] == 0
+        assert semana(os_, numero)["disponibilidade"] == pytest.approx(1.0)
+
+
+def test_duas_os_da_mesma_parada_sao_uma_falha():
+    # Mecânica: segunda 08:00, 2 h (até 10:00). Elétrica: segunda 09:00, 2 h (até 11:00).
+    # Uma falha, parada das 08:00 às 11:00 = 3 h (somando daria 4 h).
+    os_ = montar_os([
+        {**FALHA, "tempo_parado_h": 2.0, "data_abertura": t(8)},
+        {**FALHA, "tempo_parado_h": 2.0, "data_abertura": t(9)},
+    ])
+    linha = semana(os_, 0)
+    assert linha["falhas"] == 1
+    assert linha["tempo_parado_h"] == pytest.approx(3.0)
+    assert linha["mttr_h"] == pytest.approx(3.0)
+
+
+def test_parada_que_comecou_antes_da_janela():
+    # Começa no sábado 20:00 da semana 0 (t = 140) e ainda não terminou.
+    # Semana 1: não é falha nova, mas o equipamento ficou parado as 96 h.
+    # MTBF e MTTR ficam vazios, porque nenhuma falha começou na semana.
+    os_ = montar_os([{**FALHA, "status": "Em execução", "tempo_parado_h": np.nan,
+                      "data_abertura": t(5 * 24 + 20)}])
+    linha = semana(os_, 1)
+    assert linha["falhas"] == 0
+    assert linha["tempo_parado_h"] == pytest.approx(96.0)
+    assert np.isnan(linha["mtbf_h"]) and np.isnan(linha["mttr_h"])
+    assert linha["base_mtbf"] == "sem falhas"
+
+
+def test_tempo_parado_zero_numa_parada_aberta_vale_como_vazio():
+    # Parada na segunda 08:00, OS ainda aberta e tempo parado gravado como 0.
+    #   Semana 0: segunda 08h-22h = 14 h + terça a sábado 5 x 16 = 80 h -> 94 h parado de 96 h.
+    #   Semana 1: parado as 96 h.
+    os_ = montar_os([{**FALHA, "status": "Aberta", "tempo_parado_h": 0.0, "data_abertura": t(8)}])
+    assert semana(os_, 0)["tempo_parado_h"] == pytest.approx(94.0)
+    assert semana(os_, 1)["disponibilidade"] == pytest.approx(0.0)
+
+
+def test_tempo_parado_zero_numa_concluida_nao_baixa_o_mttr():
+    # Falha A: 4 h. Falha B: concluída com 0 h (não preenchida). MTTR = 4/1 = 4 h, e não 4/2 = 2 h.
+    os_ = montar_os([
+        {**FALHA, "tempo_parado_h": 4.0, "data_abertura": t(8)},
+        {**FALHA, "tempo_parado_h": 0.0, "data_abertura": t(32)},
+    ])
+    linha = semana(os_, 0)
+    assert linha["falhas"] == 2
+    assert linha["falhas_sem_duracao"] == 1
+    assert linha["mttr_h"] == pytest.approx(4.0)
+
+
+def test_falhas_com_ressalva_separa_sem_duracao_e_fora_do_cadastro():
+    # B-101: 1 falha sem duração. ZZ-999 não existe no cadastro: 2 falhas, uma delas sem duração
+    # (conta só em fora_do_cadastro, porque não entra em nenhum indicador).
+    os_ = montar_os([
+        {**FALHA, "tempo_parado_h": np.nan, "data_abertura": t(8)},
+        {**FALHA, "tag": "ZZ-999", "tempo_parado_h": 2.0, "data_abertura": t(8)},
+        {**FALHA, "tag": "ZZ-999", "tempo_parado_h": np.nan, "data_abertura": t(32)},
+    ])
+    assert ind.falhas_com_ressalva(os_, EQUIPAMENTOS, t(0), t(168)) == {"sem_duracao": 1, "fora_do_cadastro": 2}
+
+
+def test_parada_aberta_com_falha_nova_e_avisada():
+    # OS 1: parada esquecida aberta. OS 2: falha nova na mesma bomba -> avisa a OS 1.
+    # OS 3: parada aberta em outra bomba, sem falha depois -> não avisa.
+    # OS 4: falha depois do momento da foto -> não conta.
+    os_ = montar_os([
+        {**FALHA, "status": "Aguardando peça", "tempo_parado_h": np.nan, "data_abertura": t(8)},
+        {**FALHA, "tempo_parado_h": 2.0, "data_abertura": t(56)},
+        {**FALHA, "tag": "B-102", "status": "Aberta", "tempo_parado_h": np.nan, "data_abertura": t(8)},
+        {**FALHA, "tempo_parado_h": 2.0, "data_abertura": t(200)},
+    ])
+    avisos = ind.paradas_abertas_com_falha_nova(os_, t(168))
+    assert list(avisos["numero_os"]) == [1]
+    assert "1 falha(s)" in avisos["detalhe"].iloc[0] and "(OS 2)" in avisos["detalhe"].iloc[0]
+
+
+def test_semana_a_programar():
+    # Segunda 06/01: a própria semana. Quarta 08/01 e sexta 10/01: a de 13/01.
+    assert ind.semana_a_programar(t(9)) == T0
+    assert ind.semana_a_programar(t(2 * 24 + 9)) == t(168)
+    assert ind.semana_a_programar(t(4 * 24 + 9)) == t(168)
+    # --programar vence a regra: quinta 23/01 -> semana de 20/01
+    assert ind.semana_a_programar(t(4 * 24), escolhida=pd.Timestamp("2025-01-23")) == t(2 * 168)
+
+
+def test_programar_atual_vale_em_qualquer_dia():
+    # Tarefa agendada de segunda que só rodou na terça: continua na semana de 06/01
+    assert ind.semana_a_programar(t(24 + 9), escolhida="atual") == T0
+    assert ind.semana_a_programar(t(9), escolhida="atual") == T0

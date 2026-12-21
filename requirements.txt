@@ -1,7 +1,7 @@
-pandas
-numpy
-openpyxl
-matplotlib
-pytest
-pulp<3  # a versão 2.x já vem com o solver CBC; a 3.x+ exige instalar outro solver
-scikit-learn  # Fase 5 (opcional): árvore de decisão da preditiva
+pandas==3.1.2
+numpy==2.5.5
+openpyxl==3.1.5
+matplotlib==3.11.2
+pytest==9.2.0
+pulp==2.9.0  # manter na 2.x (pulp<3): já vem com o solver CBC; a 3.x+ exige instalar outro solver
+scikit-learn==1.10.0  # Fase 5 (opcional): árvore de decisão da preditiva

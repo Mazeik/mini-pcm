@@ -1,0 +1,31 @@
+"""
+O que muda de uma planta para outra, num lugar só.
+
+Para usar o projeto com outros dados, ajuste os valores aqui. As regras estão
+explicadas no registro de decisões do CLAUDE.md (seção 12).
+"""
+
+# --- A planta ---------------------------------------------------------------
+NOME_PLANTA = "Lubrificantes Serra Azul (fictícia)"
+NOME_CURTO = "Serra Azul"
+AVISO_DADOS = "Dados 100% sintéticos."   # aparece no relatório; deixe "" para dados reais
+
+# --- Calendário de operação --------------------------------------------------
+HORA_INICIO = 6          # começo do 1º turno
+HORA_FIM = 22            # fim do 2º turno
+DIAS_DE_OPERACAO = 6     # 6 = segunda a sábado, 7 = todo dia. A programação é sempre de segunda a sábado
+
+# --- Programação -------------------------------------------------------------
+JORNADA_DIA = [8, 8, 8, 8, 8, 4]     # horas de um técnico, de segunda a sábado
+FRACAO_PROGRAMAVEL = 0.8             # o resto fica de reserva para emergências
+PESO_PRIORIDADE = {1: 8, 2: 4, 3: 2, 4: 1}
+PESO_CRITICIDADE = {"A": 3, "B": 2, "C": 1}
+DIAS_POR_NIVEL = 28                  # envelhecimento: sobe 1 nível de prioridade
+PRIORIDADE_MAXIMA_POR_IDADE = 2      # P1 é só emergência
+CRITICIDADE_PROVISORIA = "B"         # para TAG fora do cadastro
+
+# --- Limites -----------------------------------------------------------------
+LIMITE_HORAS = 5              # horas reais acima de 5x a estimativa = absurdo
+MINIMO_FALHAS_MTBF = 10       # menos que isso: "poucas falhas"
+JANELA_REPETICAO_DIAS = 90    # falha repetida: mesmo equipamento e componente...
+MINIMO_REPETICOES = 3         # ...com essa quantidade de corretivas na janela

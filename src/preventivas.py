@@ -61,8 +61,13 @@ def classificar(vencimento, referencia, horizonte_dias=7):
     return "Em dia"
 
 
-def lista_da_semana(plano, os_, referencia, horizonte_dias=7):
-    """Preventivas atrasadas e vencendo na semana que começa em 'referencia'."""
+def lista_da_semana(plano, os_, referencia, horizonte_dias=7, planos_no_prazo=(), planos_depois=()):
+    """Preventivas atrasadas e vencendo na semana que começa em 'referencia'.
+
+    planos_no_prazo: planos cuja OS aberta está prometida para antes dessa semana e
+    ainda não venceu (exportação no meio da semana); ganham uma observação.
+    planos_depois: planos cuja OS aberta está prometida para depois dessa semana.
+    """
     tabela = calcular_vencimentos(plano, os_)
     tabela["situacao"] = tabela["vencimento"].map(lambda v: classificar(v, referencia, horizonte_dias))
     tabela["dias_atraso"] = np.where(
@@ -75,8 +80,11 @@ def lista_da_semana(plano, os_, referencia, horizonte_dias=7):
     # Atrasadas primeiro (as mais atrasadas no topo), depois as que vencem, por data
     lista["ordem"] = lista["situacao"].map(ORDEM_SITUACAO)
     lista = lista.sort_values(["ordem", "dias_atraso", "vencimento"], ascending=[True, False, True])
+    lista["observacao"] = np.where(lista["id_plano"].isin(planos_no_prazo),
+                                   "OS prometida para antes desta semana: ainda no prazo", "")
+    lista.loc[lista["id_plano"].isin(planos_depois), "observacao"] = "OS prometida para depois desta semana"
     colunas = ["id_plano", "tag", "tarefa", "especialidade", "periodicidade_dias", "horas_estimadas",
-               "ultima_execucao", "vencimento", "situacao", "dias_atraso", "os_aberta"]
+               "ultima_execucao", "vencimento", "situacao", "dias_atraso", "os_aberta", "observacao"]
     return lista[colunas].reset_index(drop=True)
 
 
@@ -99,9 +107,11 @@ def os_para_abrir(lista, referencia):
     """CSV pronto para virar OS: só os planos que ainda não têm OS aberta.
 
     Atrasada é programada para o primeiro dia da semana; as outras, para o vencimento.
+    Vencimento no domingo vai para o sábado anterior, para não vencer (decisão D7).
     """
     sem_os = lista[lista["os_aberta"].isna()].copy()
     programada = sem_os["vencimento"].where(sem_os["situacao"] == "Vencendo", referencia)
+    programada = programada.where(programada.dt.day_of_week != 6, programada - pd.Timedelta(days=1))
     return pd.DataFrame({
         "tag": sem_os["tag"],
         "tipo": "Preventiva",

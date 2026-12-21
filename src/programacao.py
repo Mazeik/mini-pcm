@@ -18,31 +18,32 @@ Restrições das duas versões:
   - nenhum técnico passa da sua capacidade programável;
   - OS "Aguardando peça" não entram;
   - a OS vai para tantos técnicos quanto a coluna 'executantes' pede (1 ou 2),
-    e cada um faz horas_estimadas / executantes (decisão de 2026-12-20).
+    e cada um faz horas_estimadas / executantes (decisão de 2026-12-20);
+  - dupla no mesmo turno. Só mistura turnos se a especialidade não tem, em nenhum
+    turno, técnicos suficientes com horas na semana para a OS (férias, por exemplo),
+    e avisa (decisão D2, 2026-12-21).
+
+Na otimização, emergência vem primeiro: primeiro o máximo das OS de prioridade 1,
+depois das de prioridade 2 e só então o valor total.
 
 Envelhecimento (decisão de 2026-12-20): a cada 4 semanas na fila, a OS sobe um
 nível de prioridade, até no máximo P2. Sem isso, uma OS de prioridade 4 nunca
 ganha de outra e fica "para a próxima semana" para sempre.
 """
 
+from itertools import combinations
+
 import pandas as pd
 import pulp
 
+from src import indicadores
+from src.configuracao import (CRITICIDADE_PROVISORIA, DIAS_POR_NIVEL, FRACAO_PROGRAMAVEL, JORNADA_DIA,
+                              PESO_CRITICIDADE, PESO_PRIORIDADE, PRIORIDADE_MAXIMA_POR_IDADE)
+
 STATUS_PROGRAMAVEIS = ["Aberta", "Programada", "Em execução"]
 
-# Valor da OS = peso da prioridade (já com o envelhecimento) x peso da criticidade
-PESO_PRIORIDADE = {1: 8, 2: 4, 3: 2, 4: 1}
-PESO_CRITICIDADE = {"A": 3, "B": 2, "C": 1}
+# Pesos, reserva e jornada ficam em src/configuracao.py
 
-# Envelhecimento: sobe 1 nível a cada 28 dias na fila, até P2 (P1 é só emergência)
-DIAS_POR_NIVEL = 28
-PRIORIDADE_MAXIMA_POR_IDADE = 2
-
-# Só 80% das horas são programadas; 20% ficam de reserva para emergências
-FRACAO_PROGRAMAVEL = 0.8
-
-# Jornada de 44 h: 8 h de segunda a sexta e 4 h no sábado
-JORNADA_DIA = [8, 8, 8, 8, 8, 4]
 NOMES_DIAS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]
 SABADO = 5
 
@@ -50,6 +51,9 @@ FOLGA = 1e-9  # tolerância para comparar horas com casas decimais
 
 SEM_HORAS = "sem horas livres na especialidade"
 DIVIDIR = "maior que a semana de um técnico: dividir em etapas"
+SEM_ESTIMATIVA = "sem horas estimadas"
+SEM_DUPLA_NO_TURNO = "sem técnicos do mesmo turno com horas livres para a dupla"
+
 
 
 # ---------------------------------------------------------------------------
@@ -61,7 +65,8 @@ def dia_prometido(candidatas, inicio_semana):
 
     - data já passou: vai para segunda, com aviso;
     - data no domingo (a planta não trabalha): vai para sábado, com aviso;
-    - OS sem data prometida nesta semana: dia vazio (a ferramenta escolhe).
+    - OS sem data prometida: dia vazio (a ferramenta escolhe). As prometidas para depois
+      desta semana nem chegam aqui (ver prometida_para_depois).
     """
     dias = (candidatas["data_programada"].dt.normalize() - inicio_semana.normalize()).dt.days
     prometida = (candidatas["status"] == "Programada") & dias.notna() & (dias <= 6)
@@ -74,6 +79,23 @@ def dia_prometido(candidatas, inicio_semana):
     aviso[passou] = "data prometida (" + data_txt[passou] + ") já passou: colocada na segunda"
     aviso[domingo] = "data prometida (" + data_txt[domingo] + ") cai no domingo: colocada no sábado"
     return dia_fixo, aviso
+
+
+def ainda_no_prazo(os_, exportacao, inicio_semana):
+    """True nas OS prometidas entre o dia da exportação e a semana programada.
+
+    Exportando na sexta para programar a segunda seguinte, a OS prometida para
+    sexta ou sábado ainda não atrasou: não entra de novo na programação.
+    """
+    dia = os_["data_programada"].dt.normalize()
+    return ((os_["status"] == "Programada")
+            & (dia >= pd.Timestamp(exportacao).normalize()) & (dia < inicio_semana))
+
+
+def prometida_para_depois(os_, inicio_semana):
+    """True nas OS prometidas para depois da semana programada: a data combinada é mantida."""
+    fim_semana = inicio_semana + indicadores.UMA_SEMANA
+    return (os_["status"] == "Programada") & (os_["data_programada"] >= fim_semana)
 
 
 def prioridade_com_idade(prioridade, idade_dias):
@@ -93,6 +115,10 @@ def completar_colunas(candidatas):
     if "executantes" not in candidatas.columns:
         candidatas["executantes"] = 1
     candidatas["executantes"] = candidatas["executantes"].fillna(1).astype(int)
+    if "tag_sem_cadastro" not in candidatas.columns:
+        candidatas["tag_sem_cadastro"] = False
+    if "numero_repetido" not in candidatas.columns:
+        candidatas["numero_repetido"] = False
     candidatas["prioridade_efetiva"] = [prioridade_com_idade(p, i) for p, i in
                                         zip(candidatas["prioridade"], candidatas["idade_dias"])]
     candidatas["valor"] = (candidatas["prioridade_efetiva"].map(PESO_PRIORIDADE)
@@ -102,12 +128,20 @@ def completar_colunas(candidatas):
     return candidatas
 
 
-def montar_candidatas(os_, novas, equipamentos, momento):
-    """OS que podem ser programadas: abertas (sem 'Aguardando peça') + preventivas novas."""
+def montar_candidatas(os_, novas, equipamentos, momento, exportacao=None):
+    """OS que podem ser programadas: abertas (sem 'Aguardando peça') + preventivas novas.
+
+    momento: segunda-feira da semana programada. exportacao: dia em que os dados foram
+    exportados; se informado, ficam de fora as OS prometidas que ainda não venceram.
+    OS prometida para depois da semana programada também fica fora.
+    """
     colunas = ["numero_os", "tag", "tipo", "prioridade", "especialidade", "descricao",
                "status", "data_abertura", "data_programada", "horas_estimadas", "executantes"]
 
     abertas = os_[os_["status"].isin(STATUS_PROGRAMAVEIS)].copy()
+    abertas = abertas[~prometida_para_depois(abertas, momento)]
+    if exportacao is not None:
+        abertas = abertas[~ainda_no_prazo(abertas, exportacao, momento)]
     abertas["numero_os"] = abertas["numero_os"].astype(str)
     if "executantes" not in abertas.columns:
         abertas["executantes"] = 1
@@ -121,7 +155,16 @@ def montar_candidatas(os_, novas, equipamentos, momento):
     novas["executantes"] = 1
 
     candidatas = pd.concat([abertas[colunas], novas[colunas]], ignore_index=True)
+
+    # Número repetido (OS diferentes com o mesmo número): vira 15064/1, 15064/2
+    repetido = candidatas["numero_os"].duplicated(keep=False)
+    ordem_no_numero = candidatas.groupby("numero_os").cumcount() + 1
+    candidatas.loc[repetido, "numero_os"] += "/" + ordem_no_numero[repetido].astype(str)
+    candidatas["numero_repetido"] = repetido
+
     candidatas = candidatas.merge(equipamentos[["tag", "criticidade"]], on="tag", how="left")
+    candidatas["tag_sem_cadastro"] = candidatas["criticidade"].isna()
+    candidatas["criticidade"] = candidatas["criticidade"].fillna(CRITICIDADE_PROVISORIA)
     candidatas["idade_dias"] = (momento - candidatas["data_abertura"]).dt.days
     candidatas = completar_colunas(candidatas)
     candidatas["dia_fixo"], candidatas["aviso_data"] = dia_prometido(candidatas, momento)
@@ -132,6 +175,7 @@ def capacidade_dos_tecnicos(tecnicos, fracao=FRACAO_PROGRAMAVEL):
     """Horas programáveis de cada técnico na semana."""
     tabela = tecnicos[["id_tecnico", "nome", "especialidade"]].copy()
     tabela["capacidade_h"] = tecnicos["horas_semana"] * fracao
+    tabela["turno"] = tecnicos["turno"] if "turno" in tecnicos.columns else 1
     return tabela
 
 
@@ -143,6 +187,9 @@ def ordenar_por_regra(candidatas):
 
 def motivo_impossivel(os_, tecnicos):
     """Motivo para uma OS que nenhuma versão conseguiria programar (ou None)."""
+    # Primeiro as horas: comparações com vazio dão sempre False e deixariam a OS passar
+    if not os_.horas_por_tecnico > 0:
+        return SEM_ESTIMATIVA
     da_especialidade = tecnicos[tecnicos["especialidade"] == os_.especialidade]
     if da_especialidade.empty:
         return "nenhum técnico da especialidade"
@@ -155,6 +202,35 @@ def motivo_impossivel(os_, tecnicos):
 
 def tecnicos_da_especialidade(tecnicos, especialidade):
     return list(tecnicos.loc[tecnicos["especialidade"] == especialidade, "id_tecnico"])
+
+
+def turno_de_cada(tecnicos):
+    """{id_tecnico: turno}. Sem a coluna 'turno', todos são do turno 1."""
+    turnos = tecnicos["turno"] if "turno" in tecnicos.columns else [1] * len(tecnicos)
+    return dict(zip(tecnicos["id_tecnico"], turnos))
+
+
+def equipes_possiveis(mais_livres, executantes, turnos):
+    """Equipes de 'executantes' técnicos, na ordem em que devem ser tentadas.
+
+    'mais_livres' já vem do mais livre para o menos livre. Primeiro as duplas do
+    mesmo turno, depois as mistas (sorted é estável: mantém a ordem dentro de cada grupo).
+    """
+    equipes = [list(e) for e in combinations(mais_livres, executantes)]
+    return sorted(equipes, key=lambda equipe: len({turnos[t] for t in equipe}) > 1)
+
+
+def cabe_num_turno_so(os_, tecnicos):
+    """True se algum turno tem técnicos suficientes da especialidade para a OS.
+
+    Só conta quem tem capacidade na semana para a sua parte da OS: um técnico de férias
+    (0 h) não forma dupla. Se nenhum turno consegue, a dupla mista é permitida (D2).
+    """
+    capazes = tecnicos[(tecnicos["especialidade"] == os_.especialidade)
+                       & (tecnicos["capacidade_h"] + FOLGA >= os_.horas_por_tecnico)]
+    turnos = turno_de_cada(tecnicos)
+    por_turno = capazes["id_tecnico"].map(turnos).value_counts()
+    return (por_turno >= os_.executantes).any()
 
 
 # ---------------------------------------------------------------------------
@@ -223,6 +299,7 @@ def alocar_fixas(candidatas, tecnicos):
     """
     grades = {t.id_tecnico: grade_vazia(t.capacidade_h) for t in tecnicos.itertuples()}
     alocadas, nao_programadas = [], []
+    turnos = turno_de_cada(tecnicos)
 
     for os_ in ordenar_fixas(candidatas).itertuples():
         motivo = motivo_impossivel(os_, tecnicos)
@@ -234,13 +311,16 @@ def alocar_fixas(candidatas, tecnicos):
         # sorted é estável: em caso de empate, fica a ordem da lista de técnicos
         mais_livres = sorted(da_especialidade, reverse=True,
                              key=lambda t: (round(grades[t][dia], 6), round(sum(grades[t][dia:]), 6)))
-        escolhidos = mais_livres[:os_.executantes]
-        # Testa numa cópia: só mexe nas grades se a OS inteira couber
-        copia = {t: grades[t].copy() for t in escolhidos}
-        if all(encaixar(copia[t], os_.horas_por_tecnico, dia) is not None for t in escolhidos):
-            grades.update(copia)
-            alocadas += [{"numero_os": os_.numero_os, "id_tecnico": t} for t in escolhidos]
-        else:
+        # Tenta as equipes (de 1 ou 2 técnicos) até uma caber: quem está mais livre no dia
+        # prometido pode não ter horas para a OS inteira, e outro técnico ter
+        for escolhidos in equipes_possiveis(mais_livres, os_.executantes, turnos):
+            # Testa numa cópia: só mexe nas grades se a OS inteira couber
+            copia = {t: grades[t].copy() for t in escolhidos}
+            if all(encaixar(copia[t], os_.horas_por_tecnico, dia) is not None for t in escolhidos):
+                grades.update(copia)
+                alocadas += [{"numero_os": os_.numero_os, "id_tecnico": t} for t in escolhidos]
+                break
+        else:   # nenhuma equipe coube
             nao_programadas.append({"numero_os": os_.numero_os,
                                     "motivo": "sem horas para manter a data prometida"})
 
@@ -257,6 +337,7 @@ def programar_por_regra(candidatas, tecnicos):
     mais livre(s) da especialidade. Devolve (alocadas, nao_programadas).
     """
     alocadas, nao_programadas, livres = alocar_fixas(candidatas, tecnicos)
+    turnos = turno_de_cada(tecnicos)
 
     for os_ in ordenar_por_regra(candidatas[candidatas["dia_fixo"].isna()]).itertuples():
         motivo = motivo_impossivel(os_, tecnicos)
@@ -266,10 +347,13 @@ def programar_por_regra(candidatas, tecnicos):
 
         # Os técnicos da especialidade com mais horas livres (1 ou 2, conforme a OS)
         da_especialidade = tecnicos_da_especialidade(tecnicos, os_.especialidade)
-        mais_livres = sorted(da_especialidade, key=lambda t: livres[t], reverse=True)[:os_.executantes]
+        mais_livres = sorted(da_especialidade, key=lambda t: livres[t], reverse=True)
+        # Primeira equipe em que todos têm horas (mesmo turno antes das mistas)
+        equipe = next((e for e in equipes_possiveis(mais_livres, os_.executantes, turnos)
+                       if all(livres[t] + FOLGA >= os_.horas_por_tecnico for t in e)), None)
 
-        if all(livres[t] + FOLGA >= os_.horas_por_tecnico for t in mais_livres):
-            for t in mais_livres:
+        if equipe is not None:
+            for t in equipe:
                 alocadas.append({"numero_os": os_.numero_os, "id_tecnico": t})
                 livres[t] -= os_.horas_por_tecnico
         else:
@@ -284,13 +368,16 @@ def programar_por_regra(candidatas, tecnicos):
 # ---------------------------------------------------------------------------
 
 def programar_otimizado(candidatas, tecnicos):
-    """Depois das prometidas, maximiza o valor total das OS programadas,
+    """Depois das prometidas, maximiza o valor das OS programadas, em três níveis,
     respeitando as horas que sobraram para cada técnico.
+
+    Níveis, pela prioridade ORIGINAL (sem envelhecimento): primeiro o máximo de valor
+    em P1; sem perder isso, o máximo em P2; sem perder isso, o máximo no total.
 
     Variáveis:
       y[i] = 1 se a OS i entra na semana, 0 se não;
       x[i, j] = 1 se o técnico j trabalha na OS i.
-    Objetivo: somar o valor das OS que entram (valor[i] x y[i]).
+    Objetivo de cada nível: somar o valor das OS que entram (valor[i] x y[i]).
     Restrições:
       - a OS que entra recebe exatamente 'executantes' técnicos: soma de x[i, j] = executantes x y[i];
       - nenhum técnico passa das horas que sobraram: soma de horas_por_tecnico x x[i, j] <= livres[j].
@@ -304,6 +391,8 @@ def programar_otimizado(candidatas, tecnicos):
     # Só cria a variável quando a combinação é permitida (mesma especialidade e cabe no que sobrou)
     x, y = {}, {}
     for i, os_ in enumerate(soltas.itertuples()):
+        if motivo_impossivel(os_, tecnicos):
+            continue
         possiveis = [t for t in tecnicos.itertuples()
                      if t.especialidade == os_.especialidade
                      and os_.horas_por_tecnico <= livres[t.id_tecnico] + FOLGA]
@@ -317,9 +406,6 @@ def programar_otimizado(candidatas, tecnicos):
     horas = dict(zip(soltas["numero_os"], soltas["horas_por_tecnico"]))
     executantes = dict(zip(soltas["numero_os"], soltas["executantes"]))
 
-    # Objetivo: somar o valor das OS escolhidas
-    modelo += pulp.lpSum(valor[n] * var for n, var in y.items())
-
     # A OS escolhida recebe exatamente o número de técnicos que pede (e a não escolhida, nenhum)
     for numero, escolhida in y.items():
         modelo += pulp.lpSum(var for (n, _), var in x.items() if n == numero) == executantes[numero] * escolhida
@@ -330,16 +416,42 @@ def programar_otimizado(candidatas, tecnicos):
         if do_tecnico:
             modelo += pulp.lpSum(do_tecnico) <= livres[tecnico.id_tecnico]
 
-    if y:
+    # Dupla no mesmo turno: se a especialidade consegue formar uma, proíbe a mista
+    turnos = turno_de_cada(tecnicos)
+    for os_ in soltas.itertuples():
+        if os_.numero_os not in y or os_.executantes < 2:
+            continue
+        if not cabe_num_turno_so(os_, tecnicos):
+            continue
+        possiveis = [t for (n, t) in x if n == os_.numero_os]
+        for a, b in combinations(possiveis, 2):
+            if turnos[a] != turnos[b]:
+                modelo += x[(os_.numero_os, a)] + x[(os_.numero_os, b)] <= 1
+
+    # Resolve um nível de cada vez, travando o resultado dos anteriores
+    prioridade = dict(zip(soltas["numero_os"], soltas["prioridade"]))
+    niveis = [[n for n in y if prioridade[n] == 1], [n for n in y if prioridade[n] == 2], list(y)]
+    for numeros in niveis:
+        if not numeros:
+            continue
+        objetivo = pulp.lpSum(valor[n] * y[n] for n in numeros)
+        modelo.setObjective(objetivo)
         modelo.solve(pulp.PULP_CBC_CMD(msg=False))
         if pulp.LpStatus[modelo.status] != "Optimal":
             raise RuntimeError(f"O otimizador não achou solução ótima: {pulp.LpStatus[modelo.status]}")
+        # round em cada y (0 ou 1) tira o ruído do solver; o valor pode ter casas decimais,
+        # porque os pesos de configuracao.py podem ser quebrados
+        alcancado = sum(valor[n] * round(y[n].value()) for n in numeros)
+        modelo += objetivo >= alcancado - 1e-6
 
     escolhidas = [{"numero_os": n, "id_tecnico": t} for (n, t), var in x.items() if var.value() > 0.5]
     alocadas = pd.DataFrame(fixas_alocadas + escolhidas, columns=["numero_os", "id_tecnico"])
 
     for os_ in soltas[~soltas["numero_os"].isin(alocadas["numero_os"])].itertuples():
-        motivo = motivo_impossivel(os_, tecnicos) or SEM_HORAS
+        motivo = motivo_impossivel(os_, tecnicos)
+        if motivo is None:
+            so_mesmo_turno = os_.executantes > 1 and cabe_num_turno_so(os_, tecnicos)
+            motivo = SEM_DUPLA_NO_TURNO if so_mesmo_turno else SEM_HORAS
         nao_programadas.append({"numero_os": os_.numero_os, "motivo": motivo})
     return alocadas, pd.DataFrame(nao_programadas, columns=["numero_os", "motivo"])
 
@@ -348,8 +460,13 @@ def programar_otimizado(candidatas, tecnicos):
 # Conferência das restrições
 # ---------------------------------------------------------------------------
 
-def verificar_restricoes(alocadas, candidatas, tecnicos):
-    """Lista de violações encontradas. Vazia = programação válida."""
+def verificar_restricoes(alocadas, candidatas, tecnicos, exigir_mesmo_turno=False):
+    """Lista de violações encontradas. Vazia = programação válida.
+
+    exigir_mesmo_turno: use na otimização, que não pode misturar turnos numa dupla quando
+    um turno só dá conta. Na regra simples e nas OS prometidas a dupla mista é a última
+    opção permitida (e gera aviso), por isso não é violação.
+    """
     problemas = []
     junta = (alocadas.merge(candidatas, on="numero_os", how="left")
                      .merge(tecnicos, on="id_tecnico", how="left", suffixes=("_os", "_tec")))
@@ -364,11 +481,22 @@ def verificar_restricoes(alocadas, candidatas, tecnicos):
     for linha in alocadas[alocadas.duplicated()].itertuples():
         problemas.append(f"OS {linha.numero_os}: técnico {linha.id_tecnico} aparece duas vezes")
 
+    for numero in junta.loc[~(junta["horas_estimadas"] > 0), "numero_os"].unique():
+        problemas.append(f"OS {numero}: programada sem horas estimadas")
+
     contagem = junta.groupby("numero_os").agg(tecnicos=("id_tecnico", "nunique"),
                                               precisa=("executantes", "first"))
     for numero, linha in contagem[contagem["tecnicos"] != contagem["precisa"]].iterrows():
         problemas.append(f"OS {numero}: programada para {linha['tecnicos']} técnico(s), "
                          f"precisa de {linha['precisa']}")
+
+    if exigir_mesmo_turno:
+        turnos = turno_de_cada(tecnicos)
+        soltas = junta[junta["dia_fixo"].isna()]
+        for numero, equipe in soltas.groupby("numero_os"):
+            os_ = candidatas[candidatas["numero_os"] == numero].iloc[0]
+            if equipe["id_tecnico"].map(turnos).nunique() > 1 and cabe_num_turno_so(os_, tecnicos):
+                problemas.append(f"OS {numero}: dupla em turnos diferentes, e um turno só daria conta")
 
     carga = junta.groupby("id_tecnico").agg(horas=("horas_por_tecnico", "sum"),
                                             capacidade=("capacidade_h", "first"))
@@ -405,24 +533,29 @@ def distribuir_por_dia(detalhe, tecnicos, inicio_semana):
     """Encaixa as OS nos dias da semana.
 
     Primeiro as prometidas, no dia prometido; depois as outras, nos primeiros
-    horários livres. Uma OS pode continuar no dia seguinte. Uma dupla é encaixada
+    horários livres, começando pelas emergências (P1) e pelas P2. Uma OS pode continuar no dia seguinte. Uma dupla é encaixada
     nos mesmos dias e horas para os dois técnicos; se não houver horário comum,
     cada um faz a sua parte quando tiver folga (e avisos_de_data avisa).
     """
     grades = {t.id_tecnico: grade_vazia(t.capacidade_h) for t in tecnicos.itertuples()}
     nomes = dict(zip(tecnicos["id_tecnico"], tecnicos["nome"]))
 
+    # Prioridade original: 1, 2 ou "o resto" (3). Os mesmos níveis da otimização
+    detalhe = detalhe.copy()
+    detalhe["nivel"] = detalhe["prioridade"].clip(upper=3) if "prioridade" in detalhe.columns else 3
+
     # Uma linha por OS, com a lista de técnicos; prometidas primeiro, por dia
     por_os = (detalhe.groupby("numero_os", sort=False)
               .agg(tecnicos=("id_tecnico", list), horas=("horas_por_tecnico", "first"),
-                   dia_fixo=("dia_fixo", "first"), tag=("tag", "first"), descricao=("descricao", "first"))
+                   dia_fixo=("dia_fixo", "first"), tag=("tag", "first"), descricao=("descricao", "first"),
+                   nivel=("nivel", "first"))
               .reset_index())
     fixas = por_os[por_os["dia_fixo"].notna()].sort_values("dia_fixo", kind="stable")
-    # Duplas antes das OS de uma pessoa: precisam de horário comum, e as individuais
-    # preenchem os buracos que sobram em qualquer dia
+    # Urgência primeiro. Dentro do mesmo nível, duplas antes das OS de uma pessoa: precisam
+    # de horário comum, e as individuais preenchem os buracos que sobram em qualquer dia
     soltas = por_os[por_os["dia_fixo"].isna()].copy()
     soltas["dupla"] = soltas["tecnicos"].map(len) > 1
-    soltas = soltas.sort_values("dupla", ascending=False, kind="stable")
+    soltas = soltas.sort_values(["nivel", "dupla"], ascending=[True, False], kind="stable")
 
     linhas = []
     for os_ in list(fixas.itertuples()) + list(soltas.itertuples()):
@@ -452,10 +585,15 @@ def distribuir_por_dia(detalhe, tecnicos, inicio_semana):
     return tabela.sort_values(["id_tecnico", "data"], kind="stable").reset_index(drop=True)
 
 
-def avisos_de_data(por_dia, candidatas):
-    """Avisos para o programador: data prometida que mudou (passada, domingo ou dia cheio)
-    e dupla que não conseguiu trabalhar junta nos mesmos dias."""
-    avisos = candidatas.loc[candidatas["aviso_data"] != "", ["numero_os", "aviso_data"]]
+def avisos_de_data(por_dia, candidatas, tecnicos=None):
+    """Avisos para o programador: data prometida que mudou (passada, domingo ou dia cheio),
+    dupla que não conseguiu trabalhar nos mesmos dias e dupla de turnos diferentes.
+
+    Uma linha por OS e assunto.
+    """
+    # Só das OS que entraram: dizer "colocada na segunda" de uma OS que ficou de fora confunde
+    mudou = (candidatas["aviso_data"] != "") & candidatas["numero_os"].isin(por_dia["numero_os"])
+    avisos = candidatas.loc[mudou, ["numero_os", "aviso_data"]]
     avisos = avisos.rename(columns={"aviso_data": "detalhe"}).to_dict("records")
 
     prometidas = por_dia[por_dia["data_prometida"].notna()]
@@ -474,14 +612,46 @@ def avisos_de_data(por_dia, candidatas):
         if len(dias) > 1 and dias.nunique() > 1:
             avisos.append({"numero_os": numero, "detalhe": "dupla sem horário comum: os dois técnicos ficaram "
                                                            "em dias diferentes, ajustar"})
-    # Uma linha por OS, juntando os avisos
-    tabela = pd.DataFrame(avisos, columns=["numero_os", "detalhe"])
-    return tabela.groupby("numero_os", sort=False)["detalhe"].agg("; ".join).reset_index()
+    for aviso in avisos:
+        aviso.setdefault("assunto", "Dupla em dias diferentes" if aviso["detalhe"].startswith("dupla")
+                         else "Data prometida ajustada")
+
+    if tecnicos is not None:
+        turnos = turno_de_cada(tecnicos)
+        for numero, grupo in por_dia.groupby("numero_os"):
+            equipe = sorted(grupo["id_tecnico"].unique())
+            if len({turnos[t] for t in equipe}) > 1:
+                quem = " e ".join(f"{t} no {turnos[t]}º turno" for t in equipe)
+                avisos.append({"numero_os": numero, "assunto": "Dupla em turnos diferentes",
+                               "detalhe": f"{quem}: combinar o horário"})
+
+    # Uma linha por OS e assunto, juntando os detalhes
+    tabela = pd.DataFrame(avisos, columns=["assunto", "numero_os", "detalhe"])
+    return tabela.groupby(["assunto", "numero_os"], sort=False)["detalhe"].agg("; ".join).reset_index()
 
 
-def para_decidir(candidatas, nao_programadas, avisos):
-    """Tudo o que a ferramenta não resolve sozinha: a agenda de decisões do programador."""
+def paradas_para_conferir(os_, equipamentos, momento):
+    """Paradas ainda abertas em equipamento que voltou a falhar, no formato do 'Para decidir'.
+
+    Vêm da tabela de OS inteira, e não das candidatas: a OS esquecida pode estar
+    'Aguardando peça', que não é programada.
+    """
+    paradas = indicadores.paradas_abertas_com_falha_nova(os_, momento)
+    paradas["numero_os"] = paradas["numero_os"].astype(str)
+    criticidades = equipamentos.drop_duplicates("tag").set_index("tag")["criticidade"]
+    paradas["criticidade"] = paradas["tag"].map(criticidades).fillna(CRITICIDADE_PROVISORIA)
+    paradas["idade_dias"] = (momento - paradas["data_abertura"]).dt.days
+    return completar_colunas(paradas).assign(assunto="Parada aberta com falha nova")
+
+
+def para_decidir(candidatas, nao_programadas, avisos, paradas=None):
+    """Tudo o que a ferramenta não resolve sozinha: a agenda de decisões do programador.
+
+    paradas: resultado de paradas_para_conferir (opcional).
+    """
     def assunto_do_motivo(motivo):
+        if motivo == SEM_ESTIMATIVA:
+            return "Estimar horas da OS"
         if motivo == DIVIDIR:
             return "Dividir em etapas"
         if motivo == "nenhum técnico da especialidade" or motivo.startswith("precisa de"):
@@ -492,19 +662,31 @@ def para_decidir(candidatas, nao_programadas, avisos):
 
     fora = nao_programadas.rename(columns={"motivo": "detalhe"})
     fora["assunto"] = fora["detalhe"].map(assunto_do_motivo)
-    datas = avisos.assign(assunto="Data prometida ajustada")
-    datas.loc[datas["detalhe"].str.startswith("dupla"), "assunto"] = "Dupla em dias diferentes"
     novas = candidatas.loc[candidatas["status"] == "Nova", ["numero_os"]].assign(
         assunto="Abrir preventiva no sistema", detalhe="preventiva nova da semana (CSV de OS a abrir)")
 
-    # Urgentes de verdade (prioridade 1 e 2 ORIGINAL) que ficaram de fora vêm em destaque.
-    # OS que só chegou a P2 pelo envelhecimento não é urgência.
-    tabela = pd.concat([fora, datas, novas], ignore_index=True).merge(candidatas, on="numero_os")
-    tabela.loc[(tabela["assunto"] == "Fica para a próxima semana") & (tabela["prioridade"] <= 2),
-               "assunto"] = "Urgente fora da semana"
+    sem_cadastro = candidatas.loc[candidatas["tag_sem_cadastro"], ["numero_os"]].assign(
+        assunto="Conferir TAG no cadastro",
+        detalhe=f"TAG fora do cadastro: criticidade {CRITICIDADE_PROVISORIA} provisória")
 
-    ordem = ["Urgente fora da semana", "Data prometida não cabe", "Sem técnicos suficientes na especialidade",
-             "Dividir em etapas", "Dupla em dias diferentes", "Data prometida ajustada",
+    repetidas = candidatas.loc[candidatas["numero_repetido"], ["numero_os"]].assign(
+        assunto="Número de OS repetido",
+        detalhe="OS diferentes com o mesmo número: a barra (/1, /2) só existe aqui, corrigir no sistema")
+
+    # Urgentes de verdade (prioridade 1 e 2 ORIGINAL) que ficaram de fora vêm em destaque,
+    # seja qual for o motivo (ele continua no detalhe).
+    # OS que só chegou a P2 pelo envelhecimento não é urgência.
+    urgentes = candidatas.loc[candidatas["prioridade"] <= 2, "numero_os"]
+    fora.loc[fora["numero_os"].isin(urgentes), "assunto"] = "Urgente fora da semana"
+
+    tabela = pd.concat([fora, avisos, novas, sem_cadastro, repetidas], ignore_index=True)
+    tabela = tabela.merge(candidatas, on="numero_os")
+    if paradas is not None and not paradas.empty:
+        tabela = pd.concat([tabela, paradas], ignore_index=True)
+
+    ordem = ["Urgente fora da semana", "Data prometida não cabe", "Parada aberta com falha nova",
+             "Estimar horas da OS", "Conferir TAG no cadastro", "Número de OS repetido", "Sem técnicos suficientes na especialidade",
+             "Dividir em etapas", "Dupla em turnos diferentes", "Dupla em dias diferentes", "Data prometida ajustada",
              "Abrir preventiva no sistema", "Fica para a próxima semana"]
     tabela["ordem"] = tabela["assunto"].map(ordem.index)
     tabela = tabela.sort_values(["ordem", "prioridade", "numero_os"])

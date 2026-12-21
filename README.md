@@ -31,16 +31,16 @@ dados brutos (CSV) -> limpeza -> indicadores -> preventivas -> programação -> 
 | Arrumar os dados | corrigir TAG por TAG, procurar duplicadas e horas erradas | a limpeza corrige ou marca tudo e registra no log | corrigir na origem só os problemas **novos da semana** |
 | Indicadores da semana | montar a planilha e os gráficos | relatório pronto, com a semana e as 12 últimas semanas | interpretar e agir sobre os piores equipamentos |
 | Preventivas | conferir plano a plano o vencimento | lista de atrasadas e vencendo + CSV de OS a abrir | aprovar a abertura das OS e negociar paradas |
-| Programação | encaixar OS por técnico e por dia | semana montada, **mantendo as datas que ele já prometeu**, com duplas nos mesmos dias, sem violar restrições | resolver os itens da aba "Para decidir" |
+| Programação | encaixar OS por técnico e por dia | semana montada, **mantendo as datas que ele já prometeu**, emergência primeiro, duplas nos mesmos dias e no mesmo turno, sem violar restrições | resolver os itens da aba "Para decidir" |
 | O que mais quebra | ler descrição por descrição | cada corretiva vira componente + problema + ação; falhas repetidas listadas | analisar a causa das falhas repetidas |
 
-Na segunda-feira, o programador abre **um arquivo** (`programacao_AAAA-SS.xlsx`) e começa pela aba **"Para decidir"**, que reúne só o que a ferramenta não resolve: datas prometidas que precisaram mudar, duplas sem horário comum, OS sem técnicos suficientes, preventivas a abrir no sistema, OS que ficam para a próxima semana, quantas falhas repetidas pedem análise e quantos problemas de dados novos há para corrigir.
+Na segunda-feira, o programador abre **um arquivo** (`programacao_AAAA-SS.xlsx`) e começa pela aba **"Para decidir"**, que reúne só o que a ferramenta não resolve: urgentes que ficaram de fora, datas prometidas que precisaram mudar, duplas sem horário comum ou em turnos diferentes, OS sem técnicos suficientes, sem horas estimadas ou com cadastro a corrigir, paradas esquecidas abertas, preventivas a abrir no sistema, OS que ficam para a próxima semana, quantas falhas repetidas pedem análise e quantos problemas de dados novos há para corrigir.
 
-- **Calendário da planta** ([src/calendario.py](src/calendario.py)): a planta opera de segunda a sábado, das 06h às 22h (96 h por semana). Os indicadores contam só as horas de operação.
-- **Limpeza** ([src/limpeza.py](src/limpeza.py)): padroniza TAGs, converte números digitados com ponto, remove duplicadas, corrige datas trocadas e **marca** (sem excluir) horas absurdas, horas vazias e descrições sem informação. Cada regra fica registrada num log.
+- **Calendário da planta** ([src/configuracao.py](src/configuracao.py)): a planta opera de segunda a sábado, das 06h às 22h (96 h por semana). Os indicadores contam só as horas de operação. O mesmo arquivo guarda o nome da planta, os pesos, a reserva de horas e os limites.
+- **Limpeza** ([src/limpeza.py](src/limpeza.py)): lê CSV em UTF-8 ou ANSI (datas `AAAA-MM-DD` ou `DD/MM/AAAA`), para com mensagem clara se faltar coluna ou houver valor que não conhece (status, tipo, número ou data), padroniza TAGs e grafias (`Sim` → `S`, `CONCLUIDA` → `Concluída`), converte números digitados com ponto, remove duplicadas, corrige datas trocadas e **marca** (sem excluir) horas absurdas, horas vazias e descrições sem informação. Cada regra fica registrada num log.
 - **Indicadores** ([src/indicadores.py](src/indicadores.py)): uma função por indicador, testada com exemplos calculados à mão ([tests/](tests/)).
 - **Preventivas** ([src/preventivas.py](src/preventivas.py)): cruza o plano de preventiva com a última execução de cada plano e lista o que está atrasado e o que vence na próxima semana, com as horas por especialidade. Gera um CSV pronto para virar OS, sem duplicar OS que já estão abertas.
-- **Programação semanal** ([src/programacao.py](src/programacao.py)): põe primeiro as OS já prometidas, no dia prometido, e preenche o resto das horas com uma otimização (`pulp`). Uma regra simples roda junto, só para comparação.
+- **Programação semanal** ([src/programacao.py](src/programacao.py)): põe primeiro as OS já prometidas, no dia prometido, e preenche o resto das horas com uma otimização (`pulp`) que garante antes as emergências. Uma regra simples roda junto, só para comparação.
 - **Classificador de texto** ([src/classificador.py](src/classificador.py)): transforma a descrição livre de cada corretiva em componente + problema + ação, por regras (abreviações, sinônimos e erros de digitação), e lista as falhas repetidas.
 - **Relatório** ([src/relatorio.py](src/relatorio.py)): Excel com 8 abas (Resumo, Equipamentos, O que mais quebra, Backlog, Preventivas, Qualidade dos dados da semana, Qualidade histórico e Log), com gráficos de tendência e ranking.
 - **Execução sem susto**: se um relatório estiver aberto no Excel na hora da execução agendada, o arquivo novo é salvo com a hora no nome e um aviso aparece, em vez de a rotina parar.
@@ -115,21 +115,21 @@ Esses 100% são um **teste de regressão**: as regras foram escritas para os def
 
 Semana 2026-51 ([saidas/programacao_2026-51.xlsx](saidas/programacao_2026-51.xlsx)): 85 OS candidatas para 10 técnicos com 35,2 h programáveis cada (80% de 44 h). Não cabe tudo, então alguém precisa escolher. **Antes, essa escolha e o encaixe de cada OS por técnico e por dia eram feitos à mão pelo programador; agora a semana chega montada e conferida contra as restrições** (especialidade, horas do técnico, número de executantes, OS aguardando peça) a cada execução.
 
-**As datas que ele já prometeu são mantidas.** As 45 OS com status "Programada" entram primeiro, no dia combinado, antes de qualquer outra. 15 delas precisaram de ajuste, e cada ajuste vai para a aba "Para decidir" com o motivo: 7 tinham data que já passou e foram para a segunda-feira; 8 começam um dia depois porque o dia prometido já estava cheio.
+**As datas que ele já prometeu são mantidas.** As 45 OS com status "Programada" entram primeiro, no dia combinado, antes de qualquer outra. 13 delas precisaram de ajuste, e cada ajuste vai para a aba "Para decidir" com o motivo: 7 tinham data que já passou e foram para a segunda-feira; 6 começam depois do dia prometido porque ele já estava cheio.
 
-**OS de dupla.** O homem-hora (HH) da OS é dividido entre os executantes: uma melhoria de 46 HH feita por 2 técnicos ocupa 23 h de cada um, nos **mesmos dias**. Antes, ela ia inteira para um técnico só e voltava como "dividir em etapas", o que era a recomendação errada.
+**OS de dupla.** O homem-hora (HH) da OS é dividido entre os executantes: uma melhoria de 46 HH feita por 2 técnicos ocupa 23 h de cada um, nos **mesmos dias** e, sempre que a especialidade permite, no **mesmo turno**. Antes, ela ia inteira para um técnico só e voltava como "dividir em etapas", o que era a recomendação errada.
 
-**Envelhecimento.** A cada 4 semanas na fila, a OS sobe um nível de prioridade, até no máximo P2 (P1 continua sendo só emergência). Sem isso, uma OS de prioridade 4 nunca ganhava de outra: uma melhoria aberta havia 277 dias aparecia em "Fica para a próxima semana" toda semana. O envelhecimento não garante a vaga: nesta semana, duas melhorias elétricas de cerca de 46 HH, abertas há mais de 200 dias, já valem como P2 e mesmo assim ficam de fora, porque os eletricistas estão com 92% a 99% das horas tomadas. Aí a decisão é do programador.
+**Envelhecimento.** A cada 4 semanas na fila, a OS sobe um nível de prioridade, até no máximo P2 (P1 continua sendo só emergência). Sem isso, uma OS de prioridade 4 nunca ganhava de outra: uma melhoria aberta havia 277 dias aparecia em "Fica para a próxima semana" toda semana. O envelhecimento não garante a vaga: nesta semana, duas melhorias elétricas de cerca de 46 HH, abertas há mais de 200 dias, já valem como P2 e mesmo assim ficam de fora, porque os dois eletricistas do 1º turno estão com mais de 93% das horas tomadas e o único do 2º turno não pode formar dupla com eles. Aí a decisão é do programador.
 
-**O que sobra para ele decidir** (aba "Para decidir"): 36 itens com lista, mais 18 falhas repetidas e 13 problemas de dados novos da semana (67 no total).
+**O que sobra para ele decidir** (aba "Para decidir"): 39 itens com lista, mais 18 falhas repetidas e 13 problemas de dados novos da semana (70 no total).
 
 | Assunto | Itens |
 |---|---:|
 | Sem técnicos suficientes (corretiva de dupla em lubrificação, que só tem uma técnica) | 1 |
-| Dupla sem horário comum (melhoria elétrica de 34,5 HH) | 1 |
-| Data prometida ajustada | 15 |
+| Dupla em turnos diferentes, para combinar o horário (instrumentação, que tem um técnico por turno) | 4 |
+| Data prometida ajustada | 13 |
 | Abrir preventiva nova no sistema | 2 |
-| Fica para a próxima semana (prioridade original 3 ou 4) | 17 |
+| Fica para a próxima semana (prioridade original 3 ou 4) | 19 |
 | Analisar falha repetida (relatório, aba O que mais quebra) | 18 |
 | Corrigir dados no sistema de origem (relatório, aba Qualidade dos dados) | 13 |
 
@@ -137,19 +137,19 @@ Semana 2026-51 ([saidas/programacao_2026-51.xlsx](saidas/programacao_2026-51.xls
 
 | | Versão 1: regra simples | Versão 2: otimização (`pulp`), entregue |
 |---|---:|---:|
-| Como decide | ordena por prioridade (com idade), criticidade e idade; dá cada OS ao(s) técnico(s) mais livre(s) | escolhe o conjunto de OS de maior valor que cabe nas horas que sobraram |
+| Como decide | ordena por prioridade (com idade), criticidade e idade; dá cada OS ao(s) técnico(s) mais livre(s) | nas horas que sobraram, garante o máximo em prioridade 1, depois em prioridade 2 e só então o maior valor total |
 | OS prometidas mantidas | 45 de 45 | 45 de 45 |
-| OS programadas | 62 | 67 |
-| Horas programadas | 317,0 h | 320,5 h |
-| Valor programado | 342 (76,5%) | 356 (79,6%) |
+| OS programadas | 62 | 65 |
+| Horas programadas | 298,5 h | 299,0 h |
+| Valor programado | 346 (77,4%) | 350 (78,3%) |
 | OS prioridade 1 e 2 | 1 de 1 | 1 de 1 |
-| OS que voltam para o programador | 23 | 18 |
+| OS que voltam para o programador | 23 | 20 |
 
 Valor da OS = peso da prioridade com idade (P1=8 ... P4=1) × peso da criticidade (A=3, B=2, C=1).
 
-**Por que a otimização é a entregue:** ela devolve menos OS para o programador resolver e encaixa mais horas. A regra simples é mais fácil de explicar ("urgente primeiro, equipamento crítico primeiro, mais antiga primeiro"), mas "dar ao técnico mais livre" espalha as OS pequenas e deixa buracos que nenhuma OS grande preenche: é o problema clássico de "encher caixas" (*bin packing*). Num caso pequeno montado nos testes, a diferença aparece inteira: com um técnico de 10 h e as OS A (10 h, valor 12), B e C (5 h, valor 8 cada), a regra pega A e para (valor 12), e a otimização pega B + C (valor 16).
+**Por que a otimização é a entregue:** ela devolve menos OS para o programador resolver. Nesta semana a vantagem é pequena (3 OS e 4 pontos de valor). A regra simples é mais fácil de explicar ("urgente primeiro, equipamento crítico primeiro, mais antiga primeiro"), mas "dar ao técnico mais livre" espalha as OS pequenas e deixa buracos que nenhuma OS grande preenche: é o problema clássico de "encher caixas" (*bin packing*). Num caso pequeno montado nos testes, a diferença aparece inteira: com um técnico de 10 h e as OS A (10 h, valor 12), B e C (5 h, valor 8 cada), a regra pega A e para (valor 12), e a otimização pega B + C (valor 16).
 
-**Perguntas que a programação levanta e só o programador (ou a gestão) responde:** a mecânica fica com 98% a 99% de ocupação e é o gargalo da semana (12 das 17 OS que ficam para a próxima semana são mecânicas). A lubrificação fica com 40%, e a regra "só a própria especialidade" impede que essas horas ajudem a mecânica.
+**Perguntas que a programação levanta e só o programador (ou a gestão) responde:** a mecânica fica com 98% a 99% de ocupação e é o gargalo da semana (12 das 19 OS que ficam para a próxima semana são mecânicas). A lubrificação fica com 40%, e a regra "só a própria especialidade" impede que essas horas ajudem a mecânica. O eletricista do 2º turno fica com 34% enquanto OS elétricas de dupla esperam: vale a pena ter um segundo eletricista nesse turno, ou mudar um turno?
 
 ### O que mais quebra: classificador de texto das OS
 
@@ -176,6 +176,7 @@ As 30 frases estão em [tests/dados/frases_novas.csv](tests/dados/frases_novas.c
 - **Palavra nova não é reconhecida.** *Retentor*, *inversor*, *cavitando*, *calibrada*, *incrustação* e *empenado* passaram em branco até serem acrescentadas. Numa planta real, o dicionário cresce assim, uma palavra por vez: esse é o custo de manter a versão por regras.
 - **A correção de digitação pode inventar.** *isolamento* virava *rolamento*, *patinando* virava *pingando* e *queimado* virava *queimador*, até essas palavras entrarem na lista de palavras comuns.
 - **Peça x conjunto é ambíguo.** Em "válvula de fundo dando passagem, substituída gaxeta da haste", o técnico trocou a gaxeta, mas o planejador quer saber que a válvula falhou. 4 dos 5 erros que restam são desse tipo; o quinto é "desarmando por alta temperatura" (o problema é o aquecimento, e não o desarme).
+- **Negação só antes do termo.** "sem vazamento", "não está vazando" e "não foi necessário trocar" são ignorados; "vazamento não encontrado" ainda conta como vazamento. A negação não atravessa a vírgula: em "sem vazamento, folga ou ruído", a folga ainda conta.
 - **33 corretivas dos últimos 90 dias não citam o componente** ("parou sem motivo aparente, resetado"). O classificador não inventa: deixa em branco e conta à parte.
 
 A versão com IA (modelo de linguagem por API) ficou de fora por decisão do projeto. Ela seria o próximo passo natural para as palavras novas que o dicionário não conhece.
@@ -221,26 +222,29 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\python src\gerar_dados.py                    # gera os dados (só na primeira vez)
 .venv\Scripts\python main.py --foto 2026-12-14             # limpa, calcula e gera os relatórios
+.venv\Scripts\python main.py --programar 2026-12-28         # escolhe outra semana para programar
+.venv\Scripts\python main.py --programar atual              # a semana de hoje, em qualquer dia
 .venv\Scripts\python -m pytest                             # roda os testes
 .venv\Scripts\python -m src.preditiva                      # Fase 5 (opcional): estudo na base AI4I 2020
+.venv\Scripts\python -m src.conferencia                    # confere os resultados com o gabarito do gerador
 .venv\Scripts\python -m src.graficos_readme --foto 2026-12-14   # refaz os gráficos deste README
 ```
 
-**A data da foto.** `--foto` é a data em que os dados foram exportados do sistema. O relatório mostra a última semana completa (segunda a domingo) antes dela, e a programação é da semana que começa na segunda dessa data. Sem `--foto`, vale a data de hoje: é o uso real, com a exportação feita na hora. Os dados de exemplo foram "exportados" na segunda 14/12/2026; se a exportação parecer antiga (nenhuma OS aberta nos 7 dias antes da foto), o programa avisa.
+**A data da foto.** `--foto` é a data em que os dados foram exportados do sistema. O relatório mostra a última semana completa (segunda a domingo) antes dela, e a programação é da semana que começa na segunda dessa data, se a exportação foi na segunda; de terça a domingo, é a da semana seguinte, e as OS prometidas que ainda não venceram ficam de fora. OS prometida para depois da semana programada também fica fora, com a data mantida, e o terminal diz quantas são. `--programar` escolhe outra semana, e `--programar atual` usa a semana da foto em qualquer dia. Sem `--foto`, vale a data de hoje: é o uso real, com a exportação feita na hora. Os dados de exemplo foram "exportados" na segunda 14/12/2026; se a exportação parecer antiga (nenhuma OS aberta nos 7 dias antes da foto), o programa avisa.
 
-O programador começa por `saidas/programacao_AAAA-SS.xlsx` (aba "Para decidir"). O relatório de indicadores sai em `saidas/relatorio_pcm_AAAA-SS.xlsx`, a lista de preventivas a abrir em `saidas/preventivas_para_abrir_AAAA-SS.csv` e os dados tratados em `dados/tratados/`. O terminal mostra primeiro um resumo para o programador e, no fim, a conferência técnica (comparação das versões e com o gabarito).
+O programador começa por `saidas/programacao_AAAA-SS.xlsx` (aba "Para decidir"). O relatório de indicadores sai em `saidas/relatorio_pcm_AAAA-SS.xlsx`, a lista de preventivas a abrir em `saidas/preventivas_para_abrir_AAAA-SS.csv` e os dados tratados em `dados/tratados/`. O terminal mostra primeiro um resumo para o programador e, no fim, a comparação das duas versões da programação. A conferência com o gabarito dos dados sintéticos roda à parte (`python -m src.conferencia`).
 
 ### Agendar a execução semanal (Agendador de Tarefas do Windows)
 
 Pelo PowerShell, trocando `C:\caminho\mini-pcm` pela pasta do projeto:
 
 ```powershell
-schtasks /Create /SC WEEKLY /D MON /ST 07:00 /TN "Mini-PCM relatorio semanal" /TR "\"C:\caminho\mini-pcm\.venv\Scripts\python.exe\" \"C:\caminho\mini-pcm\main.py\""
+schtasks /Create /SC WEEKLY /D MON /ST 07:00 /TN "Mini-PCM relatorio semanal" /TR "\"C:\caminho\mini-pcm\.venv\Scripts\python.exe\" \"C:\caminho\mini-pcm\main.py\" --programar atual"
 ```
 
 Isso roda o relatório toda segunda-feira às 7h, com a foto na própria segunda. Os caminhos do projeto são resolvidos a partir do `main.py`, então não é preciso definir a pasta de trabalho.
 
-Pela interface: abra o **Agendador de Tarefas** > **Criar Tarefa Básica** > gatilho **Semanalmente** (segunda, 07:00) > ação **Iniciar um programa**, com o `python.exe` do `.venv` em *Programa* e o caminho do `main.py` em *Argumentos*. Nas propriedades da tarefa, marque **"Executar a tarefa o mais cedo possível após uma inicialização agendada ter sido perdida"**, para o relatório sair mesmo se o computador estiver desligado no horário.
+Pela interface: abra o **Agendador de Tarefas** > **Criar Tarefa Básica** > gatilho **Semanalmente** (segunda, 07:00) > ação **Iniciar um programa**, com o `python.exe` do `.venv` em *Programa* e o caminho do `main.py`, seguido de `--programar atual`, em *Argumentos*. Nas propriedades da tarefa, marque **"Executar a tarefa o mais cedo possível após uma inicialização agendada ter sido perdida"**, para o relatório sair mesmo se o computador estiver desligado no horário. O `--programar atual` garante que, mesmo rodando na terça, saia a programação desta semana, e não a da próxima; nesse caso ela ainda distribui horas na segunda que já passou.
 
 ## 5. Premissas
 
@@ -251,9 +255,9 @@ Pela interface: abra o **Agendador de Tarefas** > **Criar Tarefa Básica** > gat
 
 | Indicador | Fórmula |
 |---|---|
-| Falha | OS corretiva com parada do equipamento |
+| Falha | Parada registrada em OS corretiva (cancelada não conta); paradas sobrepostas do mesmo equipamento são uma só |
 | MTBF (h) | (horas de operação do período − tempo parado em operação) ÷ nº de falhas |
-| MTTR (h) | tempo parado em operação ÷ nº de falhas |
+| MTTR (h) | tempo parado em operação das falhas iniciadas no período ÷ essas falhas (só as de duração conhecida) |
 | Disponibilidade | (horas de operação − tempo parado em operação) ÷ horas de operação |
 | Backlog (semanas) | horas estimadas das OS não concluídas ÷ capacidade semanal da equipe |
 | % preventiva | horas em preventiva ÷ horas executadas (sem horas absurdas) |
@@ -262,7 +266,9 @@ Pela interface: abra o **Agendador de Tarefas** > **Criar Tarefa Básica** > gat
 
 "Tempo parado em operação" conta só a parte da parada que caiu dentro do horário da planta: um reparo que atravessa a noite só tirou produção até as 22h e depois das 6h. Por isso o MTTR daqui é menor que a duração do reparo no relógio.
 
-- **Vencimento da preventiva**: dia da última execução concluída + periodicidade do plano. Atrasada = venceu antes da segunda-feira da semana; Vencendo = vence de segunda a domingo.
+A falha conta no período em que a parada **começa**, e o tempo parado conta em **todos** os períodos que a parada atravessa. Por isso, numa janela curta, a disponibilidade não é exatamente MTBF ÷ (MTBF + MTTR). Uma falha concluída sem tempo parado registrado (vazio ou zero) conta como falha, mas fica fora do tempo parado e do MTTR, e aparece na aba Qualidade. Falha em TAG fora do cadastro não entra nos indicadores; o Resumo mostra quantas são.
+
+- **Vencimento da preventiva**: dia da última execução concluída + periodicidade do plano. Atrasada = venceu antes da segunda-feira da semana; Vencendo = vence de segunda a domingo. Preventiva que vence no domingo é sugerida para o sábado anterior.
 
 As decisões por trás de cada definição estão no registro de decisões do [CLAUDE.md](CLAUDE.md).
 
@@ -278,5 +284,5 @@ O projeto é um **modelo**: a planta, os dados e as regras são fictícios de pr
 
 - **Medir o tempo economizado**: cronometrar a rotina manual de uma semana e comparar com o tempo de revisão das saídas, para trocar "trabalho repetitivo" por um número de horas.
 - **Classificador com IA**: comparar com a versão por regras nas descrições com palavras novas, de preferência descrições reais.
-- **Programação mais fina**: misturar especialidades numa dupla (mecânico + lubrificador), usar o turno de cada técnico e descontar as horas já gastas nas OS em execução.
+- **Programação mais fina**: misturar especialidades numa dupla (mecânico + lubrificador), distribuir as OS dentro do horário do turno de cada técnico e descontar as horas já gastas nas OS em execução.
 - **Preditiva com dados da planta**: as regras de alerta só ajudam o programador de verdade com sensores dos próprios equipamentos; a AI4I mostra o método, não a planta.

@@ -56,6 +56,8 @@ mini-pcm/
 ├── saidas/                 # relatórios Excel e gráficos gerados
 ├── docs/img/               # gráficos do README
 ├── src/
+│   ├── configuracao.py     # nome da planta, calendário, pesos, reserva e limites
+│   ├── conferencia.py      # conferência com o gabarito, roda à parte
 │   ├── calendario.py       # horário de operação da planta (seg a sáb, 06h-22h)
 │   ├── arquivos.py         # gravação segura (arquivo aberto no Excel)
 │   ├── gerar_dados.py      # fase 0
@@ -170,10 +172,10 @@ Definições usadas no projeto. Se alguma for alterada, registrar aqui.
 
 | Indicador | Fórmula |
 |---|---|
-| Falha | OS corretiva com `parada_equipamento = S` |
+| Falha | Parada por OS corretiva com `parada_equipamento = S`, não cancelada; paradas sobrepostas do mesmo equipamento são uma só |
 | MTBF (h) | (horas de operação do período − tempo parado em operação) ÷ nº de falhas, por equipamento |
-| MTTR (h) | tempo parado em operação ÷ nº de falhas |
-| Disponibilidade | MTBF ÷ (MTBF + MTTR) |
+| MTTR (h) | tempo parado em operação das falhas iniciadas no período ÷ essas falhas (só as de duração conhecida) |
+| Disponibilidade | (horas de operação − tempo parado em operação) ÷ horas de operação |
 | Backlog (semanas) | horas estimadas das OS abertas ÷ capacidade semanal da equipe |
 | % preventiva | horas em preventiva ÷ horas totais executadas |
 | Aderência à preventiva | preventivas concluídas até a data programada ÷ preventivas vencidas no período |
@@ -336,3 +338,24 @@ Anotar aqui toda decisão de regra de negócio tomada durante o projeto (data, d
 | 2026-12-20 | Classificador: componente e ação procurados primeiro no último trecho da frase (depois da última vírgula); termo genérico no fim ("sensor") cede ao específico do texto ("sensor de presença"). | É no último trecho que o técnico diz o que fez. |
 | 2026-12-20 | Preditiva: versão com peso extra calculada no código e mostrada (137 alarmes falsos), sem ser entregue. Números no formato brasileiro. | Todo número do README sai de um comando. |
 | 2026-12-20 | Texto "Como foi feito" aprovado pelo John, sem a parte "o que eu aprendi"; o README diz que o projeto é um **modelo** para ser adaptado a uma empresa ou pessoa. Merge de `melhorias-revisao-2` na `main`. O branch `melhorias-revisao` (outro chat, 18–19/12) fica no GitHub sem merge. | Decisão do John. |
+| 2026-12-21 | **Correções, D1** (aceita pelo John; vale quando a etapa correspondente for implementada): Falha concluída sem tempo parado conta como falha, mas fica fora do tempo parado e do MTTR; vai para a aba Qualidade e o Resumo mostra quantas são. Não estimar pela data de fim. | A OS costuma ser fechada dias depois do reparo. |
+| 2026-12-21 | **Correções, D2** (aceita pelo John; vale quando a etapa correspondente for implementada): Dupla em especialidade sem 2 técnicos no mesmo turno é mantida e avisada em "Para decidir" como "Dupla em turnos diferentes". | Proibir deixaria essas OS sem execução. |
+| 2026-12-21 | **Correções, D3** (aceita pelo John; vale quando a etapa correspondente for implementada): Emergência (P1) não desloca OS já prometida: aparece em "Urgente fora da semana" e usa a reserva de 20%. | Mantém o que foi combinado com a produção. |
+| 2026-12-21 | **Correções, D4** (aceita pelo John; vale quando a etapa correspondente for implementada): Paradas sobrepostas do mesmo equipamento são uma falha só, da primeira abertura até o último fim. | Duas OS da mesma parada contavam em dobro. |
+| 2026-12-21 | **Correções, D5** (aceita pelo John; vale quando a etapa correspondente for implementada): OS com TAG fora do cadastro recebe criticidade B provisória, com aviso. | Não travar a programação por cadastro incompleto. |
+| 2026-12-21 | **Correções, D6** (aceita pelo John; vale quando a etapa correspondente for implementada): Semana programada: exportação na segunda = a semana que começa; de terça a domingo = a próxima. `--programar AAAA-MM-DD` escolhe outra. | Exportar na sexta programava a semana que estava acabando. |
+| 2026-12-21 | **Correções, D7** (aceita pelo John; vale quando a etapa correspondente for implementada): Preventiva que vence no domingo vai para o sábado anterior. | Para não vencer. |
+| 2026-12-21 | **Correções, etapa 2:** falha conta no período em que a parada **começa**; o tempo parado conta em todos os períodos que a parada atravessa, mesmo sem falha nova. Sem `tempo_parado_h` e não concluída = ainda parada. Numa janela curta, disponibilidade não é exatamente MTBF ÷ (MTBF + MTTR). **Completa** as decisões de 2026-12-18 sobre falha aberta. | A parada longa sumia depois da 1ª semana e a OS concluída sem tempo parado contava como parada até hoje. |
+| 2026-12-21 | **Correções, etapa 3:** a otimização resolve por níveis da prioridade **original**: primeiro o máximo em P1, depois em P2, depois o total. Dupla no mesmo turno: a otimização proíbe a mista quando a especialidade tem 2 técnicos no mesmo turno; nas OS prometidas e na regra simples, a mista é a última opção e é avisada. | Cinco P3 podiam vencer uma P1, e 13 das 18 duplas juntavam turnos diferentes. |
+| 2026-12-21 | **Revisão da parada 1:** `tempo_parado_h` igual a zero numa falha vale como **vazio** (não preenchido): ainda parada, se a OS está aberta; duração desconhecida (D1), se concluída. | Zero é o valor padrão do campo; a caldeira parada aparecia com 100% de disponibilidade. |
+| 2026-12-21 | **Revisão da parada 1:** OS de parada ainda aberta em equipamento que falhou de novo: a D4 é mantida (uma falha só) e a OS antiga aparece em "Para decidir" como "Parada aberta com falha nova". | A OS esquecida aberta escondia as falhas novas sem ninguém saber. |
+| 2026-12-21 | **Revisão da parada 1:** na distribuição por dia, depois das prometidas entram as P1, depois as P2 e só então o resto (duplas antes das individuais dentro de cada nível). Prioridade 1 ou 2 que fica fora da semana aparece sempre em "Urgente fora da semana", com o motivo no detalhe. | Uma P1 caía na quinta, atrás de duplas P3. |
+| 2026-12-21 | **Revisão da parada 1:** a dupla mista só é proibida se algum turno tem técnicos suficientes **com capacidade na semana** para a OS (férias = 0 h não conta). A conferência final da otimização verifica isso. **Completa** a D2. | Um técnico de férias deixava 8 das 9 duplas de elétrica de fora. |
+| 2026-12-21 | **Revisão da parada 1:** falha em TAG fora do cadastro continua fora dos indicadores, e o Resumo mostra quantas são. | Sem o cadastro não há horas de operação para ela; antes ela sumia sem aviso. |
+| 2026-12-21 | **Correções, etapa 4:** problema e ação negados são ignorados (`sem`, `nao`, `nem`, `nenhum` antes do termo, pulando palavras de ligação; "sem ruído e vibração" nega os dois). Termos que começam com negação ("sem pressão", "não liga") continuam valendo, e o componente não é afetado. | "sem vazamento" era contado como vazamento. |
+| 2026-12-21 | **Correções, etapa 5:** a semana programada é separada da semana do relatório (D6). OS prometida entre o dia da exportação e a semana programada fica fora (ainda no prazo); o terminal diz quantas são, e a preventiva ligada a ela ganha uma observação. Preventivas, idade das OS e nomes dos arquivos de programação usam a semana programada. | Exportar na sexta programava a semana que estava acabando. |
+| 2026-12-21 | **Correções, etapa 6:** a entrada aceita UTF-8 ou ANSI e datas `AAAA-MM-DD` ou `DD/MM/AAAA`. A rotina **para com mensagem** se faltar coluna, se uma data for ilegível, se o cadastro tiver TAG repetida ou criticidade fora de A/B/C, ou se uma OS em aberto estiver sem data de abertura ou sem prioridade de 1 a 4. Criticidade minúscula é corrigida. Planta, calendário, pesos e limites em `src/configuracao.py`; conferência com o gabarito em `python -m src.conferencia`. | Arquivo de outro sistema não pode gerar número errado em silêncio. |
+| 2026-12-21 | **Revisão da parada 2:** OS prometida para depois da semana programada fica **fora** da programação, com a data mantida; o terminal diz quantas são e a preventiva ligada a ela ganha uma observação. | Uma OS prometida para janeiro era puxada para a semana atual, sem aviso. |
+| 2026-12-21 | **Revisão da parada 2:** a D6 continua, e a tarefa agendada usa `--programar atual`: programa sempre a semana em que roda. | Se a tarefa de segunda só rodasse na terça, a semana atual ficava sem programação. |
+| 2026-12-21 | **Revisão da parada 2:** grafias de status, tipo, parada e especialidade são padronizadas e vão para o log. Status, tipo ou parada desconhecidos, e números ilegíveis ou ambíguos (`3h`, `1.234`), **param a rotina** com a linha ou a OS. Parada vazia continua valendo como "não parou". Datas de `--foto` e `--programar` seguem a regra dos arquivos (dia antes do mês). | `Sim` no lugar de `S` dava 0 falhas e 100% de disponibilidade. |
+| 2026-12-21 | **Revisão da parada 2:** a negação não atravessa a vírgula, e depois de "e" só passa para um termo da mesma forma ("sem ruído e vibração", mas não "sem ruído e vazando"). | "não está vazando" contava como vazamento, e "sem ruído e vazando" escondia um vazamento real. |

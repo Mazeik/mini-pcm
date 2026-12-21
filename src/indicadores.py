@@ -16,6 +16,7 @@ import numpy as np
 import pandas as pd
 
 from src import calendario
+from src.configuracao import MINIMO_FALHAS_MTBF
 
 UMA_HORA = pd.Timedelta(hours=1)
 UMA_SEMANA = pd.Timedelta(days=7)
@@ -29,10 +30,6 @@ def horas_entre(inicio, fim):
 def horas_de_operacao(inicio, fim):
     """Horas de operação da planta entre dois momentos (ver src/calendario.py)."""
     return calendario.horas_de_operacao_entre(inicio, fim)
-
-
-# Decisão D4: MTBF com menos falhas que isso tem pouca base estatística
-MINIMO_FALHAS_MTBF = 10
 
 
 def base_do_mtbf(falhas):
@@ -53,24 +50,124 @@ def na_janela(datas, inicio, fim):
 # Falhas, MTBF, MTTR e disponibilidade
 # ---------------------------------------------------------------------------
 
+def eh_falha(os_):
+    """Falha = OS corretiva com parada_equipamento = S. OS cancelada não é falha."""
+    return (os_["tipo"] == "Corretiva") & (os_["parada_equipamento"] == "S") & (os_["status"] != "Cancelada")
+
+
 def filtrar_falhas(os_, inicio, fim):
-    """Falha = OS corretiva com parada_equipamento = S, aberta dentro da janela."""
-    eh_falha = (os_["tipo"] == "Corretiva") & (os_["parada_equipamento"] == "S")
-    return os_[eh_falha & na_janela(os_["data_abertura"], inicio, fim)]
+    """OS de falha abertas dentro da janela."""
+    return os_[eh_falha(os_) & na_janela(os_["data_abertura"], inicio, fim)]
 
 
-def tempo_parado_na_janela(falhas, fim):
-    """Tempo parado de cada falha, em horas de OPERAÇÃO, cortado no fim da janela.
+def fim_da_parada(falha, fim):
+    """(quando o equipamento voltou, se a duração é conhecida) de uma OS de falha.
 
-    1. Fim da parada = abertura + tempo_parado_h (horas de relógio do CSV).
-       Falha ainda aberta (sem tempo_parado_h) fica parada até o fim da janela.
-    2. Se a parada passa do fim da janela, é cortada no fim.
-    3. Conta só as horas dentro do horário de operação (decisão D3): um reparo
-       que atravessa a noite só tira produção até as 22:00 e depois das 06:00.
+    - com tempo_parado_h: abertura + tempo parado (horas de relógio do CSV);
+    - sem tempo parado e ainda não concluída: continua parado, até o fim da janela;
+    - sem tempo parado e concluída: duração desconhecida (decisão D1). Conta como
+      falha, mas sem tempo parado. Não usamos data_fim: a OS costuma ser fechada depois.
+
+    Tempo parado zero vale como vazio: numa falha com parada ele não foi preenchido.
     """
-    fim_parada = falhas["data_abertura"] + pd.to_timedelta(falhas["tempo_parado_h"], unit="h")
-    fim_parada = fim_parada.fillna(fim).clip(upper=fim)
-    return calendario.horas_de_operacao_series(falhas["data_abertura"], fim_parada)
+    if falha.tempo_parado_h > 0:   # vazio também dá False
+        return falha.data_abertura + pd.Timedelta(hours=falha.tempo_parado_h), True
+    if falha.status != "Concluída":
+        return fim, True
+    return falha.data_abertura, False
+
+
+def blocos_de_parada(os_, fim):
+    """Paradas de cada equipamento até 'fim', juntando as que se sobrepõem (decisão D4).
+
+    Duas OS da mesma parada (a mecânica e a elétrica) viram um bloco só: da primeira
+    abertura até o último fim. Usa TODAS as falhas anteriores a 'fim', porque uma
+    parada antiga pode continuar dentro da janela.
+    """
+    falhas = os_[eh_falha(os_) & (os_["data_abertura"] < fim)].sort_values("data_abertura")
+    blocos = []
+    for falha in falhas.itertuples():
+        volta, conhecida = fim_da_parada(falha, fim)
+        # último bloco já montado para o mesmo equipamento (ou None)
+        anterior = next((b for b in reversed(blocos) if b["tag"] == falha.tag), None)
+        sobrepoe = anterior is not None and (
+            falha.data_abertura < anterior["fim"] or falha.data_abertura == anterior["inicio"])
+        if sobrepoe:
+            anterior["fim"] = max(anterior["fim"], volta)
+            anterior["conhecida"] = anterior["conhecida"] or conhecida
+        else:
+            blocos.append({"tag": falha.tag, "inicio": falha.data_abertura, "fim": volta, "conhecida": conhecida})
+
+    tabela = pd.DataFrame(blocos, columns=["tag", "inicio", "fim", "conhecida"])
+    tabela["inicio"] = pd.to_datetime(tabela["inicio"])
+    tabela["fim"] = pd.to_datetime(tabela["fim"])
+    tabela["conhecida"] = tabela["conhecida"].astype(bool)
+    return tabela
+
+
+def falhas_e_paradas(os_, inicio, fim):
+    """Por equipamento, o que aconteceu na janela [inicio, fim).
+
+    - falhas: blocos que COMEÇAM na janela;
+    - tempo_parado_h: a parte de cada bloco que cai na janela (mesmo começado antes),
+      só em horas de operação (decisão D3);
+    - falhas_com_duracao e parado_mttr_h: falhas da janela com duração conhecida, para o MTTR;
+    - falhas_sem_duracao: falhas da janela sem duração registrada.
+    """
+    blocos = blocos_de_parada(os_, fim)
+    blocos["parado_h"] = calendario.horas_de_operacao_series(
+        blocos["inicio"].clip(lower=inicio), blocos["fim"].clip(upper=fim))
+    nova = na_janela(blocos["inicio"], inicio, fim)
+    blocos["falhas"] = nova
+    blocos["falhas_com_duracao"] = nova & blocos["conhecida"]
+    blocos["falhas_sem_duracao"] = nova & ~blocos["conhecida"]
+    blocos["parado_mttr_h"] = blocos["parado_h"].where(blocos["falhas_com_duracao"], 0.0)
+
+    return blocos.groupby("tag").agg(
+        falhas=("falhas", "sum"),
+        falhas_com_duracao=("falhas_com_duracao", "sum"),
+        falhas_sem_duracao=("falhas_sem_duracao", "sum"),
+        tempo_parado_h=("parado_h", "sum"),
+        parado_mttr_h=("parado_mttr_h", "sum"),
+    ).reset_index()
+
+
+def paradas_abertas_com_falha_nova(os_, momento):
+    """OS de parada ainda aberta em equipamento que voltou a falhar depois dela.
+
+    Enquanto a OS antiga está aberta, o equipamento conta como parado e as falhas novas
+    entram no mesmo bloco (decisão D4): somem da contagem. Se ele falhou de novo, é
+    provável que tenha voltado a funcionar e que a OS antiga só não foi concluída.
+    Devolve uma linha por OS antiga, com o detalhe para o programador.
+    """
+    falhas = os_[eh_falha(os_) & (os_["data_abertura"] < momento)].sort_values("data_abertura")
+    sem_fim = falhas[(falhas["status"] != "Concluída") & ~(falhas["tempo_parado_h"] > 0)]
+
+    linhas = []
+    for antiga in sem_fim.itertuples():
+        novas = falhas[(falhas["tag"] == antiga.tag) & (falhas["data_abertura"] > antiga.data_abertura)]
+        if novas.empty:
+            continue
+        numeros = ", ".join(novas["numero_os"].head(5).astype(str))
+        linhas.append({"indice": antiga.Index, "detalhe": (
+            f"parada aberta desde {antiga.data_abertura:%d/%m/%Y} e {len(novas)} falha(s) depois dela "
+            f"(OS {numeros}): se o equipamento já voltou, preencher o tempo parado")})
+    avisos = pd.DataFrame(linhas, columns=["indice", "detalhe"]).set_index("indice")
+    return os_.loc[avisos.index].assign(detalhe=avisos["detalhe"])
+
+
+def falhas_com_ressalva(os_, equipamentos, inicio, fim):
+    """Falhas da janela que os indicadores não conseguem contar por inteiro (nota do Resumo).
+
+    - sem_duracao: contam como falha, mas ficam fora do tempo parado e do MTTR;
+    - fora_do_cadastro: a TAG não existe no cadastro, então não entram em nenhum indicador.
+    """
+    por_tag = falhas_e_paradas(os_, inicio, fim)
+    cadastrada = por_tag["tag"].isin(equipamentos["tag"])
+    return {
+        "sem_duracao": int(por_tag.loc[cadastrada, "falhas_sem_duracao"].sum()),
+        "fora_do_cadastro": int(por_tag.loc[~cadastrada, "falhas"].sum()),
+    }
 
 
 def indicadores_por_equipamento(os_, equipamentos, inicio, fim):
@@ -79,23 +176,17 @@ def indicadores_por_equipamento(os_, equipamentos, inicio, fim):
     Tudo em horas de operação: horas do período = horas em que a planta operou na janela.
     """
     horas_periodo = horas_de_operacao(inicio, fim)
-
-    falhas = filtrar_falhas(os_, inicio, fim).copy()
-    falhas["parado_h"] = tempo_parado_na_janela(falhas, fim)
-    por_tag = falhas.groupby("tag").agg(
-        falhas=("numero_os", "count"),
-        tempo_parado_h=("parado_h", "sum"),
-    ).reset_index()
+    por_tag = falhas_e_paradas(os_, inicio, fim)
 
     # Começa do cadastro para que equipamento sem falha também apareça
     tabela = equipamentos[["tag", "descricao", "tipo", "criticidade"]].merge(por_tag, on="tag", how="left")
-    tabela["falhas"] = tabela["falhas"].fillna(0).astype(int)
-    tabela["tempo_parado_h"] = tabela["tempo_parado_h"].fillna(0.0)
+    for coluna in ["falhas", "falhas_com_duracao", "falhas_sem_duracao"]:
+        tabela[coluna] = tabela[coluna].fillna(0).astype(int)
+    for coluna in ["tempo_parado_h", "parado_mttr_h"]:
+        tabela[coluna] = tabela[coluna].fillna(0.0).astype(float)
 
-    tem_falha = tabela["falhas"] > 0
-    tabela["mtbf_h"] = ((horas_periodo - tabela["tempo_parado_h"]) / tabela["falhas"]).where(tem_falha)
-    tabela["mttr_h"] = (tabela["tempo_parado_h"] / tabela["falhas"]).where(tem_falha)
-    # MTBF / (MTBF + MTTR) dá o mesmo que a conta abaixo, que vale também sem falha
+    tabela["mtbf_h"] = ((horas_periodo - tabela["tempo_parado_h"]) / tabela["falhas"]).where(tabela["falhas"] > 0)
+    tabela["mttr_h"] = (tabela["parado_mttr_h"] / tabela["falhas_com_duracao"]).where(tabela["falhas_com_duracao"] > 0)
     tabela["disponibilidade"] = (horas_periodo - tabela["tempo_parado_h"]) / horas_periodo
     tabela["base_mtbf"] = tabela["falhas"].map(base_do_mtbf)
     return tabela
@@ -108,13 +199,14 @@ def resumir_equipamentos(tabela, horas_periodo):
     """
     horas_totais = len(tabela) * horas_periodo
     falhas = int(tabela["falhas"].sum())
+    com_duracao = int(tabela["falhas_com_duracao"].sum())
     parado = float(tabela["tempo_parado_h"].sum())
     return {
         "equipamentos": len(tabela),
         "falhas": falhas,
         "tempo_parado_h": parado,
         "mtbf_h": (horas_totais - parado) / falhas if falhas else np.nan,
-        "mttr_h": parado / falhas if falhas else np.nan,
+        "mttr_h": float(tabela["parado_mttr_h"].sum()) / com_duracao if com_duracao else np.nan,
         "disponibilidade": (horas_totais - parado) / horas_totais,
         "base_mtbf": base_do_mtbf(falhas),
     }
@@ -163,7 +255,7 @@ def backlog_por_especialidade(lista, capacidade_por_especialidade):
     """Horas em aberto por especialidade e prioridade, e quantas semanas isso representa."""
     tabela = lista.pivot_table(index="especialidade", columns="prioridade",
                                values="horas_estimadas", aggfunc="sum", fill_value=0)
-    tabela.columns = [f"P{p} (h)" for p in tabela.columns]
+    tabela.columns = [f"P{int(p)} (h)" for p in tabela.columns]
     tabela["Total (h)"] = tabela.sum(axis=1)
     tabela["Nº de OS"] = lista.groupby("especialidade").size()
     aguardando = lista[lista["status"] == "Aguardando peça"].groupby("especialidade")["horas_estimadas"].sum()
@@ -242,6 +334,21 @@ def momento_da_foto(exportacao):
     """
     dia = pd.Timestamp(exportacao).normalize()
     return dia - pd.Timedelta(days=dia.weekday())
+
+
+def semana_a_programar(exportacao, escolhida=None):
+    """Segunda-feira da semana a programar (decisão D6).
+
+    Exportou na segunda: a semana que começa. De terça a domingo: a próxima,
+    porque a corrente já está em andamento. 'escolhida' (--programar) troca a
+    regra: vale a semana que contém essa data, ou a da exportação se for "atual".
+    """
+    if isinstance(escolhida, str) and escolhida == "atual":
+        return momento_da_foto(exportacao)
+    if escolhida is not None:
+        return momento_da_foto(escolhida)
+    foto = momento_da_foto(exportacao)
+    return foto if pd.Timestamp(exportacao).weekday() == 0 else foto + UMA_SEMANA
 
 
 def dados_parecem_antigos(os_, foto, dias=7):
