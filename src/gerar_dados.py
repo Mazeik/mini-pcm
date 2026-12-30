@@ -4,8 +4,8 @@ Fase 0 do Mini-PCM: gerador de dados sintéticos.
 Cria 2 anos (104 semanas) de histórico de manutenção da planta fictícia
 "Lubrificantes Serra Azul" e salva em dados/brutos/:
 
-    equipamentos.csv, tecnicos.csv, plano_preventiva.csv,
-    ordens_servico.csv e gabarito.json
+    equipamentos.csv, tecnicos.csv, escala.csv, plano_preventiva.csv,
+    ordens_servico.csv, gabarito_descricoes.csv e gabarito.json
 
 A semente fixa (42) garante que rodar de novo gera exatamente os mesmos dados.
 
@@ -46,8 +46,8 @@ DATA_INICIO = pd.Timestamp("2024-12-16 00:00")
 DATA_CORTE = pd.Timestamp("2026-12-14 00:00")
 UMA_HORA = pd.Timedelta(hours=1)
 HORAS_PERIODO = (DATA_CORTE - DATA_INICIO) / UMA_HORA  # 17.472 horas corridas
-# A planta só opera de segunda a sábado, das 06:00 às 22:00 (src/calendario.py)
-HORAS_OPERACAO_PERIODO = calendario.horas_de_operacao_entre(DATA_INICIO, DATA_CORTE)  # 104 x 96 = 9.984 h
+# Horário da planta: src/configuracao.py. Com 24 h todos os dias, 104 x 168 = 17.472 h
+HORAS_OPERACAO_PERIODO = calendario.horas_de_operacao_entre(DATA_INICIO, DATA_CORTE)
 
 # Formato dos CSVs no padrão do Excel em português:
 # ponto e vírgula separando colunas e vírgula como separador decimal.
@@ -125,9 +125,10 @@ PARAMETROS_TIPO = {
     "paletizadora": {"mtbf_h": 1200, "reparo_mediana_h": 3.0, "apelido": "paletizadora"},
 }
 
-# Decisão D2 (2026-12-20): a planta opera 96 das 168 h da semana. O MTBF passa a ser
-# contado em horas de operação, então o parâmetro é multiplicado por 96/168. Assim o
-# número de falhas por semana continua parecido com o da versão anterior.
+# Decisão D2 (2026-12-20): o MTBF é contado em horas de operação. O parâmetro acima está em
+# horas corridas e é multiplicado pela parte da semana em que a planta opera: 168/168 na
+# planta 24 h, 96/168 com 2 turnos de segunda a sábado. Assim o número de falhas por semana
+# fica parecido com qualquer calendário.
 FATOR_OPERACAO = calendario.HORAS_POR_SEMANA / 168
 
 
@@ -259,18 +260,24 @@ PLANOS_POR_TIPO = {
 TIPOS_ROTATIVOS = ["bomba", "misturador", "compressor", "envasadora"]
 
 # Técnicos fictícios: (nome, especialidade, turno)
+# Cada técnico: nome, especialidade, turno (1 = dia, 7h às 19h; 2 = noite, 19h às 7h) e turma.
+# Escala 12 x 36: 12 h de trabalho e 36 h de folga, ou seja, dia sim, dia não. As turmas se alternam.
+# A dupla da mesma especialidade fica na mesma turma, para poder trabalhar junta.
 LISTA_TECNICOS = [
-    ("Carlos Mendes", "mecânica", 1),
-    ("Paulo Teixeira", "mecânica", 1),
-    ("Marcos Lima", "mecânica", 2),
-    ("Diego Martins", "mecânica", 2),
-    ("Ana Ribeiro", "elétrica", 1),
-    ("Roberto Alves", "elétrica", 2),
-    ("Fernanda Souza", "elétrica", 1),
-    ("Juliana Costa", "instrumentação", 1),
-    ("Rafael Nunes", "instrumentação", 2),
-    ("Luciana Prado", "lubrificação", 1),
+    ("Carlos Mendes", "mecânica", 1, "A"),
+    ("Paulo Teixeira", "mecânica", 1, "A"),
+    ("Marcos Lima", "mecânica", 2, "A"),
+    ("Diego Martins", "mecânica", 2, "B"),
+    ("Ana Ribeiro", "elétrica", 1, "B"),
+    ("Roberto Alves", "elétrica", 2, "B"),
+    ("Fernanda Souza", "elétrica", 1, "B"),
+    ("Juliana Costa", "instrumentação", 1, "A"),
+    ("Rafael Nunes", "instrumentação", 2, "A"),
+    ("Luciana Prado", "lubrificação", 1, "B"),
 ]
+HORAS_DO_TURNO = 12
+HORAS_SEMANA = 42        # média do 12 x 36: 48 h numa semana, 36 h na outra
+DIAS_DE_ESCALA = 28      # quatro semanas a partir da DATA_CORTE
 
 # Abreviações que os técnicos costumam usar
 ABREVIACOES = {
@@ -345,19 +352,19 @@ def baguncar_texto(texto, rng):
 
 
 def no_horario(momento):
-    """Leva o momento para dentro do horário da planta (se cair à noite ou no domingo)."""
+    """Leva o momento para dentro do horário da planta (muda só se ela fecha à noite ou no domingo)."""
     return calendario.proximo_horario_de_operacao(momento).floor("min")
 
 
 def terminar(inicio, horas_de_trabalho):
-    """Fim de um trabalho planejado: ele para à noite e no domingo, como os turnos."""
+    """Fim de um trabalho planejado: ele para nas horas em que a planta está fechada."""
     return calendario.avancar_horas_de_operacao(inicio, horas_de_trabalho).floor("min")
 
 
 def dia_util(vencimento):
-    """Vencimento no domingo passa para segunda (a planta não trabalha no domingo)."""
-    if vencimento.weekday() == 6:
-        return vencimento + pd.Timedelta(days=1)
+    """Vencimento no domingo passa para segunda se a planta não trabalha no domingo."""
+    if vencimento.weekday() >= calendario.DIAS_DE_OPERACAO:
+        return vencimento + pd.Timedelta(days=7 - vencimento.weekday())
     return vencimento
 
 
@@ -412,14 +419,32 @@ def gerar_equipamentos(rng):
 
 def gerar_tecnicos():
     linhas = []
-    for numero, (nome, especialidade, turno) in enumerate(LISTA_TECNICOS, start=1):
+    for numero, (nome, especialidade, turno, _) in enumerate(LISTA_TECNICOS, start=1):
         linhas.append({
             "id_tecnico": f"T{numero:02d}",
             "nome": nome,
             "especialidade": especialidade,
             "turno": turno,
-            "horas_semana": 44,
+            "horas_semana": HORAS_SEMANA,
         })
+    return pd.DataFrame(linhas)
+
+
+def gerar_escala():
+    """Uma linha por técnico e dia: a turma A trabalha no 1º dia, a B no 2º, e assim por diante.
+
+    O turno da noite fica inteiro no dia em que começa. Folga = 0 h.
+    """
+    linhas = []
+    for numero, (_, _, turno, turma) in enumerate(LISTA_TECNICOS, start=1):
+        for dia in range(DIAS_DE_ESCALA):
+            trabalha = (dia % 2 == 0) == (turma == "A")
+            linhas.append({
+                "id_tecnico": f"T{numero:02d}",
+                "data": f"{DATA_CORTE + pd.Timedelta(days=dia):%Y-%m-%d}",
+                "horas": HORAS_DO_TURNO if trabalha else 0,
+                "turno": turno,
+            })
     return pd.DataFrame(linhas)
 
 
@@ -648,7 +673,7 @@ def gerar_corretivas_com_parada(equipamentos, rng):
 
     Depois de cada reparo, o tempo até a próxima falha é sorteado por uma
     distribuição exponencial com média = MTBF do tipo, em HORAS DE OPERAÇÃO:
-    a planta parada (noite e domingo) não desgasta o equipamento. O relógio
+    a planta fechada não desgasta o equipamento. O relógio
     de operação (src/calendario.py) converte isso em dia e hora.
     A duração do reparo é sorteada por uma lognormal, em horas de relógio:
     uma emergência pode atravessar a noite.
@@ -892,11 +917,13 @@ def montar_gabarito(equipamentos, falhas, os_sem_defeitos, os_final, defeitos):
             "data_corte": str(DATA_CORTE),
             "horas_periodo": HORAS_OPERACAO_PERIODO,
             "horas_corridas_periodo": HORAS_PERIODO,
-            "base_de_tempo": "horas de operação (seg a sáb, 06:00 às 22:00 = 96 h por semana)",
+            "base_de_tempo": (f"horas de operação ({calendario.DIAS_DE_OPERACAO} dias por semana, das {calendario.HORA_INICIO}h "
+                              f"às {calendario.HORA_FIM}h = {calendario.HORAS_POR_SEMANA:g} h por semana)"),
         },
         "observacoes": [
             "MTBF e MTTR são por equipamento; aqui aparecem agregados por tipo.",
-            "mtbf_verdadeiro_h é o parâmetro do sorteio, em horas de operação (mtbf_original_horas_corridas x 96/168).",
+            "mtbf_verdadeiro_h é o parâmetro do sorteio, em horas de operação "
+            f"(mtbf_original_horas_corridas x {calendario.HORAS_POR_SEMANA:g}/168).",
             "mtbf_realizado_h é o que de fato saiu, pela fórmula do CLAUDE.md: confere a limpeza, não o método.",
             "mttr_realizado_h conta só o tempo parado dentro do horário de operação (decisão D3).",
             "mttr_teorico_h é a média da lognormal em horas de relógio: mediana x exp(sigma^2 / 2), com sigma = 0,8.",
@@ -958,6 +985,7 @@ def main(sobrescrever=False):
 
     equipamentos = gerar_equipamentos(rng)
     tecnicos = gerar_tecnicos()
+    escala = gerar_escala()
     plano = gerar_plano_preventiva(equipamentos)
     rotas_preditivas = gerar_rotas_preditivas(equipamentos)
 
@@ -979,6 +1007,7 @@ def main(sobrescrever=False):
         nova = Path(temporaria)
         equipamentos.to_csv(nova / "equipamentos.csv", **FORMATO_CSV)
         tecnicos.to_csv(nova / "tecnicos.csv", **FORMATO_CSV)
+        escala.to_csv(nova / "escala.csv", **FORMATO_CSV)
         plano.to_csv(nova / "plano_preventiva.csv", **FORMATO_CSV)
         os_final[COLUNAS_OS].to_csv(nova / "ordens_servico.csv", **FORMATO_CSV)
         gabarito_descricoes.to_csv(nova / "gabarito_descricoes.csv", **FORMATO_CSV)
@@ -990,6 +1019,7 @@ def main(sobrescrever=False):
     print(f"Arquivos salvos em: {PASTA_BRUTOS}")
     print(f"  equipamentos.csv      {len(equipamentos):>5} linhas")
     print(f"  tecnicos.csv          {len(tecnicos):>5} linhas")
+    print(f"  escala.csv            {len(escala):>5} linhas")
     print(f"  plano_preventiva.csv  {len(plano):>5} linhas")
     print(f"  ordens_servico.csv    {len(os_final):>5} linhas "
           f"({len(os_sem_defeitos)} OS + {len(os_final) - len(os_sem_defeitos)} duplicadas)")

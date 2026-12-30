@@ -229,6 +229,7 @@ def test_exportacao_sem_nenhuma_os_concluida():
 
 # --- Critério 6: datas sem hora ----------------------------------------------------------------------
 
+@pytest.mark.usefixtures("planta_2_turnos")   # planta que fecha à noite
 def test_datas_sem_hora_avisam_que_o_mttr_cai():
     so_dia = {"data_abertura": "2026-12-08", "data_inicio": "2026-12-08", "data_fim": "2026-12-08"}
     tratada = limpar({**FALHA, **so_dia})
@@ -335,12 +336,9 @@ def test_rotina_usa_a_periodicidade_dos_planos(rodar):
 
 
 def test_criterio_8_base_ficticia_sem_aviso_novo(rodar):
-    # 30/12/2026, passo 2: a base ainda não tem escala.csv, e a falta dele agora avisa (critério 5 da escala).
-    # Nenhum outro aviso pode aparecer.
+    # Referência da planta 24 h com escala.csv (30/12/2026). A anterior, com 2 turnos, era 65 OS, 299,0 h e 45 de 45
     abas, saida = rodar()
-    avisos_ = [linha for linha in saida.splitlines() if "AVISO" in linha]
-    assert "65 OS, 299.0 h" in saida and "45 de 45" in saida
-    assert len(avisos_) == 1 and avisos_[0].startswith("AVISO, escala: Sem escala.csv")
+    assert "64 OS, 262.5 h" in saida and "46 de 46" in saida and "AVISO" not in saida
     assert "ATENÇÃO" not in texto_da_aba(abas, "Resumo")
     assert "onferir" not in texto_da_aba(abas, "Para decidir") + texto_da_aba(abas, "Preventivas")
 

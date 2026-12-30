@@ -11,9 +11,9 @@ NOME_CURTO = "Serra Azul"
 AVISO_DADOS = "Dados 100% sintéticos."   # aparece no relatório; deixe "" para dados reais
 
 # --- Calendário de operação --------------------------------------------------
-HORA_INICIO = 6          # começo do 1º turno
-HORA_FIM = 22            # fim do 2º turno. Planta 24 h: HORA_INICIO = 0 e HORA_FIM = 24
-DIAS_DE_OPERACAO = 6     # 6 = segunda a sábado, 7 = todo dia
+HORA_INICIO = 0          # planta 24 h: 0 e 24. Dois turnos: 6 e 22
+HORA_FIM = 24
+DIAS_DE_OPERACAO = 7     # 7 = todo dia, 6 = segunda a sábado
 
 # Dias em que a planta NÃO opera, no formato "AAAA-MM-DD". Ex.: ["2026-12-25", "2027-01-01"]
 # Com escala.csv, a folga da equipe vem da escala: o feriado só sai das horas de operação

@@ -1,8 +1,9 @@
 """
 Calendário de operação da planta Serra Azul (decisão D1, 2026-12-20).
 
-A planta opera de segunda a sábado, das 06:00 às 22:00 (2 turnos de 8 h).
-São 16 h por dia e 96 h por semana. Domingo fica parado.
+O horário vem de src/configuracao.py. Desde 30/12/2026 a planta fictícia opera 24 h, todos os
+dias: 168 h por semana, e hora de operação é igual a hora de relógio. Com 2 turnos de segunda a
+sábado (06:00 às 22:00), são 96 h por semana, e a noite e o domingo saem da conta.
 
 Duas contas são usadas no projeto:
   - horas_de_operacao_entre(inicio, fim): quantas horas de operação existem

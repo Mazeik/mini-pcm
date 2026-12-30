@@ -49,6 +49,7 @@ def test_conversao_para_valor_que_nao_existe_para(monkeypatch):
         limpeza.padronizar_valores(pd.DataFrame({"numero_os": [1], "status": ["Encerrada"]}), [])
 
 
+@pytest.mark.usefixtures("planta_2_turnos")   # a conta à mão supõe 96 h por semana
 def test_feriado_sai_das_horas_de_operacao(natal):
     # semana de 96 h menos as 16 h da sexta
     assert calendario.horas_de_operacao_entre(SEGUNDA, SEGUNDA + pd.Timedelta(days=7)) == 80

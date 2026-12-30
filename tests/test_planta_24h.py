@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 import main as rotina
-from src import limpeza, ressalvas
+from src import calendario, gerar_dados, limpeza, ressalvas
 from src import indicadores as ind
 from tests.test_dados_ruins import ABERTA, DOZE_SEMANAS, rodar, texto_da_aba  # noqa: F401 (rodar é fixture)
 from tests.test_ressalvas import EQUIPAMENTOS, EXPORTACAO, FALHA, FIM, INICIO, avisos, limpar
@@ -128,3 +128,23 @@ def test_rotina_com_escala_errada_para_sem_gravar_nada(rodar, tmp_path):  # noqa
     with pytest.raises(limpeza.ErroDeDados, match="T77"):
         rodar(escala=escala)
     assert not list(tmp_path.glob("saidas/*.xlsx")) and not list(tmp_path.glob("tratados/*.csv"))
+
+
+# --- A planta fictícia de 24 h (etapa 2) ----------------------------------------------------------------------
+
+def test_base_ficticia_tem_equipe_nas_24_horas_de_todos_os_dias():
+    escala = gerar_dados.gerar_escala()
+    trabalha = escala[escala["horas"] > 0]
+    por_dia_e_turno = trabalha.groupby(["data", "turno"])["id_tecnico"].nunique().unstack()
+    assert por_dia_e_turno.shape == (28, 2)          # 28 dias, turno do dia e da noite
+    assert por_dia_e_turno.min().min() >= 2          # nenhum turno vazio
+    # 12 x 36: 14 turnos de 12 h em 4 semanas = 42 h por semana, igual a tecnicos.csv
+    assert (escala.groupby("id_tecnico")["horas"].sum() == 4 * gerar_dados.HORAS_SEMANA).all()
+
+
+def test_gerador_mantem_no_domingo_se_a_planta_trabalha_no_domingo(monkeypatch):
+    domingo = pd.Timestamp("2026-12-20 07:00")
+    monkeypatch.setattr(calendario, "DIAS_DE_OPERACAO", 7)
+    assert gerar_dados.dia_util(domingo) == domingo
+    monkeypatch.setattr(calendario, "DIAS_DE_OPERACAO", 6)
+    assert gerar_dados.dia_util(domingo) == pd.Timestamp("2026-12-21 07:00")

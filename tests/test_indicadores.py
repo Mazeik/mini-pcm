@@ -10,6 +10,10 @@ import pytest
 
 from src import indicadores as ind
 
+# As contas à mão supõem a planta de 2 turnos (96 h), seja qual for a de configuracao.py (30/12/2026).
+# A planta 24 h está em test_escala.py, critério 1.
+pytestmark = pytest.mark.usefixtures("planta_2_turnos")
+
 # Todas as datas dos testes partem de uma segunda-feira, 06/01/2025 00:00
 T0 = pd.Timestamp("2025-01-06 00:00")
 
