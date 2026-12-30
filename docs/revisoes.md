@@ -14,3 +14,16 @@ Uma linha por revisão. O sinal de confiança é a queda dos **erros graves** e 
 | 2026-12-30 | `ed9c16b` (PR 2) | Só o que o PR 2 mudou e o que depende disso: conferência de entrada, indicadores, preventivas, Resumo e travas (sem o Windows) | 3 | 4 | 3 | 4 | Reprovado: os 9 erros graves de `c79fdcc` estão resolvidos, mas falta conferir contradições de status, tipo e datas (critério 3) |
 
 As revisões das paradas 1 e 2 (21/12/2026) não têm linha própria: o que elas decidiram está na seção 12 do `CLAUDE.md`, mas a contagem de erros não foi registrada.
+
+## Bloqueios em aberto
+
+Enquanto existirem, **nada de indicador ou lista de preventivas com dados reais**. Decisão do John em 30/12/2026: juntar o PR 2 mesmo reprovado, porque ele resolve os 9 erros anteriores sem piorar nada, e tratar estes três na conciliação por indicador, depois de medir uma exportação real.
+
+Prova: os dados de exemplo, alterados só nas preventivas da semana de 07/12/2026, com `python main.py --foto 2026-12-14`. Nenhum caso gerou aviso.
+
+| Erro grave | Resultado certo | Resultado obtido |
+|---|---|---|
+| OS cancelada com serviço feito (data de fim e horas preenchidas) | 2 preventivas para abrir; 36,8% de preventiva na semana | 23 para abrir; 0% |
+| Tipo que contradiz o código do plano (preventiva gravada como Corretiva) | 2 para abrir; 36,8% | 23 para abrir; 0% |
+| Data programada impossível (ano 2062) | 88,9% de aderência na semana; 65 OS programadas | aderência vazia; 62 OS |
+| Data de abertura impossível (ano 2006) | backlog médio de 2,02 semanas; 65 OS programadas | 2,09 semanas; 64 OS |
