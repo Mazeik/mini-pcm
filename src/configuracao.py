@@ -22,12 +22,14 @@ FERIADOS = []
 # --- Dados de outro sistema --------------------------------------------------
 # Nome da coluna na exportação -> nome usado no projeto. Ex.:
 #   {"ordens_servico": {"Nº da Ordem": "numero_os", "Equipamento": "tag"}}
+# A coluna "inspeção legal (NRs)" dos planos se chama inspecao_legal aqui
 COLUNAS_DA_EMPRESA = {"equipamentos": {}, "tecnicos": {}, "plano_preventiva": {}, "ordens_servico": {},
                       "escala": {}}
 
 # Valor na exportação -> valor usado no projeto. Maiúsculas e acentos não importam. Ex.:
 #   {"status": {"Encerrada": "Concluída"}, "prioridade": {"Alta": 2}}
-VALORES_DA_EMPRESA = {"status": {}, "tipo": {}, "parada_equipamento": {}, "especialidade": {}, "prioridade": {}}
+VALORES_DA_EMPRESA = {"status": {}, "tipo": {}, "parada_equipamento": {}, "especialidade": {}, "prioridade": {},
+                      "inspecao_legal": {}}
 
 # False = os relatórios mostram só o código do técnico (LGPD: usar só o dado necessário)
 MOSTRAR_NOMES = True
