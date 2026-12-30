@@ -30,6 +30,10 @@ VALORES_DA_EMPRESA = {"status": {}, "tipo": {}, "parada_equipamento": {}, "espec
 # False = os relatórios mostram só o código do técnico (LGPD: usar só o dado necessário)
 MOSTRAR_NOMES = True
 
+# Código que o sistema grava na OS que NÃO tem plano (o TOTVS Protheus usa 000000 nas corretivas).
+# Vazio e só zeros já valem como sem plano; hífens, espaços e maiúsculas não importam
+CODIGOS_SEM_PLANO = ["000000", "N/A", "ND", "NAN", "NONE", "NULL", "NENHUM", "SEM PLANO"]
+
 # --- Programação -------------------------------------------------------------
 JORNADA_DIA = [8, 8, 8, 8, 8, 4]     # horas de um técnico, de segunda a sábado
 FRACAO_PROGRAMAVEL = 0.8             # o resto fica de reserva para emergências
@@ -57,5 +61,5 @@ LIMITE_CONTRADICOES = 0.05         # OS recentes com status, tipo ou data que n�
 
 # --- Datas impossíveis (src/ressalvas.py), contadas a partir do dia da exportação ---
 # Limites sugeridos, sem dado real por trás: ajustar depois de medir uma exportação
-ANOS_PROGRAMADA_MAXIMO = 1    # data programada mais à frente que isso é aviso
+ANOS_PROGRAMADA_MAXIMO = 1    # data programada mais à frente que isso (ou que a maior periodicidade dos planos) é aviso
 ANOS_ABERTURA_MAXIMO = 10     # abertura mais antiga que isso é aviso (aumente se o histórico for maior)

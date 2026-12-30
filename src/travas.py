@@ -161,6 +161,7 @@ def suspeita_de_planos(tratada, exportacao):
 def suspeita_de_contradicoes(tratada, exportacao):
     """OS recentes com status, tipo ou data que não pode ser (critérios 1 a 3 de 30/12/2026).
 
+    Data programada antes da abertura e cancelada só com data de fim avisam, mas não contam aqui.
     Poucas viram aviso; muitas mostram que a exportação ou a conversão de valores está errada.
     A mesma OS com dois problemas conta uma vez.
     """
@@ -169,7 +170,7 @@ def suspeita_de_contradicoes(tratada, exportacao):
     inicio = pd.Timestamp(exportacao) - pd.Timedelta(weeks=cfg.SEMANAS_CONFERIR_TAG)
     datas = ressalvas.quando(tratada)   # com a abertura impossível, vale outra data da OS
     recentes = tratada[datas.isna() | (datas >= inicio)]
-    marcas = recentes[list(ressalvas.PARA_DECIDIR)]
+    marcas = ressalvas.contradicoes(recentes)
     ruins = recentes[marcas.any(axis=1)]
     if recentes.empty or len(ruins) / len(recentes) <= cfg.LIMITE_CONTRADICOES:
         return []

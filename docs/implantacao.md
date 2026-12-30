@@ -27,6 +27,7 @@ Compare com a lista de colunas da seção 5 do `CLAUDE.md` e responda:
 - [ ] O equipamento parado e o tempo de parada são preenchidos? Sem eles, MTBF e MTTR não valem.
 - [ ] As horas são homem-hora (somando os técnicos) ou horas de relógio? O projeto espera homem-hora.
 - [ ] A exportação traz **todas** as OS, sem filtro de área, status ou período curto? Ela precisa cobrir pelo menos a maior periodicidade dos planos (preventiva anual = mais de 1 ano de OS).
+- [ ] Que código o sistema grava na OS sem plano? O TOTVS Protheus grava `000000` nas corretivas. → `CODIGOS_SEM_PLANO`
 - [ ] As datas vêm **com hora**? Só com o dia, o MTTR fica errado numa planta que fecha à noite.
 - [ ] O histórico tem mais de 10 anos? Aumente `ANOS_ABERTURA_MAXIMO`, senão as OS mais antigas viram aviso.
 

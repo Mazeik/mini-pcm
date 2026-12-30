@@ -78,18 +78,23 @@ PESAM_NAS_PREVENTIVAS = {"cancelada_com_servico", "tipo_contradiz_plano", "plano
 # Estes mudam os números do histórico inteiro: contam sempre
 PESAM_NO_HISTORICO = {"abertura_antiga", "falha_sem_hora"}
 
-# O que alguns sistemas gravam no lugar de um código de plano vazio (só zeros, como "000000", também vale)
-SEM_PLANO = {"", "NA", "ND", "NAN", "NONE", "NULL", "NENHUM", "SEMPLANO"}
+# O que pode ser rotina normal: gera aviso, mas não conta nos 5% que param a rotina.
+# A emergência é registrada depois do serviço, e o sistema pode gravar a data do cancelamento no fim
+AVISAM_SEM_PARAR = {"programada_antes_da_abertura"}
+
+
+def so_letras_e_numeros(codigo):
+    return re.sub(r"[\W_]", "", str(codigo).upper())
 
 
 def plano_escrito(codigo):
-    """True se há um código de plano de verdade no campo ('0', '-' e 'N/A' valem como vazio)."""
+    """True se há um código de plano de verdade no campo ('000000', '-' e 'N/A' valem como vazio)."""
     if pd.isna(codigo):
         return False
     if isinstance(codigo, float) and codigo.is_integer():
         codigo = int(codigo)
-    limpo = re.sub(r"[\W_]", "", str(codigo).upper())
-    return limpo.strip("0") != "" and limpo not in SEM_PLANO
+    limpo = so_letras_e_numeros(codigo)
+    return limpo.strip("0") != "" and limpo not in map(so_letras_e_numeros, cfg.CODIGOS_SEM_PLANO)
 
 
 def fim_do_dia_sem_hora(datas):
@@ -100,7 +105,7 @@ def fim_do_dia_sem_hora(datas):
 VALEM_NA_CANCELADA = {"cancelada_com_servico", *PARA_DECIDIR}
 
 
-def condicoes(tabela, planos=None, exportacao=None):
+def condicoes(tabela, planos=None, exportacao=None, periodicidade_maxima=None):
     """{coluna de marcação: True nas OS com o problema}.
 
     OS cancelada não entra em nenhum indicador, por isso só é marcada em VALEM_NA_CANCELADA.
@@ -151,7 +156,10 @@ def condicoes(tabela, planos=None, exportacao=None):
     }
     if exportacao is not None:
         dia = pd.Timestamp(exportacao).normalize()
-        marcas["programada_longe_demais"] = programada.dt.normalize() > dia + pd.DateOffset(years=cfg.ANOS_PROGRAMADA_MAXIMO)
+        mais_longe = dia + pd.DateOffset(years=cfg.ANOS_PROGRAMADA_MAXIMO)
+        if periodicidade_maxima is not None:   # um plano de 2 anos gera data distante e correta
+            mais_longe = max(mais_longe, dia + pd.Timedelta(days=float(periodicidade_maxima)))
+        marcas["programada_longe_demais"] = programada.dt.normalize() > mais_longe
         marcas["abertura_antiga"] = abertura.dt.normalize() < dia - pd.DateOffset(years=cfg.ANOS_ABERTURA_MAXIMO)
     return {coluna: (marca & (~cancelada | (coluna in VALEM_NA_CANCELADA))).astype(bool)
             for coluna, marca in marcas.items()}
@@ -170,6 +178,14 @@ def quando(tabela, data="data_abertura"):
     for outra in datas.values():
         resultado = resultado.fillna(outra)
     return resultado
+
+
+def contradicoes(tratada):
+    """Só as marcas que contam nos 5% da trava: contradição de verdade, e não o que pode ser rotina normal."""
+    marcas = tratada[[coluna for coluna in PARA_DECIDIR if coluna not in AVISAM_SEM_PARAR]].copy()
+    trabalhou = (tratada["horas_reais"] > 0) | (tratada["tempo_parado_h"] > 0)
+    marcas["cancelada_com_servico"] &= trabalhou   # só com data de fim, avisa sem contar
+    return marcas
 
 
 def ainda_pesam(tratada, coluna, desde):
@@ -245,7 +261,8 @@ def detalhe_da_os(os_, coluna):
         feito = [f"fim em {data(os_.data_fim)}"] if pd.notna(os_.data_fim) else []
         feito += [f"{horas(os_.horas_reais)} reais"] if os_.horas_reais > 0 else []
         feito += [f"{horas(os_.tempo_parado_h)} de parada"] if os_.tempo_parado_h > 0 else []
-        return f"cancelada, mas com {', '.join(feito)}: se foi feita, corrigir o status.{plano}"
+        duvida = "" if len(feito) > 1 or pd.isna(os_.data_fim) else " (pode ser só a data do cancelamento)"
+        return f"cancelada, mas com {', '.join(feito)}{duvida}: se foi feita, corrigir o status.{plano}"
     if coluna == "tipo_contradiz_plano":
         return f"tipo {os_.tipo} com código de plano: corrigir o tipo ou tirar o código.{plano}"
     if coluna == "abertura_antiga":

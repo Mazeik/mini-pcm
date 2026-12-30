@@ -78,9 +78,52 @@ def test_numero_do_plano_zero_vira_float_e_nao_e_plano():
     assert not limpar({**FALHA, "id_plano": 0.0})["tipo_contradiz_plano"].any()
 
 
-def test_abertura_no_futuro_continua_parando_a_rotina():
+@pytest.mark.parametrize("coluna", ["data_abertura", "data_inicio", "data_fim"])
+def test_data_real_no_futuro_continua_parando_a_rotina(coluna):
+    """Ajuste 1 da pesquisa: para sempre, e --mesmo-assim não libera."""
     with pytest.raises(limpeza.ErroDeDados, match="OS 1"):
-        travas.conferir_valores_os(limpar({**ABERTA, "data_abertura": "2062-12-08 08:00"}), EXPORTACAO)
+        travas.conferir_valores_os(limpar({**PREVENTIVA, coluna: "2062-12-08 08:00"}), EXPORTACAO)
+
+
+# --- Ajustes da pesquisa sobre sistemas de manutenção, aprovados pelo John em 30/12/2026 ----------------
+
+def test_codigos_sem_plano_ficam_na_configuracao(monkeypatch):
+    assert limpar({**FALHA, "id_plano": "S/ PLANO"})["tipo_contradiz_plano"].tolist() == [True]
+    monkeypatch.setattr(ressalvas.cfg, "CODIGOS_SEM_PLANO", ["000000", "s/ plano"])
+    assert not limpar({**FALHA, "id_plano": "S/ PLANO"}, {**FALHA, "id_plano": "000000"})["tipo_contradiz_plano"].any()
+
+
+def test_preventiva_com_plano_000000_e_preventiva_sem_plano():
+    assert avisos(limpar({**PREVENTIVA, "id_plano": "000000"})) == {"plano_desconhecido": 1}
+
+
+ROTINA_NORMAL = [{**PREVENTIVA, "data_programada": "2026-12-07 07:00"},     # emergência registrada depois
+                 {**CANCELADA, "data_fim": "2026-12-08 12:00"}]              # pode ser a data do cancelamento
+
+
+@pytest.mark.parametrize("normal", ROTINA_NORMAL)
+def test_o_que_pode_ser_rotina_normal_avisa_mas_nao_para(normal):
+    tratada = limpar(normal, FALHA)                                          # 1 de 2 = 50%
+    assert travas.conferir_suspeitas(tratada, EXPORTACAO, []) == []
+    assert len(ressalvas.textos(tratada, INICIO, FIM, DOZE_SEMANAS)) == 1 and len(decidir(tratada)) == 1
+
+
+@pytest.mark.parametrize("mudanca", [{"horas_reais": 2.0}, {"tempo_parado_h": 3.0}, {"tipo": "Corretiva"}])
+def test_cancelada_com_fim_e_outra_prova_continua_nos_5_por_cento(mudanca):
+    assert len(travas.suspeita_de_contradicoes(limpar({**ROTINA_NORMAL[1], **mudanca}, FALHA), EXPORTACAO)) == 1
+
+
+@pytest.mark.parametrize("periodicidade, data, avisa", [
+    (180, "2027-12-14 07:00", False), (180, "2027-12-15 07:00", True),       # vale 1 ano
+    (730, "2028-12-13 07:00", False), (730, "2028-12-14 07:00", True),       # vale a periodicidade: 730 dias
+    (None, "2027-12-15 07:00", True),                                        # sem os planos, 1 ano
+])
+def test_limite_da_programada_respeita_a_maior_periodicidade(periodicidade, data, avisa):
+    os_ = pd.DataFrame([{**ABERTA, "status": "Programada", "data_programada": data}])
+    for coluna in limpeza.COLUNAS_DATA:
+        os_[coluna] = pd.to_datetime(os_[coluna])
+    tratada, _, _ = limpeza.limpar_os(os_, EQUIPAMENTOS["tag"], ["PP-001"], EXPORTACAO, periodicidade)
+    assert tratada["programada_longe_demais"].tolist() == [avisa]
 
 
 def test_limites_de_data_vem_da_configuracao(monkeypatch):
@@ -242,13 +285,17 @@ def test_trava_ignora_o_historico_antigo():
 @pytest.fixture
 def rodar(tmp_path, monkeypatch, capsys):
     """Função que roda main.py numa pasta temporária: devolve (textos por aba, saída do terminal)."""
-    def executar(estragar=None, *opcoes):
+    def executar(estragar=None, *opcoes, mudar_plano=None):
         brutos = tmp_path / "brutos"
         shutil.copytree(rotina.RAIZ / "dados" / "brutos", brutos)
         if estragar:
             caminho = brutos / "ordens_servico.csv"
             tabela = pd.read_csv(caminho, sep=";", decimal=",", encoding="utf-8-sig", dtype={c: str for c in limpeza.COLUNAS_DATA})
             estragar(tabela).to_csv(caminho, sep=";", decimal=",", encoding="utf-8-sig", index=False)
+        if mudar_plano:
+            formato = {"sep": ";", "decimal": ",", "encoding": "utf-8-sig"}
+            caminho = brutos / "plano_preventiva.csv"
+            mudar_plano(pd.read_csv(caminho, **formato)).to_csv(caminho, index=False, **formato)
         monkeypatch.setattr(rotina, "BRUTOS", brutos)
         monkeypatch.setattr(rotina, "TRATADOS", tmp_path / "tratados")
         monkeypatch.setattr(rotina, "SAIDAS", tmp_path / "saidas")
@@ -264,6 +311,22 @@ def rodar(tmp_path, monkeypatch, capsys):
 
 def texto_da_aba(abas, nome):
     return "\n".join(" | ".join(map(str, linha)) for linha in abas[nome])
+
+
+def test_rotina_usa_a_periodicidade_dos_planos(rodar):
+    """Plano de 2 anos: a OS programada para 2028 é normal; a de 2062, não."""
+    def estragar(os_):
+        programadas = os_[os_["status"] == "Programada"].index
+        os_.loc[programadas[0], "data_programada"] = "2028-06-01 07:00"
+        os_.loc[programadas[1], "data_programada"] = "2062-06-01 07:00"
+        return os_
+
+    def plano_de_2_anos(plano_):
+        plano_.loc[plano_["periodicidade_dias"].idxmax(), "periodicidade_dias"] = 730
+        return plano_
+
+    abas, _ = rodar(estragar, mudar_plano=plano_de_2_anos)
+    assert ["Conferir data programada", 1, "lista abaixo"] in abas["Para decidir"]
 
 
 def test_criterio_8_base_ficticia_sem_aviso_novo(rodar):

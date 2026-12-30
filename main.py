@@ -80,7 +80,8 @@ def main():
         tecnicos["nome"] = tecnicos["id_tecnico"]
 
     # 2. Limpar
-    tratada, removidas, log = limpeza.limpar_os(os_bruta, equipamentos["tag"], list(plano["id_plano"]), exportacao)
+    tratada, removidas, log = limpeza.limpar_os(os_bruta, equipamentos["tag"], list(plano["id_plano"]), exportacao,
+                                                plano["periodicidade_dias"].max())
     tratada = limpeza.validar_os_abertas(tratada)
 
     # Travas: param aqui, antes de gravar qualquer arquivo
