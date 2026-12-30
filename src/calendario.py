@@ -36,6 +36,11 @@ UMA_HORA = pd.Timedelta(hours=1)
 DIAS_FERIADOS = sorted({pd.to_datetime(dia, format="%Y-%m-%d") for dia in FERIADOS})
 
 
+def sempre_em_operacao():
+    """True na planta que opera 24 h por dia, 7 dias por semana."""
+    return HORAS_POR_SEMANA == 168
+
+
 def eh_feriado(dia):
     """True se a planta não opera nesse dia por ser feriado."""
     return pd.Timestamp(dia).normalize() in DIAS_FERIADOS

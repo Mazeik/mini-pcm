@@ -421,9 +421,12 @@ def remover_duplicadas(tabela, log):
 
 
 def corrigir_datas_invertidas(tabela, log):
-    """data_fim antes de data_inicio: as duas foram digitadas trocadas."""
+    """data_fim antes de data_inicio: as duas foram digitadas trocadas.
+
+    Fim sem hora (00:00) vale até o fim do dia: início 08/12 às 8h30 e fim '08/12' estão na ordem certa.
+    """
     tabela = tabela.copy()
-    invertida = tabela["data_fim"] < tabela["data_inicio"]
+    invertida = ressalvas.fim_do_dia_sem_hora(tabela["data_fim"]) < tabela["data_inicio"]
     # copy=True: se TODAS as linhas estão invertidas, o pandas devolve a própria coluna, e a troca se perderia
     inicio_digitado = tabela.loc[invertida, "data_inicio"].to_numpy(copy=True)
     tabela.loc[invertida, "data_inicio"] = tabela.loc[invertida, "data_fim"].to_numpy()

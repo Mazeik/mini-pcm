@@ -12,16 +12,18 @@ AVISO_DADOS = "Dados 100% sintéticos."   # aparece no relatório; deixe "" para
 
 # --- Calendário de operação --------------------------------------------------
 HORA_INICIO = 6          # começo do 1º turno
-HORA_FIM = 22            # fim do 2º turno
-DIAS_DE_OPERACAO = 6     # 6 = segunda a sábado, 7 = todo dia. A programação é sempre de segunda a sábado
+HORA_FIM = 22            # fim do 2º turno. Planta 24 h: HORA_INICIO = 0 e HORA_FIM = 24
+DIAS_DE_OPERACAO = 6     # 6 = segunda a sábado, 7 = todo dia
 
 # Dias em que a planta NÃO opera, no formato "AAAA-MM-DD". Ex.: ["2026-12-25", "2027-01-01"]
+# Com escala.csv, a folga da equipe vem da escala: o feriado só sai das horas de operação
 FERIADOS = []
 
 # --- Dados de outro sistema --------------------------------------------------
 # Nome da coluna na exportação -> nome usado no projeto. Ex.:
 #   {"ordens_servico": {"Nº da Ordem": "numero_os", "Equipamento": "tag"}}
-COLUNAS_DA_EMPRESA = {"equipamentos": {}, "tecnicos": {}, "plano_preventiva": {}, "ordens_servico": {}}
+COLUNAS_DA_EMPRESA = {"equipamentos": {}, "tecnicos": {}, "plano_preventiva": {}, "ordens_servico": {},
+                      "escala": {}}
 
 # Valor na exportação -> valor usado no projeto. Maiúsculas e acentos não importam. Ex.:
 #   {"status": {"Encerrada": "Concluída"}, "prioridade": {"Alta": 2}}
@@ -35,7 +37,9 @@ MOSTRAR_NOMES = True
 CODIGOS_SEM_PLANO = ["000000", "N/A", "ND", "NAN", "NONE", "NULL", "NENHUM", "SEM PLANO"]
 
 # --- Programação -------------------------------------------------------------
-JORNADA_DIA = [8, 8, 8, 8, 8, 4]     # horas de um técnico, de segunda a sábado
+# Quem trabalha em que dia vem de dados/brutos/escala.csv (src/escala.py). Sem esse arquivo, vale a
+# jornada abaixo, igual para todos: horas de um técnico, de segunda a sábado (um 7º valor = domingo)
+JORNADA_DIA = [8, 8, 8, 8, 8, 4]
 FRACAO_PROGRAMAVEL = 0.8             # o resto fica de reserva para emergências
 PESO_PRIORIDADE = {1: 8, 2: 4, 3: 2, 4: 1}
 PESO_CRITICIDADE = {"A": 3, "B": 2, "C": 1}
@@ -63,3 +67,8 @@ LIMITE_CONTRADICOES = 0.05         # OS recentes com status, tipo ou data que n�
 # Limites sugeridos, sem dado real por trás: ajustar depois de medir uma exportação
 ANOS_PROGRAMADA_MAXIMO = 1    # data programada mais à frente que isso (ou que a maior periodicidade dos planos) é aviso
 ANOS_ABERTURA_MAXIMO = 10     # abertura mais antiga que isso é aviso (aumente se o histórico for maior)
+
+# --- Exportação que pode ter deixado OS em aberto antigas de fora (src/ressalvas.py) ---
+# Limites sugeridos, sem dado real por trás. O backlog ganha aviso em qualquer um dos dois casos:
+DIAS_MINIMOS_DO_BACKLOG = 350   # a exportação cobre menos que isso (cerca de 1 ano)
+FILA_PERTO_DO_CORTE = 0.8       # a OS em aberto mais antiga tem pelo menos 80% da idade da exportação
