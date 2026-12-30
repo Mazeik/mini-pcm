@@ -5,6 +5,7 @@ Fluxo: ler -> limpar -> indicadores -> preventivas -> programação -> Excel.
 Entrega ao programador:
   - saidas/programacao_AAAA-SS.xlsx: a semana montada e a aba "Para decidir";
   - saidas/relatorio_pcm_AAAA-SS.xlsx: indicadores, backlog, preventivas e qualidade dos dados;
+  - saidas/historico_AAAA-SS.xlsx: ficha, linha do tempo, causas e custo de cada equipamento;
   - saidas/preventivas_para_abrir_AAAA-SS.csv: OS de preventiva para abrir no sistema.
 
 Como rodar, na pasta do projeto:
@@ -29,7 +30,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src import classificador, indicadores, limpeza, preventivas, programacao, relatorio, ressalvas, travas
+from src import classificador, historico, indicadores, limpeza, preventivas, programacao, relatorio, ressalvas, travas
 from src.arquivos import entregar, proteger_formulas, registrar_execucao
 from src.configuracao import MOSTRAR_NOMES
 
@@ -73,6 +74,7 @@ def main():
     travas.conferir_tecnicos(tecnicos)
     travas.conferir_plano(plano)
     travas.conferir_os_bruta(os_bruta)
+    historico.conferir_colunas(os_bruta)
     if not MOSTRAR_NOMES:
         tecnicos["nome"] = tecnicos["id_tecnico"]
 
@@ -114,6 +116,9 @@ def main():
     primeira = tratada["data_abertura"].min().normalize()
     inicio_hist = primeira - pd.Timedelta(days=primeira.weekday())
     ranking = indicadores.indicadores_por_equipamento(tratada, equipamentos, inicio_hist, fim_semana)
+
+    # Histórico de manutenções: usa o mesmo ranking e o mesmo período do relatório
+    dados_historico = historico.montar(tratada, equipamentos, ranking, inicio_hist, fim_semana)
 
     backlog_lista = indicadores.lista_backlog(tratada, fim_semana)
     backlog_resumo = indicadores.backlog_por_especialidade(backlog_lista, capacidade_por_esp)
@@ -203,17 +208,22 @@ def main():
                          classificador.MINIMO_REPETICOES),
         )
 
+    def gravar_historico(caminho):
+        relatorio.gerar_historico(caminho, dados_historico, len(removidas))
+
     # 7. Gravar tudo de uma vez: se um arquivo falhar, nenhum é trocado
     def gravar_csv(tabela):
         return lambda caminho: proteger_formulas(tabela).to_csv(caminho, **limpeza.FORMATO_CSV)
 
     da_semana = [SAIDAS / f"preventivas_para_abrir_{rotulo_proxima}.csv",
                  SAIDAS / f"programacao_{rotulo_proxima}.xlsx",
-                 SAIDAS / f"relatorio_pcm_{rotulo}.xlsx"]
-    caminho_prev, caminho_prog, caminho_rel, _, _ = entregar([
+                 SAIDAS / f"relatorio_pcm_{rotulo}.xlsx",
+                 SAIDAS / f"historico_{rotulo}.xlsx"]
+    caminho_prev, caminho_prog, caminho_rel, caminho_hist, _, _ = entregar([
         (gravar_csv(prev_abrir), da_semana[0]),
         (gravar_programacao, da_semana[1]),
         (gravar_relatorio, da_semana[2]),
+        (gravar_historico, da_semana[3]),
         (gravar_csv(tratada), TRATADOS / "ordens_servico_tratadas.csv"),
         (gravar_csv(log), TRATADOS / "log_limpeza.csv"),
     ], guardar=da_semana)
@@ -246,6 +256,10 @@ def main():
         print(f"Fora da programação: {len(depois)} OS prometidas para depois desta semana (data mantida).")
     print(f"Preventivas para abrir: {len(prev_abrir)} ({caminho_prev.name}).")
     print(f"Indicadores da semana {rotulo}: {caminho_rel.name}.")
+    custo_total = dados_historico["custo_status"].iloc[-1]
+    print(f"Histórico de manutenções: {caminho_hist.name} ({custo_total['total_os']} OS, custo de material de "
+          f"R$ {relatorio.numero_br(custo_total['custo_material'], 2)}; {custo_total['custo_zero']} com custo zero e "
+          f"{custo_total['custo_vazio']} com custo vazio).")
 
     # 9. Comparação das duas versões (a conferência com o gabarito é "python -m src.conferencia")
     print("\n--- Regra simples x otimização ---")
