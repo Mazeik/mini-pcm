@@ -37,7 +37,7 @@ import numpy as np
 import pandas as pd
 import pulp
 
-from src import calendario, indicadores
+from src import calendario, indicadores, ressalvas
 from src.configuracao import (CRITICIDADE_PROVISORIA, DIAS_POR_NIVEL, FRACAO_PROGRAMAVEL, JORNADA_DIA,
                               PESO_CRITICIDADE, PESO_PRIORIDADE, PRIORIDADE_MAXIMA_POR_IDADE)
 
@@ -657,10 +657,42 @@ def paradas_para_conferir(os_, equipamentos, momento):
     return completar_colunas(paradas).assign(assunto="Parada aberta com falha nova")
 
 
-def para_decidir(candidatas, nao_programadas, avisos, paradas=None):
+def dados_para_conferir(os_, equipamentos, momento, exportacao, desde):
+    """OS com dado contraditório que mexe na programação ou nas preventivas, no formato do 'Para decidir'.
+
+    Vêm da tabela inteira, e não das candidatas: a concluída e a cancelada também mudam a lista.
+    desde: até onde uma OS antiga ainda pesa (a maior periodicidade dos planos).
+    Inclui a OS sem horas previstas que não é candidata: ela não aparece em outro lugar da lista.
+    """
+    partes = []
+    for coluna, assunto in ressalvas.PARA_DECIDIR.items():
+        linhas = os_[ressalvas.ainda_pesam(os_, coluna, desde)]
+        detalhes = [ressalvas.detalhe_da_os(linha, coluna) for linha in linhas.itertuples()]
+        partes.append(linhas.assign(assunto=assunto, detalhe=detalhes))
+
+    fora = ((os_["status"] == "Aguardando peça") | prometida_para_depois(os_, momento)
+            | ainda_no_prazo(os_, exportacao, momento))
+    partes.append(os_[os_["sem_horas_estimadas"] & fora].assign(
+        assunto="Estimar horas da OS", detalhe=SEM_ESTIMATIVA + ": soma zero no backlog"))
+
+    tabela = pd.concat(partes, ignore_index=True)
+    tabela["numero_os"] = tabela["numero_os"].astype(str)
+    criticidades = equipamentos.drop_duplicates("tag").set_index("tag")["criticidade"]
+    tabela["criticidade"] = tabela["tag"].map(criticidades).fillna(CRITICIDADE_PROVISORIA)
+    tabela["idade_dias"] = (momento - tabela["data_abertura"]).dt.days
+    # Na cancelada a prioridade pode estar vazia ou ser um texto desconhecido
+    tabela["prioridade"] = pd.to_numeric(tabela["prioridade"], errors="coerce")
+    tabela["prioridade_efetiva"] = tabela["prioridade"]
+    if "executantes" not in tabela.columns:
+        tabela["executantes"] = np.nan
+    return tabela
+
+
+def para_decidir(candidatas, nao_programadas, avisos, paradas=None, conferir=None):
     """Tudo o que a ferramenta não resolve sozinha: a agenda de decisões do programador.
 
     paradas: resultado de paradas_para_conferir (opcional).
+    conferir: resultado de dados_para_conferir (opcional).
     """
     def assunto_do_motivo(motivo):
         if motivo == SEM_ESTIMATIVA:
@@ -696,8 +728,11 @@ def para_decidir(candidatas, nao_programadas, avisos, paradas=None):
     tabela = tabela.merge(candidatas, on="numero_os")
     if paradas is not None and not paradas.empty:
         tabela = pd.concat([tabela, paradas], ignore_index=True)
+    if conferir is not None and not conferir.empty:
+        tabela = pd.concat([tabela, conferir], ignore_index=True)
 
     ordem = ["Urgente fora da semana", "Data prometida não cabe", "Parada aberta com falha nova",
+             *dict.fromkeys(ressalvas.PARA_DECIDIR.values()),
              "Estimar horas da OS", "Conferir TAG no cadastro", "Número de OS repetido", "Sem técnicos suficientes na especialidade",
              "Dividir em etapas", "Dupla em turnos diferentes", "Dupla em dias diferentes", "Data prometida ajustada",
              "Abrir preventiva no sistema", "Fica para a próxima semana"]

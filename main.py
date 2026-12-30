@@ -56,7 +56,8 @@ def ler_argumentos():
     leitor.add_argument("--programar", type=ler_semana,
                         help="qualquer dia da semana a programar, ou 'atual' para a semana da foto.")
     leitor.add_argument("--mesmo-assim", action="store_true",
-                        help="segue mesmo com dados suspeitos (exportação velha, OS que sumiram, TAG fora do cadastro)")
+                        help="segue mesmo com dados suspeitos (exportação velha, OS que sumiram, "
+                             "TAG fora do cadastro, muitas OS com dados contraditórios)")
     return leitor.parse_args()
 
 
@@ -110,7 +111,17 @@ def main():
     }
 
     # Campos vazios ou contraditórios que mexem nos indicadores: vão para o Resumo e o terminal
-    avisos_dados = ressalvas.textos(tratada, inicio_semana, fim_semana, fim_semana - 12 * indicadores.UMA_SEMANA)
+    # Uma preventiva antiga ainda pesa enquanto couber na maior periodicidade dos planos
+    pesa_desde = min(pd.Timestamp(exportacao).normalize() - pd.Timedelta(days=plano["periodicidade_dias"].max()),
+                     fim_semana - 12 * indicadores.UMA_SEMANA)
+    avisos_dados = ressalvas.textos(tratada, inicio_semana, fim_semana, fim_semana - 12 * indicadores.UMA_SEMANA,
+                                    pesa_desde)
+    observacoes = ressalvas.observacoes(tratada, fim_semana)
+    if "backlog_semanas" in observacoes:
+        avisos_dados.append(f"Backlog. {observacoes['backlog_semanas']}.")
+    exportacao_curta = preventivas.conferir_cobertura(plano, tratada, exportacao)
+    if exportacao_curta:
+        avisos_dados.append(exportacao_curta["texto"])
 
     # Histórico completo: da segunda-feira da primeira OS até o fim da última semana
     primeira = tratada["data_abertura"].min().normalize()
@@ -135,7 +146,8 @@ def main():
     depois = tratada[programacao.prometida_para_depois(tratada, inicio_programada)]
     prev_lista = preventivas.lista_da_semana(plano, tratada, inicio_programada,
                                              planos_no_prazo=set(no_prazo["id_plano"].dropna()),
-                                             planos_depois=set(depois["id_plano"].dropna()))
+                                             planos_depois=set(depois["id_plano"].dropna()),
+                                             planos_sem_cobertura=exportacao_curta["planos"] if exportacao_curta else ())
     prev_horas = preventivas.horas_por_especialidade(prev_lista, capacidade_por_esp)
     prev_abrir = preventivas.os_para_abrir(prev_lista, inicio_programada)
     rotulo_proxima = indicadores.rotulo_semana(inicio_programada)
@@ -165,7 +177,8 @@ def main():
     por_dia = programacao.distribuir_por_dia(detalhe, capacidade_tec, inicio_programada, jornada)
     avisos = programacao.avisos_de_data(por_dia, candidatas, capacidade_tec)
     paradas = programacao.paradas_para_conferir(tratada, equipamentos, inicio_programada)
-    decisoes = programacao.para_decidir(candidatas, nao_programadas, avisos, paradas)
+    conferir = programacao.dados_para_conferir(tratada, equipamentos, inicio_programada, exportacao, pesa_desde)
+    decisoes = programacao.para_decidir(candidatas, nao_programadas, avisos, paradas, conferir)
     sem_executantes = int(candidatas["sem_executantes"].sum())
     outros = pd.DataFrame([
         {"assunto": "Analisar falha repetida", "quantidade": repetidas,
@@ -177,6 +190,19 @@ def main():
         aviso = {"assunto": "Informar executantes da OS", "quantidade": sem_executantes,
                  "onde_ver": "coluna 'executantes' vazia ou ausente: contadas como 1 técnico, nenhuma dupla"}
         outros = pd.concat([outros, pd.DataFrame([aviso])], ignore_index=True)
+    # Problemas da exportação inteira, e não de uma OS
+    da_exportacao = []
+    if exportacao_curta:
+        da_exportacao.append({"assunto": "Conferir preventivas sem histórico", "quantidade": exportacao_curta["sem_execucao"],
+                              "onde_ver": f"relatorio_pcm_{rotulo}.xlsx, aba Preventivas: a exportação tem só "
+                                          f"{exportacao_curta['dias']} dias"})
+    sem_hora = int(tratada["falha_sem_hora"].sum())
+    if sem_hora:
+        da_exportacao.append({"assunto": "Exportar as datas com hora", "quantidade": sem_hora,
+                              "onde_ver": f"relatorio_pcm_{rotulo}.xlsx, aba Qualidade (histórico): falhas sem hora, "
+                                          "MTTR menor que o real"})
+    if da_exportacao:
+        outros = pd.concat([pd.DataFrame(da_exportacao), outros], ignore_index=True)
     comparacao_prog = programacao.comparar_versoes(candidatas, resultados)
 
     def gravar_programacao(caminho):
@@ -190,7 +216,9 @@ def main():
             caminho,
             semana={"rotulo": rotulo, "inicio": inicio_semana, "fim": fim_semana,
                     "programada": inicio_programada,
-                    "ressalvas": falhas_ressalva, "avisos_dados": avisos_dados},
+                    "ressalvas": falhas_ressalva, "avisos_dados": avisos_dados,
+                    "observacoes": observacoes,
+                    "aviso_preventivas": exportacao_curta["texto"] if exportacao_curta else ""},
             serie=serie,
             periodo_12=periodo_12,
             ranking=ranking,

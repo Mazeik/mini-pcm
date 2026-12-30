@@ -256,6 +256,10 @@ def aba_resumo(writer, semana, serie, periodo_12):
     })
     escrever_tabela(writer, aba, quadro, linha=5, titulo="Indicadores")
     ws = writer.sheets[aba]
+    # Ao lado do indicador que o dado ruim distorce (nada, se estiver tudo certo)
+    for i, (chave, _, _) in enumerate(INDICADORES_RESUMO):
+        if chave in semana.get("observacoes", {}):
+            ws.cell(row=6 + i, column=4, value=semana["observacoes"][chave]).font = Font(italic=True, color="595959")
     # Cada linha do quadro tem o seu formato (a média de falhas ganha uma casa decimal)
     for i, (_, _, formato) in enumerate(INDICADORES_RESUMO):
         ws.cell(row=6 + i, column=2).number_format = formato
@@ -347,13 +351,15 @@ def aba_backlog(writer, resumo, lista, momento):
                              formatos_extra={**horas, "Backlog (semanas)": "0.00"})
     ws = writer.sheets[aba]
     escrever_titulo(ws, 1, "Backlog", tamanho=14)
+    sem_horas = (~(lista["horas_estimadas"] > 0)).sum()
+    aviso = f" ATENÇÃO: {sem_horas} OS sem horas previstas somam zero, e o backlog real é maior." if sem_horas else ""
     escrever_nota(ws, 2, f"OS em aberto em {momento:%d/%m/%Y %H:%M}: {len(lista)} OS, "
-                         f"{lista['horas_estimadas'].sum():,.1f} h estimadas.")
+                         f"{lista['horas_estimadas'].sum():,.1f} h estimadas.{aviso}")
     escrever_tabela(writer, aba, lista, linha=ultima + 4, titulo="OS em aberto (prioridade e idade)")
     ajustar_larguras(ws)
 
 
-def aba_preventivas(writer, horas, lista, referencia):
+def aba_preventivas(writer, horas, lista, referencia, aviso=""):
     aba = "Preventivas"
     ultima = escrever_tabela(writer, aba, horas, linha=4,
                              titulo="Horas de preventiva da semana x capacidade da equipe")
@@ -363,7 +369,8 @@ def aba_preventivas(writer, horas, lista, referencia):
     atrasadas = (lista["situacao"] == "Atrasada").sum()
     vencendo = (lista["situacao"] == "Vencendo").sum()
     escrever_nota(ws, 2, f"Semana de {referencia:%d/%m/%Y} a {fim:%d/%m/%Y}: {atrasadas} atrasadas e "
-                         f"{vencendo} vencendo. A capacidade é dividida com corretivas e melhorias.")
+                         f"{vencendo} vencendo. A capacidade é dividida com corretivas e melhorias."
+                         + (f" ATENÇÃO. {aviso}" if aviso else ""))
     escrever_tabela(writer, aba, lista, linha=ultima + 4,
                     titulo="Planos atrasados e vencendo (vencimento = última execução + periodicidade)")
     ajustar_larguras(ws)
@@ -502,7 +509,8 @@ def gerar_relatorio(caminho, semana, serie, periodo_12, ranking, periodo, backlo
         tabela, sem_componente, dias, minimo = mais_quebra
         aba_o_que_mais_quebra(writer, tabela, sem_componente, semana["fim"], dias, minimo)
         aba_backlog(writer, backlog_resumo, backlog_lista, semana["fim"])
-        aba_preventivas(writer, preventivas_horas, preventivas_lista, semana["programada"])
+        aba_preventivas(writer, preventivas_horas, preventivas_lista, semana["programada"],
+                         semana.get("aviso_preventivas", ""))
         aba_qualidade(writer, problemas, problemas_semana)
         aba_log(writer, log, diagnostico, totais)
 

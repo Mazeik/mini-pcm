@@ -18,6 +18,8 @@ As revisões das paradas 1 e 2 (21/12/2026) não têm linha própria: o que elas
 
 ## Bloqueios em aberto
 
+> **Situação em 30/12/2026:** o passo 1 ("avisar dados ruins na programação e nas preventivas") faz a rotina avisar os casos abaixo no Resumo e em "Para decidir". O dado continua sem correção, então o número errado também continua, agora com aviso. Eles só saem desta lista depois da verificação independente. As provas abaixo são de antes do passo 1.
+
 Enquanto existirem, **nada de indicador ou lista de preventivas com dados reais**. Decisão do John em 30/12/2026: juntar o PR 2 mesmo reprovado, porque ele resolve os 9 erros anteriores sem piorar nada, e tratar estes três na conciliação por indicador, depois de medir uma exportação real.
 
 Prova: os dados de exemplo, alterados só nas preventivas da semana de 07/12/2026, com `python main.py --foto 2026-12-14`. Nenhum caso gerou aviso.
@@ -40,3 +42,12 @@ Decisão do John: registrar agora e corrigir depois de medir uma exportação re
 | Datas sem hora (as quatro colunas de data só com o dia) | MTTR de 4,9 h na semana; disponibilidade de 99,5% | 1,0 h; 99,9% | O Resumo avisa "Tempo parado passa do fim da OS", mas diz que o MTTR pode **aumentar**; ele cai, porque a parada passa a começar à meia-noite, com a planta fechada |
 | Exportação só com as OS abertas desde 14/09/2026, na primeira execução | 2 preventivas para abrir; backlog de 2,06 semanas | 9 para abrir; 1,57 semana | Nenhum. Se já houve uma execução com a base completa, a trava de OS sumidas para a rotina |
 | 16 das 96 OS em aberto sem horas estimadas (sorteio com semente 1) | backlog de 2,06 semanas; 65 OS programadas | 1,78 semana; 55 OS | "Estimar horas da OS" em "Para decidir" e na aba Qualidade; nada no Resumo, ao lado do backlog |
+
+### Achados do passo 1 que ficaram fora do escopo
+
+Reproduzidos em 30/12/2026, com os dados de exemplo e `python main.py --foto 2026-12-14`. Os dois ainda passam **sem aviso**.
+
+| Caso | Resultado certo | Resultado obtido |
+|---|---|---|
+| Ano da abertura errado, mas dentro do limite de 10 anos (uma preventiva aberta em 2017) | MTBF da B-101 no histórico: 763,9 h | 3.474,1 h |
+| Código de outro plano, que existe (6 preventivas da semana de 07/12 gravadas com o código PP-001, de outro equipamento) | 2 preventivas para abrir | 4 para abrir |

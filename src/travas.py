@@ -3,7 +3,7 @@ Travas de entrada (guardrails): param a rotina antes de um dado errado virar rel
 
 Há dois tipos:
   - valor IMPOSSÍVEL (horas negativas, data no futuro, técnico sem horas): sempre para;
-  - dado SUSPEITO (exportação velha, OS que sumiram, TAGs fora do cadastro): também para,
+  - dado SUSPEITO (exportação velha, OS que sumiram, TAGs fora do cadastro, contradições): também para,
     mas o programador pode liberar com --mesmo-assim, depois de conferir.
 
 Nada é corrigido aqui: a correção é no sistema de origem. Os limites ficam em src/configuracao.py.
@@ -12,6 +12,7 @@ Nada é corrigido aqui: a correção é no sistema de origem. Os limites ficam e
 import pandas as pd
 
 from src import configuracao as cfg
+from src import ressalvas
 from src.limpeza import chave_do_plano, parar
 
 COLUNAS_SEM_NEGATIVO = ["horas_estimadas", "horas_reais", "tempo_parado_h", "custo_material", "executantes"]
@@ -157,6 +158,28 @@ def suspeita_de_planos(tratada, exportacao):
             f"({len(fora) / len(recentes):.0%}). Exemplos: OS {', '.join(fora['numero_os'].head(5).astype(str))}."]
 
 
+def suspeita_de_contradicoes(tratada, exportacao):
+    """OS recentes com status, tipo ou data que não pode ser (critérios 1 a 3 de 30/12/2026).
+
+    Poucas viram aviso; muitas mostram que a exportação ou a conversão de valores está errada.
+    A mesma OS com dois problemas conta uma vez.
+    """
+    if not set(ressalvas.PARA_DECIDIR) <= set(tratada.columns):
+        return []
+    inicio = pd.Timestamp(exportacao) - pd.Timedelta(weeks=cfg.SEMANAS_CONFERIR_TAG)
+    datas = ressalvas.quando(tratada)   # com a abertura impossível, vale outra data da OS
+    recentes = tratada[datas.isna() | (datas >= inicio)]
+    marcas = recentes[list(ressalvas.PARA_DECIDIR)]
+    ruins = recentes[marcas.any(axis=1)]
+    if recentes.empty or len(ruins) / len(recentes) <= cfg.LIMITE_CONTRADICOES:
+        return []
+    casos = "; ".join(f"{ressalvas.RESSALVAS[coluna][0]}: {marcas[coluna].sum()}"
+                      for coluna in marcas.columns if marcas[coluna].any())
+    return [f"Dados contraditórios? {len(ruins)} das {len(recentes)} OS das últimas {cfg.SEMANAS_CONFERIR_TAG} semanas "
+            f"({len(ruins) / len(recentes):.1%}) têm status, tipo ou data que não pode ser. {casos}. "
+            f"Exemplos: OS {', '.join(ruins['numero_os'].head(5).astype(str))}."]
+
+
 def ler_numeros_anteriores(caminho):
     """Números de OS da última execução (o arquivo tratado). Lista vazia na primeira vez."""
     if not caminho.exists():
@@ -169,7 +192,8 @@ def conferir_suspeitas(tratada, exportacao, numeros_anteriores, liberar=False):
     suspeitas = (suspeita_de_exportacao_velha(tratada, exportacao)
                  + suspeita_de_os_sumidas(tratada, numeros_anteriores)
                  + suspeita_de_cadastro(tratada, exportacao)
-                 + suspeita_de_planos(tratada, exportacao))
+                 + suspeita_de_planos(tratada, exportacao)
+                 + suspeita_de_contradicoes(tratada, exportacao))
     if suspeitas and not liberar:
         parar("os dados parecem errados. Nada foi gravado. "
               "Se você conferiu e está certo, rode de novo com --mesmo-assim.", suspeitas)

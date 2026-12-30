@@ -19,6 +19,13 @@ STATUS_ABERTOS = ["Aberta", "Programada", "Em execução", "Aguardando peça"]
 # Observação do plano que pode já ter sido executado
 SEM_DATA_FIM = "Conferir antes de abrir: concluída sem data de fim"
 
+# Observação do plano com periodicidade maior que o período exportado
+SEM_COBERTURA = "Conferir antes de abrir: a exportação não cobre a periodicidade"
+
+# Parte mais antiga das OS concluídas que não prova que o histórico foi exportado: uma data
+# digitada errada ou uma OS solta de anos atrás esconderia a exportação curta
+FRACAO_ANTIGA_IGNORADA = 0.01
+
 # Ordem em que as situações aparecem na lista
 ORDEM_SITUACAO = {"Sem execução registrada": 0, "Atrasada": 1, "Vencendo": 2}
 
@@ -59,6 +66,32 @@ def os_aberta_por_plano(os_):
     return abertas.groupby("id_plano")["numero_os"].min()
 
 
+def conferir_cobertura(plano, os_, exportacao):
+    """Planos cuja última execução pode estar fora da exportação, ou None se ela cobre todos.
+
+    Uma exportação só dos últimos 3 meses não mostra a preventiva semestral feita há 5: o plano
+    aparece "sem execução registrada", e a rotina manda abrir de novo o que já foi feito.
+    A cobertura é contada pelas OS concluídas: OS antiga ainda em aberto não prova nada.
+    """
+    fins = os_.loc[os_["status"] == "Concluída", "data_fim"].dropna()
+    dia = pd.Timestamp(exportacao).normalize()
+    if fins.empty:
+        dias, desde = 0, "nenhuma OS concluída com data de fim"
+    else:
+        primeira = fins.quantile(FRACAO_ANTIGA_IGNORADA, interpolation="higher").normalize()
+        dias, desde = (dia - primeira).days, f"99% das OS concluídas são de {primeira:%d/%m/%Y} em diante ({(dia - primeira).days} dias)"
+    maiores = plano[plano["periodicidade_dias"] > dias]
+    if maiores.empty:
+        return None
+    sem_execucao = maiores[~maiores["id_plano"].isin(ultima_execucao_por_plano(os_).index)]
+    maior = int(maiores["periodicidade_dias"].max())
+    texto = (f"Exportação curta: {desde}, e {len(maiores)} planos têm periodicidade maior, de até {maior} dias. "
+             f"{len(sem_execucao)} deles aparecem sem execução e podem já ter sido feitos: conferir antes de abrir. "
+             "OS em aberto mais antigas também podem faltar no backlog.")
+    return {"dias": dias, "maior": maior, "planos": list(maiores["id_plano"]),
+            "sem_execucao": len(sem_execucao), "texto": texto}
+
+
 def calcular_vencimentos(plano, os_):
     """Uma linha por plano: última execução e próximo vencimento."""
     tabela = plano.copy()
@@ -82,12 +115,14 @@ def classificar(vencimento, referencia, horizonte_dias=7):
     return "Em dia"
 
 
-def lista_da_semana(plano, os_, referencia, horizonte_dias=7, planos_no_prazo=(), planos_depois=()):
+def lista_da_semana(plano, os_, referencia, horizonte_dias=7, planos_no_prazo=(), planos_depois=(),
+                    planos_sem_cobertura=()):
     """Preventivas atrasadas e vencendo na semana que começa em 'referencia'.
 
     planos_no_prazo: planos cuja OS aberta está prometida para antes dessa semana e
     ainda não venceu (exportação no meio da semana); ganham uma observação.
     planos_depois: planos cuja OS aberta está prometida para depois dessa semana.
+    planos_sem_cobertura: planos com periodicidade maior que o período exportado (conferir_cobertura).
     """
     tabela = calcular_vencimentos(plano, os_)
     tabela["situacao"] = tabela["vencimento"].map(lambda v: classificar(v, referencia, horizonte_dias))
@@ -104,6 +139,8 @@ def lista_da_semana(plano, os_, referencia, horizonte_dias=7, planos_no_prazo=()
     lista["observacao"] = np.where(lista["id_plano"].isin(planos_no_prazo),
                                    "OS prometida para antes desta semana: ainda no prazo", "")
     lista.loc[lista["id_plano"].isin(planos_depois), "observacao"] = "OS prometida para depois desta semana"
+    sem_historico = lista["id_plano"].isin(planos_sem_cobertura) & (lista["situacao"] == "Sem execução registrada")
+    lista.loc[sem_historico, "observacao"] = SEM_COBERTURA
     # Pode já ter sido feita: avisa, e os_para_abrir não cria outra OS
     sem_fim = lista["id_plano"].map(os_sem_data_fim_por_plano(os_, ultima_execucao_por_plano(os_)))
     lista.loc[sem_fim.notna(), "observacao"] = SEM_DATA_FIM + " (OS " + sem_fim.dropna().astype(str) + ")"

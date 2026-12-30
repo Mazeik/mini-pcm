@@ -53,3 +53,9 @@ LIMITE_OS_SUMIDAS = 0.05      # fração das OS da última execução que pode s
 SEMANAS_CONFERIR_TAG = 12     # só as OS recentes contam na conferência de TAG
 LIMITE_TAG_DESCONHECIDA = 0.05
 LIMITE_PLANO_DESCONHECIDO = 0.05   # preventivas recentes sem plano reconhecido
+LIMITE_CONTRADICOES = 0.05         # OS recentes com status, tipo ou data que não pode ser
+
+# --- Datas impossíveis (src/ressalvas.py), contadas a partir do dia da exportação ---
+# Limites sugeridos, sem dado real por trás: ajustar depois de medir uma exportação
+ANOS_PROGRAMADA_MAXIMO = 1    # data programada mais à frente que isso é aviso
+ANOS_ABERTURA_MAXIMO = 10     # abertura mais antiga que isso é aviso (aumente se o histórico for maior)
