@@ -19,7 +19,7 @@ As revisões das paradas 1 e 2 (21/12/2026) não têm linha própria: o que elas
 
 ## Bloqueios em aberto
 
-Situação em 30/12/2026, depois da verificação independente do passo 1 (PR 4, "avisar dados ruins na programação e nas preventivas"). A rotina avisa, mas não corrige o dado: o número continua errado até a correção na origem.
+Situação em 30/12/2026, com o passo 2 (planta 24 h) implementado. Os quatro primeiros casos passaram pela verificação independente do passo 1 (PR 4); os dois últimos ganharam aviso no passo 2 e **ainda esperam a verificação**. A rotina avisa, mas não corrige o dado: o número continua errado até a correção na origem.
 
 | Caso | Situação | O que falta |
 |---|---|---|
@@ -27,12 +27,12 @@ Situação em 30/12/2026, depois da verificação independente do passo 1 (PR 4,
 | Tipo que contradiz o código do plano | Resolvido com aviso | — |
 | Data de abertura ou programada impossível | Resolvido com aviso | — |
 | OS em aberto sem horas previstas | Resolvido com aviso | — |
-| Datas sem hora | **Em aberto** para planta que opera 24 h por dia, 7 dias por semana | O aviso fica desligado, e as falhas do mesmo dia no mesmo equipamento viram uma só: o MTBF da RT-401 passa de 968,3 h para 1.025,3 h (18 para 17 falhas). Na planta de 2 turnos, o aviso funciona |
-| Exportação só dos últimos meses | **Em aberto** para o backlog | Com 200 dias de exportação, os planos estão cobertos e nada é avisado, mas faltam OS em aberto antigas: o backlog cai de 2,06 para 1,73 semana. Para as preventivas, o aviso funciona |
+| Datas sem hora | Com aviso também em planta 24 h; **falta verificar** | O número continua errado: com a base antiga em planta 24 h, o MTBF da RT-401 vai de 968,3 h para 1.025,3 h (18 para 17 falhas), agora com aviso ao lado do MTBF. Uma única falha às 00:00, sem outro sinal, não é avisada |
+| Exportação só dos últimos meses | Com aviso também no backlog; **falta verificar** | Com 200 dias de exportação, o backlog cai de 2,06 para 1,73 semana, agora com aviso ao lado. O aviso é um indício: exportação de mais de 1 ano com a fila bem mais nova que o corte não avisa. Confirmar os limites (350 dias e 80%) |
 
-Os dois casos em aberto e o aviso falso abaixo ficam para o passo 2 (planta 24 h). Os dois "achados do passo 1", no fim desta página, também continuam sem aviso.
+Os dois "achados do passo 1", no fim desta página, também continuam sem aviso.
 
-**Aviso falso (erro comum):** quando só a data de fim vem sem hora, o Resumo avisa que o MTTR pode estar errado, mas ele está certo (4,9 h).
+**Aviso falso (erro comum), corrigido no passo 2:** quando só a data de fim vinha sem hora, o Resumo avisava que o MTTR podia estar errado, mas ele estava certo (4,9 h). Falta verificar.
 
 **Aviso que não para a rotina (custo conhecido):** a OS cancelada só com data de fim não conta no limite de 5%. Com 36 preventivas feitas gravadas assim, a rotina avisa, mas não para, e manda abrir 23 preventivas em vez de 2.
 

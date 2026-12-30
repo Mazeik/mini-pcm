@@ -37,13 +37,14 @@ dados brutos (CSV) -> limpeza -> indicadores -> preventivas -> programação -> 
 
 Na segunda-feira, o programador abre **um arquivo** (`programacao_AAAA-SS.xlsx`) e começa pela aba **"Para decidir"**, que reúne só o que a ferramenta não resolve: urgentes que ficaram de fora, datas prometidas que precisaram mudar, duplas sem horário comum ou em turnos diferentes, OS sem técnicos suficientes, sem horas estimadas ou com cadastro a corrigir, paradas esquecidas abertas, preventivas a abrir no sistema, OS que ficam para a próxima semana, quantas falhas repetidas pedem análise e quantos problemas de dados novos há para corrigir.
 
-- **Calendário da planta** ([src/configuracao.py](src/configuracao.py)): a planta opera de segunda a sábado, das 06h às 22h (96 h por semana). Os indicadores contam só as horas de operação. O mesmo arquivo guarda o nome da planta, os pesos, a reserva de horas e os limites.
+- **Calendário da planta** ([src/configuracao.py](src/configuracao.py)): a planta opera 24 h, todos os dias (168 h por semana). Os indicadores contam só as horas de operação, e outra planta pode ter outro horário. O mesmo arquivo guarda o nome da planta, os pesos, a reserva de horas e os limites.
 - **Limpeza** ([src/limpeza.py](src/limpeza.py)): lê CSV em UTF-8 ou ANSI (datas `AAAA-MM-DD` ou `DD/MM/AAAA`), para com mensagem clara se faltar coluna ou houver valor que não conhece (status, tipo, número ou data), padroniza TAGs e grafias (`Sim` → `S`, `CONCLUIDA` → `Concluída`), converte números digitados com ponto, remove duplicadas, corrige datas trocadas e **marca** (sem excluir) horas absurdas, horas vazias, OS concluídas sem data de fim e descrições sem informação. Cada regra fica registrada num log.
-- **Ressalvas** ([src/ressalvas.py](src/ressalvas.py)): campo vazio, zero ou contraditório que muda um indicador (tempo parado sem parada, OS em aberto com data de fim, preventiva sem plano) é marcado, sem ser corrigido, e aparece no Resumo e no terminal com a quantidade. OS cancelada com serviço feito, tipo que contradiz o código do plano e data impossível também vão, OS a OS, para "Para decidir". OS em aberto sem horas previstas aparece ao lado do backlog; exportação curta e datas sem hora também geram aviso. Só pega os casos listados no arquivo.
+- **Ressalvas** ([src/ressalvas.py](src/ressalvas.py)): campo vazio, zero ou contraditório que muda um indicador (tempo parado sem parada, OS em aberto com data de fim, preventiva sem plano) é marcado, sem ser corrigido, e aparece no Resumo e no terminal com a quantidade. OS cancelada com serviço feito, tipo que contradiz o código do plano e data impossível também vão, OS a OS, para "Para decidir". OS em aberto sem horas previstas aparece ao lado do backlog; exportação curta (também para o backlog) e datas sem hora (também em planta 24 h) geram aviso. Só pega os casos listados no arquivo.
 - **Travas de entrada** ([src/travas.py](src/travas.py)): antes de gravar qualquer arquivo, a rotina **para** se houver valor impossível (horas negativas, data depois da exportação, técnico sem horas ou com mais de 60 h, plano sem periodicidade) ou dado suspeito (exportação velha, OS que sumiram desde a última execução, TAGs fora do cadastro, preventivas sem plano, mais de 5% das OS recentes com status, tipo ou data contraditória, sem contar o que pode ser rotina normal). Só o dado suspeito pode ser liberado, com `--mesmo-assim`.
 - **Indicadores** ([src/indicadores.py](src/indicadores.py)): uma função por indicador, testada com exemplos calculados à mão ([tests/](tests/)).
 - **Preventivas** ([src/preventivas.py](src/preventivas.py)): cruza o plano de preventiva com a última execução de cada plano e lista o que está atrasado e o que vence na próxima semana, com as horas por especialidade. Gera um CSV pronto para virar OS, sem duplicar OS que já estão abertas.
 - **Programação semanal** ([src/programacao.py](src/programacao.py)): põe primeiro as OS já prometidas, no dia prometido, e preenche o resto das horas com uma otimização (`pulp`) que garante antes as emergências. Uma regra simples roda junto, só para comparação.
+- **Escala dos técnicos** ([src/escala.py](src/escala.py)): `dados/brutos/escala.csv` diz as horas de cada técnico em cada dia, e a programação só usa cada um nos dias e nas horas dele, inclusive à noite e no domingo. A dupla trabalha nos dias e no turno em comum. Escala com técnico desconhecido, horas inválidas ou dia repetido para a rotina; dia que falta vira folga, com aviso. Sem o arquivo, vale uma jornada igual para todos, com aviso. Como preencher: [docs/planta-24h.md](docs/planta-24h.md).
 - **Classificador de texto** ([src/classificador.py](src/classificador.py)): transforma a descrição livre de cada corretiva em componente + problema + ação, por regras (abreviações, sinônimos e erros de digitação), e lista as falhas repetidas.
 - **Relatório** ([src/relatorio.py](src/relatorio.py)): Excel com 8 abas (Resumo, Equipamentos, O que mais quebra, Backlog, Preventivas, Qualidade dos dados da semana, Qualidade histórico e Log), com gráficos de tendência e ranking.
 - **Histórico de manutenções** ([src/historico.py](src/historico.py)): Excel separado com a ficha de cada equipamento (falhas, horas paradas, MTBF, MTTR, custo de material e principal causa), a linha do tempo de todas as OS, com filtro por TAG, e as causas e os custos em ordem. Usa os mesmos números do relatório e para se o total de OS, de custo ou de horas não fechar com a base.
@@ -58,103 +59,104 @@ Relatório da semana 2026-50 ([saidas/relatorio_pcm_2026-50.xlsx](saidas/relator
 
 | Indicador | Semana 2026-50 | Últimas 12 semanas |
 |---|---:|---:|
-| Falhas | 3 | 3,8 por semana |
-| MTBF da planta (h) | 923 | 738 |
-| MTTR da planta (h) | 4,9 | 4,2 |
-| Disponibilidade | 99,5% | 99,4% |
-| Backlog (semanas) | 2,06 | 2,02 |
-| % preventiva | 36,8% | 20,7% |
-| Aderência à preventiva | 88,9% | 86,3% |
-| Cumprimento da programação | 88,7% | 84,1% |
+| Falhas | 2 | 2,3 por semana |
+| MTBF da planta (h) | 2.433 | 2.084 |
+| MTTR da planta (h) | 2,9 | 3,7 |
+| Disponibilidade | 99,9% | 99,8% |
+| Backlog (semanas) | 1,78 | 2,12 |
+| % preventiva | 39,8% | 22,1% |
+| Aderência à preventiva | 91,4% | 86,4% |
+| Cumprimento da programação | 88,0% | 82,4% |
 
-A coluna das 12 semanas **soma** falhas, horas e OS do período inteiro. A média de 12 MTBFs semanais engana: uma semana com 1 falha dá um MTBF enorme, e a semana sem falha some da média (na versão anterior, isso inflava o MTBF de 12 semanas em 27%). Numa semana só há 1 a 6 falhas, então o MTBF semanal oscila muito; para tendência, vale a coluna das 12 semanas.
+Estes números são da planta 24 h. Os da versão com 2 turnos, e o que explica cada mudança, estão em [docs/planta-24h.md](docs/planta-24h.md).
+
+A coluna das 12 semanas **soma** falhas, horas e OS do período inteiro. A média de 12 MTBFs semanais engana: uma semana com 1 falha dá um MTBF enorme, e a semana sem falha some da média (numa versão antiga, isso inflava o MTBF de 12 semanas em 27%). Numa semana só há 0 a 6 falhas, então o MTBF semanal oscila muito; para tendência, vale a coluna das 12 semanas.
 
 ![Aderência, cumprimento e % preventiva](docs/img/aderencia_cumprimento.png)
 
 ![Ranking de horas paradas](docs/img/ranking_horas_paradas.png)
 
-**O que os números mostram:** com os parâmetros escolhidos no gerador, a planta sai reativa: só 21% das horas das últimas 12 semanas foram para preventiva, e as envasadoras (EV-401 a EV-403) lideram o tempo parado. Isso não é uma descoberta sobre uma planta real; é o tipo de leitura que o relatório entrega ao programador.
+**O que os números mostram:** com os parâmetros escolhidos no gerador, a planta sai reativa: só 22% das horas das últimas 12 semanas foram para preventiva, e as envasadoras (EV-401 a EV-403) lideram o tempo parado. Isso não é uma descoberta sobre uma planta real; é o tipo de leitura que o relatório entrega ao programador.
 
 ### O que as conferências provam (e o que não provam)
 
 O gerador guarda num gabarito os parâmetros que usou. Isso permite duas conferências diferentes do MTBF:
 
-1. **Contra o MTBF realizado do gerador** (mesma fórmula, aplicada aos dados antes dos defeitos): a diferença é de no máximo 0,01% no MTBF e 0,14% no MTTR. Isso prova que **a limpeza não distorce os dados**. Não prova que o método acerta, porque é a mesma conta dos dois lados.
+1. **Contra o MTBF realizado do gerador** (mesma fórmula, aplicada aos dados antes dos defeitos): a diferença é de no máximo 0,01% no MTBF e 0,17% no MTTR. Isso prova que **a limpeza não distorce os dados**. Não prova que o método acerta, porque é a mesma conta dos dois lados.
 2. **Contra o parâmetro verdadeiro do sorteio**: mostra quanto erra uma estimativa de MTBF feita com poucas falhas, mesmo com a conta certa.
 
 | Tipo | Falhas em 2 anos | MTBF calculado (h) | MTBF verdadeiro (h) | Diferença |
 |---|---:|---:|---:|---:|
-| envasadora | 78 | 380 | 400 | −5% |
-| bomba | 52 | 764 | 629 | +21% |
-| esteira | 34 | 878 | 857 | +2% |
-| misturador | 33 | 1.204 | 1.143 | +5% |
-| rotuladora | 18 | 552 | 514 | +7% |
-| compressor | 16 | 1.243 | 857 | +45% |
-| tanque | 15 | 3.989 | 5.006 | −20% |
-| caldeira | 10 | 993 | 1.714 | −42% |
-| paletizadora | 9 | 1.106 | 686 | +61% |
-| empilhadeira | 8 | 1.245 | 1.143 | +9% |
-| torre de resfriamento | 8 | 1.242 | 2.286 | −46% |
-| trocador de calor | 8 | 2.490 | 2.286 | +9% |
+| envasadora | 74 | 703 | 700 | 0% |
+| bomba | 61 | 1.140 | 1.100 | +4% |
+| esteira | 39 | 1.342 | 1.500 | −11% |
+| misturador | 32 | 2.176 | 2.000 | +9% |
+| rotuladora | 27 | 645 | 900 | −28% |
+| compressor | 22 | 1.580 | 1.500 | +5% |
+| tanque | 14 | 7.479 | 8.760 | −15% |
+| empilhadeira | 11 | 1.585 | 2.000 | −21% |
+| trocador de calor | 10 | 3.485 | 4.000 | −13% |
+| paletizadora | 9 | 1.938 | 1.200 | +62% |
+| caldeira | 6 | 2.903 | 3.000 | −3% |
+| torre de resfriamento | 6 | 2.906 | 4.000 | −27% |
 
-**Lição:** com menos de 10 falhas, o MTBF pode errar mais de 40%, e mesmo com 10 a 20 falhas o erro de ±40% ainda é normal (num processo de falhas aleatórias, o erro típico é de cerca de 1 ÷ √falhas). Por isso, a aba Equipamentos mostra a coluna **"Base do MTBF"**, com "poucas falhas" quando há menos de 10.
+**Lição:** com menos de 10 falhas, o MTBF pode errar mais de 60%, e mesmo com 10 a 30 falhas um erro de 20% a 30% é normal (num processo de falhas aleatórias, o erro típico é de cerca de 1 ÷ √falhas). Por isso, a aba Equipamentos mostra a coluna **"Base do MTBF"**, com "poucas falhas" quando há menos de 10.
 
 **Limpeza.** A limpeza encontrou exatamente os defeitos inseridos de propósito:
 
 | Defeito inserido | Inseridos | Encontrados |
 |---|---:|---:|
 | OS duplicadas | 54 | 54 removidas |
-| TAG fora do padrão | 270 OS | 271 linhas corrigidas (uma das OS também foi duplicada; a cópia é corrigida antes de ser removida) |
+| TAG fora do padrão | 270 OS | 274 linhas corrigidas (quatro das OS também foram duplicadas; a cópia é corrigida antes de ser removida) |
 | Data de fim antes do início | 26 | 26 corrigidas |
 | Horas reais absurdas | 15 | 15 marcadas |
 | OS concluída sem horas | 104 | 104 marcadas |
-| Descrição sem informação | 156 | 156 marcadas |
+| Descrição sem informação | 157 | 157 marcadas |
 
-Total conferido: 5.462 linhas na entrada = 5.408 na saída + 54 duplicadas removidas.
+Total conferido: 5.464 linhas na entrada = 5.410 na saída + 54 duplicadas removidas.
 
 Esses 100% são um **teste de regressão**: as regras foram escritas para os defeitos que o próprio gerador insere (o limite de 5 × as horas estimadas, por exemplo, foi calibrado no erro de vírgula esquecida, que multiplica por 100). Para medir se a limpeza generaliza, [tests/test_limpeza_variantes_novas.py](tests/test_limpeza_variantes_novas.py) tem 9 erros que o gerador **não** produz (`B 101`, `B_101`, `b.101`, `B–101`, `TQ - 103`, horas digitadas com ponto, "executado ok", "serviço realizado", "N/A"). **Antes do ajuste, a limpeza acertou 1 de 9.** Depois do ajuste, 9 de 9; esse segundo número não é teste, porque as regras foram ajustadas para esses casos.
 
-**Preventivas da semana 2026-51** (aba Preventivas e [saidas/preventivas_para_abrir_2026-51.csv](saidas/preventivas_para_abrir_2026-51.csv)): 7 planos atrasados (o mais antigo com 23 dias) e 24 vencendo, somando 45 h de preventiva (34 h de mecânica, 6 h de lubrificação e 5 h de instrumentação). 29 desses planos já têm OS aberta; só 2 viram OS novas.
+**Preventivas da semana 2026-51** (aba Preventivas e [saidas/preventivas_para_abrir_2026-51.csv](saidas/preventivas_para_abrir_2026-51.csv)): 3 planos atrasados (o mais antigo com 9 dias) e 24 vencendo, somando 36 h de preventiva (30 h de mecânica e 6 h de lubrificação). 25 desses planos já têm OS aberta; só 2 viram OS novas.
 
 ### Programação semanal: o que chega pronto e o que fica para o programador
 
-Semana 2026-51 ([saidas/programacao_2026-51.xlsx](saidas/programacao_2026-51.xlsx)): 85 OS candidatas para 10 técnicos com 35,2 h programáveis cada (80% de 44 h). Não cabe tudo, então alguém precisa escolher. **Antes, essa escolha e o encaixe de cada OS por técnico e por dia eram feitos à mão pelo programador; agora a semana chega montada e conferida contra as restrições** (especialidade, horas do técnico, número de executantes, OS aguardando peça) a cada execução.
+Semana 2026-51 ([saidas/programacao_2026-51.xlsx](saidas/programacao_2026-51.xlsx)): 78 OS candidatas para 10 técnicos em escala 12 x 36, com 38,4 h ou 28,8 h programáveis cada (80% de 4 ou de 3 turnos de 12 h). Não cabe tudo, então alguém precisa escolher. **Antes, essa escolha e o encaixe de cada OS por técnico e por dia eram feitos à mão pelo programador; agora a semana chega montada e conferida contra as restrições** (especialidade, horas e folgas do técnico, número de executantes, OS aguardando peça) a cada execução.
 
-**As datas que ele já prometeu são mantidas.** As 45 OS com status "Programada" entram primeiro, no dia combinado, antes de qualquer outra. 13 delas precisaram de ajuste, e cada ajuste vai para a aba "Para decidir" com o motivo: 7 tinham data que já passou e foram para a segunda-feira; 6 começam depois do dia prometido porque ele já estava cheio.
+**As datas que ele já prometeu são mantidas.** As 46 OS com status "Programada" entram primeiro, no dia combinado, antes de qualquer outra. 15 delas precisaram de ajuste, e cada ajuste vai para a aba "Para decidir" com o motivo: 5 tinham data que já passou e foram para a segunda-feira; 8 estavam prometidas para um dia de folga da especialidade (o histórico foi gerado sem conhecer a escala); 2 começam depois porque o dia já estava cheio.
 
 **OS de dupla.** O homem-hora (HH) da OS é dividido entre os executantes: uma melhoria de 46 HH feita por 2 técnicos ocupa 23 h de cada um, nos **mesmos dias** e, sempre que a especialidade permite, no **mesmo turno**. Antes, ela ia inteira para um técnico só e voltava como "dividir em etapas", o que era a recomendação errada.
 
-**Envelhecimento.** A cada 4 semanas na fila, a OS sobe um nível de prioridade, até no máximo P2 (P1 continua sendo só emergência). Sem isso, uma OS de prioridade 4 nunca ganhava de outra: uma melhoria aberta havia 277 dias aparecia em "Fica para a próxima semana" toda semana. O envelhecimento não garante a vaga: nesta semana, duas melhorias elétricas de cerca de 46 HH, abertas há mais de 200 dias, já valem como P2 e mesmo assim ficam de fora, porque os dois eletricistas do 1º turno estão com mais de 93% das horas tomadas e o único do 2º turno não pode formar dupla com eles. Aí a decisão é do programador.
+**Envelhecimento.** A cada 4 semanas na fila, a OS sobe um nível de prioridade, até no máximo P2 (P1 continua sendo só emergência). Sem isso, uma OS de prioridade 4 nunca ganhava de outra: uma melhoria aberta havia 277 dias aparecia em "Fica para a próxima semana" toda semana. O envelhecimento não garante a vaga: nesta semana, duas melhorias elétricas de cerca de 46 HH, abertas há mais de 200 dias, já valem como P2 e mesmo assim ficam de fora, porque as duas eletricistas do dia estão com mais de 90% das horas tomadas e o único da noite não pode formar dupla com elas. Aí a decisão é do programador.
 
-**O que sobra para ele decidir** (aba "Para decidir"): 39 itens com lista, mais 18 falhas repetidas e 13 problemas de dados novos da semana (70 no total).
+**O que sobra para ele decidir** (aba "Para decidir"): 35 itens com lista, mais 18 falhas repetidas e 10 problemas de dados novos da semana (63 no total).
 
 | Assunto | Itens |
 |---|---:|
-| Sem técnicos suficientes (corretiva de dupla em lubrificação, que só tem uma técnica) | 1 |
 | Dupla em turnos diferentes, para combinar o horário (instrumentação, que tem um técnico por turno) | 4 |
-| Data prometida ajustada | 13 |
+| Data prometida ajustada | 15 |
 | Abrir preventiva nova no sistema | 2 |
-| Fica para a próxima semana (prioridade original 3 ou 4) | 19 |
+| Fica para a próxima semana (prioridade original 3 ou 4) | 14 |
 | Analisar falha repetida (relatório, aba O que mais quebra) | 18 |
-| Corrigir dados no sistema de origem (relatório, aba Qualidade dos dados) | 13 |
+| Corrigir dados no sistema de origem (relatório, aba Qualidade dos dados) | 10 |
 
 **Regra simples x otimização.** Depois das OS prometidas, o resto das horas é preenchido de duas formas. A otimização é a versão entregue; a regra simples aparece só na aba Comparação.
 
 | | Versão 1: regra simples | Versão 2: otimização (`pulp`), entregue |
 |---|---:|---:|
 | Como decide | ordena por prioridade (com idade), criticidade e idade; dá cada OS ao(s) técnico(s) mais livre(s) | nas horas que sobraram, garante o máximo em prioridade 1, depois em prioridade 2 e só então o maior valor total |
-| OS prometidas mantidas | 45 de 45 | 45 de 45 |
-| OS programadas | 62 | 65 |
-| Horas programadas | 298,5 h | 299,0 h |
-| Valor programado | 346 (77,4%) | 350 (78,3%) |
-| OS prioridade 1 e 2 | 1 de 1 | 1 de 1 |
-| OS que voltam para o programador | 23 | 20 |
+| OS prometidas mantidas | 46 de 46 | 46 de 46 |
+| OS programadas | 64 | 64 |
+| Horas programadas | 270,5 h | 262,5 h |
+| Valor programado | 330 (80,9%) | 330 (80,9%) |
+| OS prioridade 1 e 2 | 3 de 3 | 3 de 3 |
+| OS que voltam para o programador | 14 | 14 |
 
 Valor da OS = peso da prioridade com idade (P1=8 ... P4=1) × peso da criticidade (A=3, B=2, C=1).
 
-**Por que a otimização é a entregue:** ela devolve menos OS para o programador resolver. Nesta semana a vantagem é pequena (3 OS e 4 pontos de valor). A regra simples é mais fácil de explicar ("urgente primeiro, equipamento crítico primeiro, mais antiga primeiro"), mas "dar ao técnico mais livre" espalha as OS pequenas e deixa buracos que nenhuma OS grande preenche: é o problema clássico de "encher caixas" (*bin packing*). Num caso pequeno montado nos testes, a diferença aparece inteira: com um técnico de 10 h e as OS A (10 h, valor 12), B e C (5 h, valor 8 cada), a regra pega A e para (valor 12), e a otimização pega B + C (valor 16).
+**Por que a otimização é a entregue:** ela não ficou atrás da regra em nenhum teste e, quando as horas apertam, devolve menos OS para o programador resolver. **Nesta semana as duas empatam**; na base antiga, de 2 turnos, a vantagem era de 3 OS e 4 pontos de valor. A regra simples é mais fácil de explicar ("urgente primeiro, equipamento crítico primeiro, mais antiga primeiro"), mas "dar ao técnico mais livre" espalha as OS pequenas e deixa buracos que nenhuma OS grande preenche: é o problema clássico de "encher caixas" (*bin packing*). Num caso pequeno montado nos testes, a diferença aparece inteira: com um técnico de 10 h e as OS A (10 h, valor 12), B e C (5 h, valor 8 cada), a regra pega A e para (valor 12), e a otimização pega B + C (valor 16).
 
-**Perguntas que a programação levanta e só o programador (ou a gestão) responde:** a mecânica fica com 98% a 99% de ocupação e é o gargalo da semana (12 das 19 OS que ficam para a próxima semana são mecânicas). A lubrificação fica com 40%, e a regra "só a própria especialidade" impede que essas horas ajudem a mecânica. O eletricista do 2º turno fica com 34% enquanto OS elétricas de dupla esperam: vale a pena ter um segundo eletricista nesse turno, ou mudar um turno?
+**Perguntas que a programação levanta e só o programador (ou a gestão) responde:** os mecânicos do dia ficam com 95% a 96% de ocupação, e os da noite com 66% a 75%, enquanto 6 OS mecânicas de dupla esperam a próxima semana. O motivo é a escala: Marcos e Diego trabalham à noite em turmas alternadas e nunca se encontram. O mesmo vale para o eletricista da noite, com 28%, enquanto 6 OS elétricas de dupla esperam. Vale a pena juntar os dois mecânicos da noite na mesma turma, mesmo deixando a outra sem mecânico, ou ter um segundo eletricista à noite?
 
 ### O que mais quebra: classificador de texto das OS
 
@@ -169,7 +171,7 @@ Como o classificador lê o texto (versão por regras):
 
 | Conferência | Frases | Acerto nos 3 campos |
 |---|---:|---:|
-| Gabarito do gerador (todas as corretivas com descrição útil) | 1.719 | 100% |
+| Gabarito do gerador (todas as corretivas com descrição útil) | 1.740 | 100% |
 | 30 frases novas, no estilo de técnicos, **antes** de ajustar o dicionário | 30 | 3 de 30 (10%) |
 | As mesmas 30 frases, depois de ajustar o dicionário com elas (não é teste) | 30 | 25 de 30 |
 
@@ -182,23 +184,23 @@ As 30 frases estão em [tests/dados/frases_novas.csv](tests/dados/frases_novas.c
 - **A correção de digitação pode inventar.** *isolamento* virava *rolamento*, *patinando* virava *pingando* e *queimado* virava *queimador*, até essas palavras entrarem na lista de palavras comuns.
 - **Peça x conjunto é ambíguo.** Em "válvula de fundo dando passagem, substituída gaxeta da haste", o técnico trocou a gaxeta, mas o planejador quer saber que a válvula falhou. 4 dos 5 erros que restam são desse tipo; o quinto é "desarmando por alta temperatura" (o problema é o aquecimento, e não o desarme).
 - **Negação só antes do termo.** "sem vazamento", "não está vazando" e "não foi necessário trocar" são ignorados; "vazamento não encontrado" ainda conta como vazamento. A negação não atravessa a vírgula: em "sem vazamento, folga ou ruído", a folga ainda conta.
-- **33 corretivas dos últimos 90 dias não citam o componente** ("parou sem motivo aparente, resetado"). O classificador não inventa: deixa em branco e conta à parte.
+- **39 corretivas dos últimos 90 dias não citam o componente** ("parou sem motivo aparente, resetado"). O classificador não inventa: deixa em branco e conta à parte.
 
 A versão com IA (modelo de linguagem por API) ficou de fora por decisão do projeto. Ela seria o próximo passo natural para as palavras novas que o dicionário não conhece.
 
 ### Histórico de manutenções
 
-O arquivo [saidas/historico_2026-50.xlsx](saidas/historico_2026-50.xlsx) mostra o que já aconteceu com cada máquina em 2 anos: 5.408 OS, 289 falhas, 1.201,6 h paradas (em horas de operação) e R$ 1.010.323,15 de material.
+O arquivo [saidas/historico_2026-50.xlsx](saidas/historico_2026-50.xlsx) mostra o que já aconteceu com cada máquina em 2 anos: 5.410 OS, 311 falhas, 1.681,4 h paradas (em horas de operação) e R$ 1.020.205,38 de material.
 
 | Causa da falha | Horas paradas | % acumulado | Falhas |
 |---|---:|---:|---:|
-| desgaste | 515,0 | 42,9% | 112 |
-| lubrificação | 212,1 | 60,5% | 52 |
-| elétrica | 209,4 | 77,9% | 54 |
-| operação | 133,5 | 89,0% | 37 |
-| desconhecida | 131,6 | 100,0% | 34 |
+| desgaste | 678,5 | 40,4% | 132 |
+| elétrica | 345,3 | 60,9% | 52 |
+| desconhecida | 323,2 | 80,1% | 47 |
+| lubrificação | 168,4 | 90,1% | 38 |
+| operação | 166,0 | 100,0% | 42 |
 
-**Cuidados ao ler o custo:** 2.103 OS (39%) têm custo zero, e não dá para saber se não houve material ou se ninguém lançou; por isso a quantidade aparece ao lado do valor. R$ 83.323,54 são de OS ainda em aberto, e a planilha mostra essa parte separada. O custo é só de material, sem mão de obra.
+**Cuidados ao ler o custo:** 2.087 OS (39%) têm custo zero, e não dá para saber se não houve material ou se ninguém lançou; por isso a quantidade aparece ao lado do valor. R$ 85.329,73 são de OS ainda em aberto, e a planilha mostra essa parte separada. O custo é só de material, sem mão de obra.
 
 ### Preditiva (Fase 5, opcional): estudo com a base pública AI4I 2020
 
@@ -270,8 +272,9 @@ Pela interface: abra o **Agendador de Tarefas** > **Criar Tarefa Básica** > gat
 
 ## 5. Premissas
 
-- **Dados sintéticos**: 104 semanas (16/12/2024 a 13/12/2026), 29 equipamentos, 10 técnicos de 44 h/semana. Ver [src/gerar_dados.py](src/gerar_dados.py).
-- **Calendário da planta**: segunda a sábado, das 06h às 22h (2 turnos, 96 h por semana); domingo parado. As falhas são sorteadas por distribuição exponencial em **horas de operação** (a planta parada não desgasta o equipamento), com MTBF por tipo de equipamento; os reparos de emergência, por lognormal, em horas de relógio (podem atravessar a noite). O trabalho planejado acontece só no horário da planta.
+- **Dados sintéticos**: 104 semanas (16/12/2024 a 13/12/2026), 29 equipamentos, 10 técnicos em escala 12 x 36 (média de 42 h por semana). Ver [src/gerar_dados.py](src/gerar_dados.py).
+- **Calendário da planta**: 24 h, todos os dias (168 h por semana), com equipe de manutenção de dia e de noite. As falhas são sorteadas por distribuição exponencial em **horas de operação**, com MTBF por tipo de equipamento; os reparos, por lognormal, em horas de relógio.
+- **Escala**: a turma da fictícia é uma escolha do projeto ([docs/planta-24h.md](docs/planta-24h.md)). O turno da noite conta no dia em que começa.
 - **Executantes**: cada OS tem 1 ou 2 executantes. As horas estimadas e reais são homem-hora (HH); numa dupla, cada técnico faz metade. Se esse número faltar, a OS conta como de 1 técnico e o programa avisa quantas são.
 - **Definições dos indicadores**:
 
@@ -286,11 +289,11 @@ Pela interface: abra o **Agendador de Tarefas** > **Criar Tarefa Básica** > gat
 | Aderência à preventiva | preventivas concluídas até o dia programado ÷ preventivas vencidas |
 | Cumprimento da programação | OS programadas e concluídas na semana ÷ OS programadas (sem emergências) |
 
-"Tempo parado em operação" conta só a parte da parada que caiu dentro do horário da planta: um reparo que atravessa a noite só tirou produção até as 22h e depois das 6h. Por isso o MTTR daqui é menor que a duração do reparo no relógio.
+"Tempo parado em operação" conta só a parte da parada que caiu dentro do horário da planta. Na planta 24 h é a parada inteira. Numa planta que fecha às 22h, um reparo que atravessa a noite só tira produção até as 22h e depois da abertura, e o MTTR fica menor que a duração no relógio.
 
 A falha conta no período em que a parada **começa**, e o tempo parado conta em **todos** os períodos que a parada atravessa. Por isso, numa janela curta, a disponibilidade não é exatamente MTBF ÷ (MTBF + MTTR). Uma falha concluída sem tempo parado registrado (vazio ou zero) conta como falha, mas fica fora do tempo parado e do MTTR, e aparece na aba Qualidade. Falha em TAG fora do cadastro não entra nos indicadores; o Resumo mostra quantas são. Quando o Resumo trouxer uma linha "ATENÇÃO, dados a conferir", o indicador citado foi calculado com os dados como vieram: corrija na origem antes de confiar nele. A falta dessa linha não garante que os dados estejam certos: ela só cobre os casos listados em [src/ressalvas.py](src/ressalvas.py).
 
-- **Vencimento da preventiva**: dia da última execução concluída + periodicidade do plano. Atrasada = venceu antes da segunda-feira da semana; Vencendo = vence de segunda a domingo. Preventiva que vence no domingo é sugerida para o sábado anterior. Se o plano já tem uma OS concluída sem data de fim, ele fica na lista com um aviso, mas não vai para o CSV: a preventiva pode já ter sido feita.
+- **Vencimento da preventiva**: dia da última execução concluída + periodicidade do plano. Atrasada = venceu antes da segunda-feira da semana; Vencendo = vence de segunda a domingo. Preventiva que vence no domingo fica no domingo, se alguém da especialidade trabalha nesse dia; senão, vai para o último dia com equipe antes dele. Se o plano já tem uma OS concluída sem data de fim, ele fica na lista com um aviso, mas não vai para o CSV: a preventiva pode já ter sido feita.
 
 As decisões por trás de cada definição estão no registro de decisões do [CLAUDE.md](CLAUDE.md).
 
@@ -298,14 +301,14 @@ As decisões por trás de cada definição estão no registro de decisões do [C
 
 Eu defini o escopo, a planta fictícia, as regras de negócio (cada uma está no registro de decisões do [CLAUDE.md](CLAUDE.md)) e conferi os resultados de cada fase. O código foi escrito com o **Claude Code**, seguindo as regras de trabalho do `CLAUDE.md`: uma fase por vez, código comentado em português, testes com contas feitas à mão, dados brutos intocáveis e nenhuma regra de negócio decidida sem a minha confirmação.
 
-Depois das 5 fases, uma revisão do projeto inteiro encontrou problemas que mudaram os números deste README: a planta operava 24 h por dia nos dados, a média de 12 semanas do MTBF estava errada, as OS de dupla viravam "dividir em etapas" e algumas validações conferiam o código contra ele mesmo. As correções estão no histórico de commits.
+Depois das 5 fases, uma revisão do projeto inteiro encontrou problemas que mudaram os números deste README: os dados tinham serviço à noite e no domingo numa planta de 2 turnos, a média de 12 semanas do MTBF estava errada, as OS de dupla viravam "dividir em etapas" e algumas validações conferiam o código contra ele mesmo. As correções estão no histórico de commits.
 
 O projeto é um **modelo**: a planta, os dados e as regras são fictícios de propósito, para que a estrutura (limpeza, indicadores, preventivas, programação e classificação de texto) possa ser adaptada às necessidades de uma empresa ou de uma pessoa. Cada regra de negócio está isolada numa função e registrada no `CLAUDE.md`, justamente para ser trocada.
 
 ## 7. Próximos passos
 
-- **Bloqueio para dados reais**: OS cancelada com serviço feito, tipo que contradiz o código do plano, data impossível, datas sem hora, exportação só dos últimos meses e OS em aberto sem horas previstas dão número errado (prova em [docs/revisoes.md](docs/revisoes.md)). A rotina agora avisa esses casos, sem corrigir o dado, e a verificação independente confirmou os avisos. Dois continuam em aberto, porque ainda passam sem aviso em parte das situações: datas sem hora em planta que opera 24 h por dia, e backlog menor quando a exportação é curta. Até resolver, não use os indicadores nem a lista de preventivas com dados reais. O caminho previsto é medir uma exportação real e depois fazer a conciliação: cada indicador mostra quantas OS entraram, quantas ficaram fora e por quê.
+- **Bloqueio para dados reais**: OS cancelada com serviço feito, tipo que contradiz o código do plano, data impossível, datas sem hora, exportação só dos últimos meses e OS em aberto sem horas previstas dão número errado (prova em [docs/revisoes.md](docs/revisoes.md)). A rotina avisa os seis casos, sem corrigir o dado. A verificação independente confirmou quatro; os avisos de datas sem hora em planta 24 h e de backlog com exportação curta são novos e **ainda esperam a verificação**. Até resolver, não use os indicadores nem a lista de preventivas com dados reais. O caminho previsto é medir uma exportação real e depois fazer a conciliação: cada indicador mostra quantas OS entraram, quantas ficaram fora e por quê.
 - **Medir o tempo economizado**: cronometrar a rotina manual de uma semana e comparar com o tempo de revisão das saídas, para trocar "trabalho repetitivo" por um número de horas.
 - **Classificador com IA**: comparar com a versão por regras nas descrições com palavras novas, de preferência descrições reais.
-- **Programação mais fina**: misturar especialidades numa dupla (mecânico + lubrificador), distribuir as OS dentro do horário do turno de cada técnico e descontar as horas já gastas nas OS em execução.
+- **Programação mais fina**: misturar especialidades numa dupla (mecânico + lubrificador), marcar a hora de cada OS dentro do turno e descontar as horas já gastas nas OS em execução.
 - **Preditiva com dados da planta**: as regras de alerta só ajudam o programador de verdade com sensores dos próprios equipamentos; a AI4I mostra o método, não a planta.
