@@ -3,6 +3,8 @@
 Semana dos testes: segunda 03/02/2025 a domingo 09/02/2025.
 """
 
+import time
+
 import pandas as pd
 import pytest
 
@@ -332,3 +334,124 @@ def test_tecnico_com_codigo_numerico():
     tabela, faltas = escala.da_semana(montar_escala(T07=DIA_SIM_DIA_NAO).assign(id_tecnico=7.0), tecnicos, SEGUNDA)
     travas.conferir_tecnicos(tecnicos)
     assert sum(tabela.loc[0, "jornada"]) == 48 and faltas == {}
+
+
+# --- Correções da verificação do PR 5 (30/12/2026) ---------------------------------------------------------------
+
+def equipe_repetida(vezes):
+    """12 mecânicos (vezes = 1) em 12 x 36 e uma fila de OS de valores parecidos: difícil de provar a melhor."""
+    turmas = {f"T{i:02d}": (DIA_SIM_DIA_NAO if i % 2 else DIA_NAO_DIA_SIM) for i in range(1, 12 * vezes + 1)}
+    tecnicos = montar_tecnicos(*[{"turno": 1 + (i // 2) % 2} for i in range(12 * vezes)])
+    linhas = [{"numero_os": str(i), "horas_estimadas": 5 + (i * 7) % 23 + 0.5 * (i % 2), "executantes": 1 + i % 2,
+               "prioridade": 3 + i % 2, "criticidade": "ABC"[i % 3]} for i in range(60 * vezes)]
+    return montar_candidatas({"numero_os": "F", "dia_fixo": 0, "horas_estimadas": 3}, *linhas), \
+        pela_escala(tecnicos, 0.8, **turmas)
+
+
+def test_equipe_grande_termina_no_tempo_e_diz_que_nao_provou():
+    candidatas, capacidade = equipe_repetida(2)
+    comeco = time.monotonic()
+    alocadas, _ = prog.programar_otimizado(candidatas, capacidade, segundos=4)
+    assert time.monotonic() - comeco < 25           # folga para computador lento; antes, passava de minutos
+    assert alocadas.attrs["sem_prova"] == ["mecânica"]
+    # Continua respeitando tudo, com a prometida no lugar, e não perde para a regra simples
+    assert prog.verificar_restricoes(alocadas, candidatas, capacidade, exigir_mesmo_turno=True) == []
+    detalhe = prog.detalhar(alocadas, candidatas, capacidade)
+    por_dia = prog.distribuir_por_dia(detalhe, capacidade, SEGUNDA)
+    assert prog.verificar_escala(por_dia, detalhe, capacidade, SEGUNDA) == []
+    assert set(por_dia.loc[por_dia["numero_os"] == "F", "dia"]) == {"Seg"}
+
+    def valor(tabela):
+        return candidatas.loc[candidatas["numero_os"].isin(tabela["numero_os"]), "valor"].sum()
+    assert valor(alocadas) >= valor(prog.programar_por_regra(candidatas, capacidade)[0])
+
+
+def test_equipe_pequena_continua_com_prova():
+    capacidade = pela_escala(montar_tecnicos({}, {}), T01=DIA_SIM_DIA_NAO, T02=DIA_NAO_DIA_SIM)
+    alocadas, _ = prog.programar_otimizado(montar_candidatas({"numero_os": "A"}), capacidade)
+    assert alocadas.attrs["sem_prova"] == []
+
+
+def motivos(capacidade, *linhas):
+    _, _, avisos = programar(montar_candidatas(*linhas), capacidade)
+    return dict(zip(avisos["numero_os"], avisos["detalhe"]))
+
+
+def test_motivo_dupla_em_turnos_diferentes_no_dia_prometido():
+    # Quarta: T01 de dia e T02 de noite. Quinta: os dois de dia. O dia prometido está vazio, e não cheio.
+    capacidade = pela_escala(montar_tecnicos({}, {}), T01=[0, 0, (12, "1"), (12, "1"), 0, 0, 0],
+                             T02=[0, 0, (12, "2"), (12, "1"), 0, 0, 0])
+    detalhe = motivos(capacidade, {"numero_os": "D", "dia_fixo": 2, "horas_estimadas": 6, "executantes": 2})["D"]
+    assert "começa em 06/02" in detalhe
+    assert "turnos diferentes" in detalhe and "cheio" not in detalhe
+
+
+def test_motivo_adiantada_por_turnos_diferentes():
+    # O mesmo caso ao contrário: juntos só na segunda
+    capacidade = pela_escala(montar_tecnicos({}, {}), T01=[(12, "1"), 0, (12, "1"), 0, 0, 0, 0],
+                             T02=[(12, "1"), 0, (12, "2"), 0, 0, 0, 0])
+    detalhe = motivos(capacidade, {"numero_os": "D", "dia_fixo": 2, "horas_estimadas": 6, "executantes": 2})["D"]
+    assert "adiantada para 03/02" in detalhe and "turnos diferentes" in detalhe
+
+
+def test_motivo_so_um_dos_dois_trabalha_no_dia():
+    capacidade = pela_escala(montar_tecnicos({}, {}), T01=[0, 0, 12, 12, 0, 0, 0], T02=[0, 0, 0, 12, 0, 0, 0])
+    detalhe = motivos(capacidade, {"numero_os": "D", "dia_fixo": 2, "horas_estimadas": 6, "executantes": 2})["D"]
+    assert "só 1 técnico da especialidade trabalha nesse dia" in detalhe
+
+
+def test_motivo_dia_com_horas_mas_nao_para_a_os_inteira():
+    # Quarta: T02 tem 12 h livres, mas a OS tem 20 h e ele só trabalha nesse dia. Fica com T01, na quinta e na sexta.
+    capacidade = pela_escala(montar_tecnicos({}, {}), T01=[0, 0, 0, 12, 12, 0, 0], T02=[0, 0, 12, 0, 0, 0, 0])
+    detalhe = motivos(capacidade, {"numero_os": "G", "dia_fixo": 2, "horas_estimadas": 20})["G"]
+    assert "não tem horas para a OS inteira" in detalhe and "cheio" not in detalhe
+
+
+def com_preventiva(capacidade, *outras, vence=6, horas=3, situacao="Vencendo"):
+    """Programa uma preventiva nova (NOVA-1) e devolve (dias dela, avisos dela, linha do CSV)."""
+    novas = pd.DataFrame([{"tag": "B-101", "tipo": "Preventiva", "prioridade": 3, "especialidade": "mecânica",
+                           "descricao": "teste", "horas_estimadas": horas, "situacao": situacao, "vencimento": dia(vence),
+                           "data_programada": dia(max(vence, 0)) + pd.Timedelta(hours=7)}])
+    abertas = pd.DataFrame([{**PADRAO, "numero_os": n, "data_abertura": dia(-3), "data_programada": pd.NaT, **linha}
+                            for n, linha in enumerate(outras, start=1)]
+                           or [{**PADRAO, "numero_os": 0, "data_abertura": dia(-3), "data_programada": pd.NaT,
+                                "status": "Concluída"}])
+    abertas["data_programada"] = pd.to_datetime(abertas["data_programada"])
+    equipamentos = pd.DataFrame({"tag": ["B-101"], "criticidade": ["A"]})
+    candidatas = prog.montar_candidatas(abertas, novas, equipamentos, SEGUNDA, com_domingo=True)
+    por_dia, _, avisos = programar(candidatas, capacidade)
+    csv = prog.datas_das_preventivas(novas, por_dia, avisos)
+    dela = avisos[avisos["numero_os"] == "NOVA-1"]
+    assert set(dela["assunto"]) <= {"Preventiva mudou de dia"}
+    return list(por_dia.loc[por_dia["numero_os"] == "NOVA-1", "dia"]), " ".join(dela["detalhe"]), csv.iloc[0]
+
+
+def test_preventiva_nova_fica_no_domingo_se_ha_espaco():
+    # A semana inteira está livre: antes ela ia para a segunda, sem aviso, e o CSV dizia domingo
+    dias, aviso, csv = com_preventiva(pela_escala(montar_tecnicos({}), T01=DIA_SIM_DIA_NAO))
+    assert (dias, aviso, csv["aviso"]) == (["Dom"], "", "")
+    assert csv["data_programada"] == dia(6) + pd.Timedelta(hours=7)
+
+
+def test_preventiva_nova_com_domingo_cheio_diz_o_motivo():
+    prometida = {"status": "Programada", "data_programada": dia(6), "horas_estimadas": 12}
+    dias, aviso, csv = com_preventiva(pela_escala(montar_tecnicos({}), T01=[0, 0, 0, 0, 12, 0, 12]), prometida)
+    assert dias == ["Sex"]
+    assert aviso == "prevista para 09/02 (Dom), programada para 07/02 (Sex): sem espaço na agenda de T01 nesse dia"
+    assert csv["aviso"] == aviso and csv["data_programada"] == dia(4) + pd.Timedelta(hours=7)
+
+
+def test_preventiva_nova_na_folga_da_especialidade_muda_com_aviso():
+    dias, aviso, _ = com_preventiva(pela_escala(montar_tecnicos({}), T01=DIA_NAO_DIA_SIM))
+    assert dias == ["Sáb"] and "especialidade de folga nesse dia" in aviso
+
+
+def test_preventiva_nova_depois_do_vencimento_diz_que_atrasou():
+    dias, aviso, _ = com_preventiva(pela_escala(montar_tecnicos({}), T01=[0, 0, 0, 12, 0, 0, 0]), vence=1)
+    assert dias == ["Qui"] and "com atraso" in aviso
+
+
+def test_preventiva_nova_que_nao_coube_fica_sem_data_no_csv():
+    dias, _, csv = com_preventiva(pela_escala(montar_tecnicos({}), T01=[12, 0, 0, 0, 0, 0, 0]), {"prioridade": 1,
+                                  "horas_estimadas": 11})
+    assert dias == [] and pd.isna(csv["data_programada"]) and "não coube" in csv["aviso"]

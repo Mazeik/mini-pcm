@@ -196,6 +196,9 @@ def dia_com_equipe(dia, dias, primeiro_dia):
 def os_para_abrir(lista, referencia, dias_de_trabalho=None):
     """CSV pronto para virar OS: só os planos que ainda não têm OS aberta.
 
+    A data daqui é a sugerida; a que vai para o arquivo é a da programação pronta
+    (programacao.datas_das_preventivas).
+
     Plano com OS concluída sem data de fim também fica fora: a preventiva pode já ter sido feita.
 
     Atrasada é programada para o primeiro dia da semana; as outras, para o vencimento.
@@ -225,5 +228,6 @@ def os_para_abrir(lista, referencia, dias_de_trabalho=None):
         "data_programada": programada.dt.normalize() + pd.Timedelta(hours=7),
         "horas_estimadas": sem_os["horas_estimadas"],
         "situacao": sem_os["situacao"],
+        "vencimento": sem_os["vencimento"].dt.normalize(),
         "dias_atraso": sem_os["dias_atraso"],
     }).reset_index(drop=True)

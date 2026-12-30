@@ -67,7 +67,7 @@ RESSALVAS = {
 
 # Numa planta 24 h, a data sem hora tem outro efeito: não há noite fechada para esconder a parada
 EFEITO_SEM_HORA_24H = ("falhas do mesmo dia no mesmo equipamento viram uma só: o número de falhas fica menor e o MTBF, "
-                       "maior que o real")
+                       "maior que o real; o MTTR e a disponibilidade também tendem a ficar maiores")
 
 # Problemas que mexem na lista que o programador vai usar -> assunto na aba "Para decidir"
 PARA_DECIDIR = {
@@ -303,7 +303,9 @@ def observacoes(tratada, fim, semanas=12, exportacao=None):
         notas["backlog_semanas"] = ". ".join(filter(None, [notas.get("backlog_semanas"), corte]))
     if contar(tratada, fotos[-1] - pd.Timedelta(weeks=1), fim)["falha_sem_hora"]:
         if calendario.sempre_em_operacao():
-            notas["mtbf_h"] = "Tende a ser maior que o real: há falhas sem hora, e as do mesmo dia viram uma só"
+            # Das falhas que viram uma só, fica a duração da mais longa: menos falhas e menos horas paradas
+            for indicador in ["mtbf_h", "mttr_h", "disponibilidade"]:
+                notas[indicador] = "Tende a ser maior que o real: há falhas sem hora, e as do mesmo dia viram uma só"
         else:
             notas["mttr_h"] = "Tende a ser menor que o real: há falhas com data de abertura sem hora"
     return notas

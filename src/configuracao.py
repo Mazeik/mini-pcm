@@ -41,6 +41,7 @@ CODIGOS_SEM_PLANO = ["000000", "N/A", "ND", "NAN", "NONE", "NULL", "NENHUM", "SE
 # jornada abaixo, igual para todos: horas de um técnico, de segunda a sábado (um 7º valor = domingo)
 JORNADA_DIA = [8, 8, 8, 8, 8, 4]
 FRACAO_PROGRAMAVEL = 0.8             # o resto fica de reserva para emergências
+SEGUNDOS_DA_OTIMIZACAO = 60          # tempo máximo para escolher as OS; se acabar, vale a melhor achada, com aviso
 PESO_PRIORIDADE = {1: 8, 2: 4, 3: 2, 4: 1}
 PESO_CRITICIDADE = {"A": 3, "B": 2, "C": 1}
 DIAS_POR_NIVEL = 28                  # envelhecimento: sobe 1 nível de prioridade

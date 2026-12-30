@@ -190,7 +190,8 @@ def main():
         violacoes = programacao.verificar_escala(por_dia, detalhe, capacidade_tec, inicio_programada)
         if violacoes:
             raise ValueError(f"A programação por dia não respeita a escala: {violacoes}")
-    avisos = programacao.avisos_de_data(por_dia, candidatas, capacidade_tec)
+    avisos = programacao.avisos_de_data(por_dia, candidatas, capacidade_tec, jornada)
+    prev_abrir = programacao.datas_das_preventivas(prev_abrir, por_dia, avisos)
     paradas = programacao.paradas_para_conferir(tratada, equipamentos, inicio_programada)
     conferir = programacao.dados_para_conferir(tratada, equipamentos, inicio_programada, exportacao, pesa_desde)
     decisoes = programacao.para_decidir(candidatas, nao_programadas, avisos, paradas, conferir)
@@ -215,12 +216,19 @@ def main():
     if sem_hora:
         da_exportacao.append({"assunto": "Exportar as datas com hora", "quantidade": sem_hora,
                               "onde_ver": f"relatorio_pcm_{rotulo}.xlsx, aba Qualidade (histórico): falhas sem hora, "
-                                          + ("MTBF maior que o real" if calendario.sempre_em_operacao()
+                                          + ("MTBF e MTTR maiores que os reais" if calendario.sempre_em_operacao()
                                              else "MTTR menor que o real")})
     if ressalvas.fila_perto_do_corte(tratada, exportacao):
         da_exportacao.append({"assunto": "Exportar todas as OS em aberto", "quantidade": len(backlog_lista),
                               "onde_ver": f"relatorio_pcm_{rotulo}.xlsx, aba Resumo: a fila parece cortada, e o backlog "
                                           "pode ser menor que o real"})
+    aviso_tempo = ""
+    if alocadas.attrs["sem_prova"]:
+        aviso_tempo = (f"O tempo da otimização acabou ({', '.join(alocadas.attrs['sem_prova'])}). A programação respeita "
+                       "todas as restrições e as datas prometidas, mas pode existir outra um pouco melhor. Para "
+                       "procurar por mais tempo, aumente SEGUNDOS_DA_OTIMIZACAO em src/configuracao.py")
+        da_exportacao.append({"assunto": "Programação sem prova de ser a melhor",
+                              "quantidade": len(alocadas.attrs["sem_prova"]), "onde_ver": aviso_tempo})
     aviso_escala = ""
     if escala_semana is None:
         aviso_escala = (f"Sem {escala.ARQUIVO}: todos os técnicos foram programados com a mesma jornada, de "
@@ -307,6 +315,8 @@ def main():
     if a_conferir:
         print(f"AVISO: {a_conferir} preventivas fora do CSV: já há OS concluída sem data de fim "
               "(aba Preventivas do relatório).")
+    if aviso_tempo:
+        print(f"AVISO, programação: {aviso_tempo}.")
     if aviso_escala:
         print(f"AVISO, escala: {aviso_escala}")
     for texto in avisos_dados:

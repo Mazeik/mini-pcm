@@ -44,7 +44,10 @@ def test_24h_falhas_do_mesmo_dia_sem_hora_viram_uma_e_avisam(planta_24h):
     assert mtbf(certa) == pytest.approx(81) and avisos(certa) == {}
     assert mtbf(sem_hora) == pytest.approx(164)
     assert avisos(sem_hora) == {"falha_sem_hora": 2}
-    assert "mtbf_h" in ressalvas.observacoes(sem_hora, FIM)
+    # MTTR: certo (4 + 2) / 2 = 3 h; sem hora, 4 / 1 = 4 h. Os dois indicadores precisam do aviso ao lado
+    notas = ressalvas.observacoes(sem_hora, FIM)
+    assert "maior que o real" in notas["mtbf_h"] and "maior que o real" in notas["mttr_h"]
+    assert "maior que o real" in notas["disponibilidade"]
     texto = " ".join(ressalvas.textos(sem_hora, INICIO, FIM, DOZE_SEMANAS))
     assert "MTBF" in texto
 
@@ -128,6 +131,34 @@ def test_rotina_com_escala_errada_para_sem_gravar_nada(rodar, tmp_path):  # noqa
     with pytest.raises(limpeza.ErroDeDados, match="T77"):
         rodar(escala=escala)
     assert not list(tmp_path.glob("saidas/*.xlsx")) and not list(tmp_path.glob("tratados/*.csv"))
+
+
+def test_rotina_avisa_quando_o_tempo_da_otimizacao_acaba(rodar, monkeypatch):  # noqa: F811
+    original = rotina.programacao.programar_otimizado
+
+    def sem_prova(*argumentos):
+        alocadas, nao = original(*argumentos)
+        alocadas.attrs["sem_prova"] = ["mecânica"]
+        return alocadas, nao
+
+    monkeypatch.setattr(rotina.programacao, "programar_otimizado", sem_prova)
+    abas, saida = rodar()
+    assert "AVISO, programação: O tempo da otimização acabou (mecânica)" in saida
+    assert "Programação sem prova de ser a melhor" in texto_da_aba(abas, "Para decidir")
+
+
+def test_csv_de_preventivas_repete_as_datas_da_programacao(rodar, tmp_path):  # noqa: F811
+    abas, _ = rodar()
+    csv = pd.read_csv(next(tmp_path.glob("saidas/preventivas_para_abrir_*.csv")), sep=";", encoding="utf-8-sig")
+    comeca = {}
+    for linha in abas["Por dia"]:
+        data = next((c for c in linha if hasattr(c, "weekday")), None)
+        numero = next((c for c in linha if str(c).startswith("NOVA-")), None)
+        if data is not None and numero:
+            comeca[numero] = min(data, comeca.get(numero, data))
+    assert len(csv) == len(comeca) == 2
+    for i, data in enumerate(csv["data_programada"], start=1):
+        assert pd.Timestamp(data).normalize() == comeca[f"NOVA-{i}"]
 
 
 # --- A planta fictícia de 24 h (etapa 2) ----------------------------------------------------------------------
