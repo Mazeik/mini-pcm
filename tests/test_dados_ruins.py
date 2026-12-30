@@ -229,6 +229,7 @@ def test_exportacao_sem_nenhuma_os_concluida():
 
 # --- Critério 6: datas sem hora ----------------------------------------------------------------------
 
+@pytest.mark.usefixtures("planta_2_turnos")   # planta que fecha à noite
 def test_datas_sem_hora_avisam_que_o_mttr_cai():
     so_dia = {"data_abertura": "2026-12-08", "data_inicio": "2026-12-08", "data_fim": "2026-12-08"}
     tratada = limpar({**FALHA, **so_dia})
@@ -285,7 +286,8 @@ def test_trava_ignora_o_historico_antigo():
 @pytest.fixture
 def rodar(tmp_path, monkeypatch, capsys):
     """Função que roda main.py numa pasta temporária: devolve (textos por aba, saída do terminal)."""
-    def executar(estragar=None, *opcoes, mudar_plano=None):
+    def executar(estragar=None, *opcoes, mudar_plano=None, escala=None):
+        """escala: tabela que vira o escala.csv; False = rodar sem o arquivo; None = o que estiver na base."""
         brutos = tmp_path / "brutos"
         shutil.copytree(rotina.RAIZ / "dados" / "brutos", brutos)
         if estragar:
@@ -296,6 +298,10 @@ def rodar(tmp_path, monkeypatch, capsys):
             formato = {"sep": ";", "decimal": ",", "encoding": "utf-8-sig"}
             caminho = brutos / "plano_preventiva.csv"
             mudar_plano(pd.read_csv(caminho, **formato)).to_csv(caminho, index=False, **formato)
+        if escala is not None:
+            (brutos / "escala.csv").unlink(missing_ok=True)
+        if isinstance(escala, pd.DataFrame):
+            escala.to_csv(brutos / "escala.csv", sep=";", decimal=",", encoding="utf-8-sig", index=False)
         monkeypatch.setattr(rotina, "BRUTOS", brutos)
         monkeypatch.setattr(rotina, "TRATADOS", tmp_path / "tratados")
         monkeypatch.setattr(rotina, "SAIDAS", tmp_path / "saidas")
@@ -330,8 +336,9 @@ def test_rotina_usa_a_periodicidade_dos_planos(rodar):
 
 
 def test_criterio_8_base_ficticia_sem_aviso_novo(rodar):
+    # Referência da planta 24 h com escala.csv (30/12/2026). A anterior, com 2 turnos, era 65 OS, 299,0 h e 45 de 45
     abas, saida = rodar()
-    assert "65 OS, 299.0 h" in saida and "45 de 45" in saida and "AVISO" not in saida
+    assert "64 OS, 262.5 h" in saida and "46 de 46" in saida and "AVISO" not in saida
     assert "ATENÇÃO" not in texto_da_aba(abas, "Resumo")
     assert "onferir" not in texto_da_aba(abas, "Para decidir") + texto_da_aba(abas, "Preventivas")
 

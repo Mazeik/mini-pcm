@@ -5,6 +5,10 @@ import pytest
 
 from src import calendario as cal
 
+# As contas à mão supõem a planta de 2 turnos, seja qual for a de configuracao.py (30/12/2026).
+# A planta 24 h está em test_escala.py, critério 1.
+pytestmark = pytest.mark.usefixtures("planta_2_turnos")
+
 # Segunda-feira, 06/01/2025
 SEG = pd.Timestamp("2025-01-06")
 

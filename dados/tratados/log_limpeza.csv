@@ -1,13 +1,29 @@
 ﻿regra;acao;linhas_afetadas;exemplos
-Padronizar TAG (maiúsculas, sem espaços, separador vira hífen);corrigida;271;"'b101' -> 'B-101'; 'ev-401 ' -> 'EV-401'; 'ev-401 ' -> 'EV-401'; 'm201' -> 'M-201'"
+Padronizar TAG (maiúsculas, sem espaços, separador vira hífen);corrigida;274;"'b101' -> 'B-101'; 'ev-401 ' -> 'EV-401'; 'ev-401 ' -> 'EV-401'; 'm201' -> 'M-201'"
 TAG que não existe no cadastro de equipamentos;marcada;0;
-OS duplicada (linha idêntica a outra);removida;54;10020, 10108, 10113, 10438, 10806
+OS duplicada (linha idêntica a outra);removida;54;10020, 10108, 10113, 10437, 10806
 Número de OS repetido com conteúdo diferente;marcada;0;
-Data de fim antes da data de início;corrigida (datas trocadas de volta);26;10097, 10479, 10710, 10913, 11311
-Horas reais acima de 5x as estimadas;marcada;15;"OS 10287: 89 h reais x 1 h estimadas; OS 10473: 4135 h reais x 47.5 h estimadas; OS 11543: 123 h reais x 1 h estimadas"
+Data de fim antes da data de início;corrigida (datas trocadas de volta);26;10098, 10479, 10711, 10914, 11313
+Horas reais acima de 5x as estimadas;marcada;15;"OS 10288: 228 h reais x 2 h estimadas; OS 10473: 182 h reais x 2 h estimadas; OS 11547: 2157 h reais x 16.5 h estimadas"
 OS concluída sem horas reais;marcada;104;10025, 10099, 10125, 10198, 10208
-Descrição sem informação ('feito', 'ok'...);marcada;156;'realizado', 'manutenção', 'Feito.', 'OK', 'serviço executado'
+Descrição sem informação ('feito', 'ok'...);marcada;157;'realizado', 'Feito.', 'OK', 'manutenção', 'serviço executado'
 OS em aberto sem horas estimadas;marcada;0;
 Falha concluída sem tempo parado;marcada;0;
 OS concluída sem data de fim;marcada;0;
-Conferência de totais;conferida;5408;entrada 5462 = saída 5408 + removidas 54
+OS sem data de abertura;marcada;0;
+Tempo parado sem parada = S;marcada;0;
+Corretiva sem informação de parada;marcada;0;
+Tempo parado passa do fim da OS;marcada;0;
+OS concluída antes de ser aberta;marcada;0;
+OS concluída sem horas estimadas;marcada;0;
+Preventiva sem data programada;marcada;0;
+OS em aberto com data de fim;marcada;0;
+Preventiva sem plano reconhecido;marcada;0;
+OS sem prioridade;marcada;0;
+OS cancelada com serviço feito;marcada;0;
+Tipo que contradiz o código do plano;marcada;0;
+Data programada antes da abertura;marcada;0;
+Data programada longe demais;marcada;0;
+Data de abertura antiga demais;marcada;0;
+Falha com data de abertura sem hora;marcada;0;
+Conferência de totais;conferida;5410;entrada 5464 = saída 5410 + removidas 54

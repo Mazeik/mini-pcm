@@ -14,12 +14,14 @@ Uma linha por revisão. O sinal de confiança é a queda dos **erros graves** e 
 | 2026-12-30 | `ed9c16b` (PR 2) | Só o que o PR 2 mudou e o que depende disso: conferência de entrada, indicadores, preventivas, Resumo e travas (sem o Windows) | 3 | 4 | 3 | 4 | Reprovado: os 9 erros graves de `c79fdcc` estão resolvidos, mas falta conferir contradições de status, tipo e datas (critério 3) |
 | 2026-12-30 | `f692968` (PR 3) | Só o histórico de manutenções e o que depende dele: ficha, linha do tempo, causas, custo, Excel, travas e README (sem o Excel do Windows) | 0 | 0 | 0 | 0 | Aprovado com ressalvas: os 6 critérios passam; faltam confirmar 2 regras propostas, e os bloqueios para dados reais também valem para o histórico |
 | 2026-12-30 | `6c9f5f3` (PR 4) | Só o que o PR 4 mudou e o que depende disso: avisos de dados contraditórios, datas, exportação curta, horas previstas, trava de 5%, Resumo, "Para decidir", preventivas e README (sem o Windows) | 0 | 2 | 2 | 0 | Aprovado com ressalvas: os 8 critérios e os 3 ajustes passam nos casos previstos. Comuns: ano de abertura anterior a 1678 derruba a rotina sem dizer a OS; só a data de fim sem hora gera aviso falso sobre o MTTR. Continuam sem aviso: datas sem hora em planta 24 h e backlog menor quando a exportação cobre os planos, mas não as OS em aberto antigas |
+| 2026-12-30 | `0d2806c` (PR 5) | Só o que o PR 5 mudou e o que depende disso: planta 24 h, escala, domingo, duplas, turno da noite, base fictícia regerada, avisos de MTTR, datas sem hora e backlog, Excel e README (sem o Windows) | 0 | 4 | 2 | 0 | Aprovado com ressalvas: os critérios passam com a equipe de 10 técnicos, e o código novo repete 65 OS, 299,0 h e valor 350 com a base antiga. Comuns: com 20 técnicos (base multiplicada por 2) a otimização não terminou em 4 minutos, sem alerta (na `main`, 27 s; com 30 técnicos, a `main` também passou de 1 minuto); datas sem hora em planta 24 h avisam só ao lado do MTBF, mas o MTTR também muda; dupla sem turno em comum no dia prometido aparece como "dia já cheio" com o dia vazio; preventiva nova que vence no domingo fica no domingo no CSV, mas a programação pode adiantá-la sem aviso. Escaparam: o tempo da otimização (agravado no PR) e a data da preventiva nova |
+| 2026-12-30 | `fe1fb18` (PR 5, correções) | Só as correções dos 4 erros comuns de `0d2806c` e o que depende delas: tempo da otimização, avisos de datas sem hora, motivos em "Para decidir", preventiva nova, CSV e README (sem o Windows) | 0 | 3 | 0 | 3 | Aprovado com ressalvas: os 4 casos originais estão resolvidos, a referência se mantém (64 OS, 262,5 h, valor 330, 46 de 46) e o valor é igual ao do cálculo antigo em 254 casos sorteados. Comuns: em 1 de 10 casos sorteados com 40 técnicos o otimizador devolveu resposta inválida como "ótima", o código a aceitou e a rotina parou com "não coube na semana", sem gravar (nenhum caso com 10 ou 20); preventiva nova que começa no dia do vencimento e termina depois não gera aviso; o README ainda diz que as eletricistas do dia têm mais de 90% das horas tomadas (são 82% e 78%) |
 
 As revisões das paradas 1 e 2 (21/12/2026) não têm linha própria: o que elas decidiram está na seção 12 do `CLAUDE.md`, mas a contagem de erros não foi registrada.
 
 ## Bloqueios em aberto
 
-Situação em 30/12/2026, depois da verificação independente do passo 1 (PR 4, "avisar dados ruins na programação e nas preventivas"). A rotina avisa, mas não corrige o dado: o número continua errado até a correção na origem.
+Situação em 30/12/2026, com o passo 2 (planta 24 h) na `main`. Os quatro primeiros casos passaram pela verificação independente do passo 1 (PR 4), e os dois últimos, pela do passo 2 (PR 5). A rotina avisa, mas não corrige o dado: o número continua errado até a correção na origem.
 
 | Caso | Situação | O que falta |
 |---|---|---|
@@ -27,12 +29,25 @@ Situação em 30/12/2026, depois da verificação independente do passo 1 (PR 4,
 | Tipo que contradiz o código do plano | Resolvido com aviso | — |
 | Data de abertura ou programada impossível | Resolvido com aviso | — |
 | OS em aberto sem horas previstas | Resolvido com aviso | — |
-| Datas sem hora | **Em aberto** para planta que opera 24 h por dia, 7 dias por semana | O aviso fica desligado, e as falhas do mesmo dia no mesmo equipamento viram uma só: o MTBF da RT-401 passa de 968,3 h para 1.025,3 h (18 para 17 falhas). Na planta de 2 turnos, o aviso funciona |
-| Exportação só dos últimos meses | **Em aberto** para o backlog | Com 200 dias de exportação, os planos estão cobertos e nada é avisado, mas faltam OS em aberto antigas: o backlog cai de 2,06 para 1,73 semana. Para as preventivas, o aviso funciona |
+| Datas sem hora | Com aviso também em planta 24 h, verificado | O número continua errado: com a base antiga em planta 24 h, o MTBF da RT-401 vai de 968,3 h para 1.025,3 h (18 para 17 falhas), agora com aviso ao lado do MTBF, do MTTR e da disponibilidade. Uma única falha às 00:00, sem outro sinal, não é avisada |
+| Exportação só dos últimos meses | Com aviso também no backlog, verificado | Com 200 dias de exportação, o backlog cai de 2,06 para 1,73 semana, agora com aviso ao lado. O aviso é um indício: exportação de mais de 1 ano com a fila bem mais nova que o corte não avisa. Limites (350 dias e 80%) confirmados pelo John em 30/12/2026 |
 
-Os dois casos em aberto e o aviso falso abaixo ficam para o passo 2 (planta 24 h). Os dois "achados do passo 1", no fim desta página, também continuam sem aviso.
+**Os 4 erros comuns da revisão do PR 5, corrigidos no próprio PR e verificados em 30/12/2026:**
 
-**Aviso falso (erro comum):** quando só a data de fim vem sem hora, o Resumo avisa que o MTTR pode estar errado, mas ele está certo (4,9 h).
+- Equipe maior travava a otimização: agora termina em até cerca de 1 minuto, com aviso quando não prova que a solução é a melhor (tempos em `docs/planta-24h.md`).
+- Datas sem hora em planta 24 h: o aviso também aparece no MTTR e na disponibilidade.
+- "Dia já cheio" num dia vazio: a aba "Para decidir" mostra o motivo verdadeiro.
+- Preventiva nova que mudava de dia em silêncio: há aviso com o motivo, e o CSV usa a data da programação.
+
+**Pendentes: 3 erros comuns das correções do PR 5.** O merge foi autorizado pelo John com eles em aberto; a correção está prevista para o começo do passo 3.
+
+- Preventiva nova que começa no dia do vencimento e termina depois não gera aviso.
+- Com 40 técnicos, 1 de 10 casos sorteados parou com "não coube na semana", sem gravar nada (nenhum com 10 ou 20): o otimizador devolveu uma resposta inválida como "ótima", e o código a aceitou.
+- O README ainda diz que as eletricistas do dia têm mais de 90% das horas tomadas; são 82% e 78%.
+
+Os dois "achados do passo 1", no fim desta página, também continuam sem aviso.
+
+**Aviso falso (erro comum), corrigido no passo 2:** quando só a data de fim vinha sem hora, o Resumo avisava que o MTTR podia estar errado, mas ele estava certo (4,9 h).
 
 **Aviso que não para a rotina (custo conhecido):** a OS cancelada só com data de fim não conta no limite de 5%. Com 36 preventivas feitas gravadas assim, a rotina avisa, mas não para, e manda abrir 23 preventivas em vez de 2.
 

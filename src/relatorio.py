@@ -17,6 +17,7 @@ from openpyxl.drawing.line import LineProperties
 from openpyxl.styles import Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
+from src import calendario
 from src import configuracao as cfg
 
 COR_DESTAQUE = "1F4E79"   # azul escuro: a única cor de destaque
@@ -414,8 +415,11 @@ def aba_log(writer, log, diagnostico, totais):
 # Programação semanal (Fase 3): arquivo separado
 # ---------------------------------------------------------------------------
 
-def aba_para_decidir(writer, decisoes, outros, rotulo, inicio, versao):
-    """Primeira aba: só o que a ferramenta não resolve e depende do programador."""
+def aba_para_decidir(writer, decisoes, outros, rotulo, inicio, versao, ultimo_dia=5):
+    """Primeira aba: só o que a ferramenta não resolve e depende do programador.
+
+    ultimo_dia: 5 = a semana vai até sábado; 6 = até domingo.
+    """
     resumo = decisoes.groupby("assunto", sort=False).size().rename("quantidade").reset_index()
     resumo["onde_ver"] = "lista abaixo"
     resumo = pd.concat([resumo, outros], ignore_index=True)
@@ -423,7 +427,7 @@ def aba_para_decidir(writer, decisoes, outros, rotulo, inicio, versao):
     aba = "Para decidir"
     ultima = escrever_tabela(writer, aba, resumo, linha=5, titulo="Resumo")
     ws = writer.sheets[aba]
-    fim = inicio + pd.Timedelta(days=5)
+    fim = inicio + pd.Timedelta(days=ultimo_dia)
     escrever_titulo(ws, 1, f"Programação {rotulo}: o que depende de você", tamanho=14)
     escrever_nota(ws, 2, f"Semana de {inicio:%d/%m/%Y} a {fim:%d/%m/%Y}. A programação já está montada "
                          f"({versao}) nas abas 'Por técnico' e 'Por dia'.")
@@ -446,6 +450,7 @@ def aba_por_tecnico(writer, aba, resumo, detalhe):
 
 
 def aba_por_dia(writer, aba, por_dia):
+    com_escala = "turno" in por_dia.columns
     # Grade técnico x dia com as horas, para ver a semana de relance
     grade = por_dia.pivot_table(index=["id_tecnico", "nome"], columns="dia", values="horas",
                                 aggfunc="sum", fill_value=0, sort=False).reset_index()
@@ -457,18 +462,19 @@ def aba_por_dia(writer, aba, por_dia):
     ws = writer.sheets[aba]
     escrever_titulo(ws, 1, aba, tamanho=14)
     escrever_nota(ws, 2, "OS com data prometida ficam no dia prometido; as outras ocupam os horários livres. "
-                         "Uma OS pode continuar em outro dia.")
+                         "Uma OS pode continuar em outro dia."
+                         + (" O turno que atravessa a meia-noite fica no dia em que começa." if com_escala else ""))
     escrever_tabela(writer, aba, por_dia, linha=ultima + 4, titulo="Programação detalhada")
     ajustar_larguras(ws)
 
 
-def aba_comparacao(writer, comparacao, resumos):
+def aba_comparacao(writer, comparacao, resumos, jornada_txt):
     aba = "Comparação"
     ultima = escrever_tabela(writer, aba, comparacao, linha=5, titulo="Regra simples x otimização")
     ws = writer.sheets[aba]
     escrever_titulo(ws, 1, "Comparação das duas versões", tamanho=14)
     escrever_nota(ws, 2, "As OS prometidas entram iguais nas duas; elas só diferem no resto das horas. "
-                         f"Capacidade programável: {cfg.FRACAO_PROGRAMAVEL:.0%} das {sum(cfg.JORNADA_DIA)} h. Valor da OS = peso da prioridade x peso da criticidade.")
+                         f"Capacidade programável: {cfg.FRACAO_PROGRAMAVEL:.0%} {jornada_txt}. Valor da OS = peso da prioridade x peso da criticidade.")
     escrever_nota(ws, 3, "A otimização garante primeiro as OS de prioridade 1, depois as de 2 e só então o valor total.")
     formato_linha = {"Horas programadas": HORAS, "% do valor possível": PCT}
     for r in range(6, 6 + len(comparacao)):
@@ -481,15 +487,16 @@ def aba_comparacao(writer, comparacao, resumos):
 
 
 def gerar_programacao(caminho, rotulo, inicio, versao, decisoes, outros, resumo, detalhe, por_dia,
-                      comparacao, resumos):
+                      comparacao, resumos, ultimo_dia=5, com_escala=False):
     """Excel da programação, na ordem em que o programador usa:
     o que decidir, a semana por técnico e por dia, e por último a comparação das versões.
     """
+    jornada_txt = "das horas da escala de cada técnico" if com_escala else f"das {sum(cfg.JORNADA_DIA)} h"
     with pd.ExcelWriter(caminho, engine="openpyxl") as writer:
-        aba_para_decidir(writer, decisoes, outros, rotulo, inicio, versao)
+        aba_para_decidir(writer, decisoes, outros, rotulo, inicio, versao, ultimo_dia)
         aba_por_tecnico(writer, "Por técnico", resumo, detalhe)
         aba_por_dia(writer, "Por dia", por_dia)
-        aba_comparacao(writer, comparacao, resumos)
+        aba_comparacao(writer, comparacao, resumos, jornada_txt)
 
 
 # ---------------------------------------------------------------------------
@@ -562,8 +569,12 @@ def aba_linha_do_tempo(writer, historico, removidas):
     escrever_nota(ws, 2, f"{numero_br(len(linha_do_tempo))} OS, todas as da base tratada. Use o filtro da coluna TAG "
                          f"para ver um equipamento. {removidas} linhas duplicadas saíram na limpeza: a lista está na "
                          "aba Qualidade (histórico) do relatório semanal.")
-    escrever_nota(ws, 3, "Parado no relógio = como está na OS, com noite e domingo. Por isso pode passar das "
-                         "horas paradas da ficha, que contam só o horário de operação.")
+    if calendario.sempre_em_operacao():
+        escrever_nota(ws, 3, "Parado no relógio = como está na OS. A planta opera 24 h por dia: só passa das horas "
+                             "paradas da ficha quando duas OS são da mesma parada ou ela continua depois do período.")
+    else:
+        escrever_nota(ws, 3, "Parado no relógio = como está na OS, com noite e domingo. Por isso pode passar das "
+                             "horas paradas da ficha, que contam só o horário de operação.")
     ws.auto_filter.ref = f"A5:{get_column_letter(len(linha_do_tempo.columns))}{ultima}"
     ws.freeze_panes = "D6"
     ajustar_larguras(ws)

@@ -41,6 +41,7 @@ def ficha_de(resultado, tag):
 # Contas à mão
 # ---------------------------------------------------------------------------
 
+@pytest.mark.usefixtures("planta_2_turnos")   # a conta à mão supõe 96 h por semana
 def test_ficha_com_conta_a_mao():
     """B-101: paradas de 4 h (desgaste) e 6 h (elétrica) numa semana de 96 h de operação."""
     resultado, _, _ = montar(
@@ -59,6 +60,7 @@ def test_ficha_com_conta_a_mao():
     assert (ficha["total_os"], ficha["custo_zero"], ficha["custo_vazio"]) == (3, 1, 0)
 
 
+@pytest.mark.usefixtures("planta_2_turnos")   # a conta à mão supõe 96 h por semana
 def test_ficha_usa_os_mesmos_numeros_do_relatorio():
     resultado, tratada, _ = montar(FALHA, {**FALHA, "tag": "B-102", "data_abertura": "2026-12-12 20:00",
                                            "data_inicio": "2026-12-12 20:00", "data_fim": "2026-12-14 09:00",

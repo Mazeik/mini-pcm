@@ -56,10 +56,12 @@ mini-pcm/
 ├── saidas/                 # relatórios Excel e gráficos gerados
 ├── docs/img/               # gráficos do README
 ├── docs/implantacao.md     # roteiro para usar com dados reais
+├── docs/planta-24h.md      # como preencher a escala e por que os números mudaram
 ├── src/
 │   ├── configuracao.py     # nome da planta, calendário, pesos, reserva e limites
 │   ├── conferencia.py      # conferência com o gabarito, roda à parte
-│   ├── calendario.py       # horário de operação da planta (seg a sáb, 06h-22h)
+│   ├── calendario.py       # horas de operação da planta (24 h, todos os dias; ajustável)
+│   ├── escala.py           # escala dos técnicos: quem trabalha em que dia (escala.csv)
 │   ├── arquivos.py         # gravação segura (tudo ou nada, versões anteriores), registro e alerta
 │   ├── gerar_dados.py      # fase 0
 │   ├── limpeza.py          # fase 1
@@ -83,7 +85,7 @@ Bibliotecas: `pandas`, `numpy`, `openpyxl`, `matplotlib`, `pytest`. Na fase 3, `
 
 ## 4. A planta fictícia
 
-**Lubrificantes Serra Azul (fictícia)**: planta de mistura e envase de óleos lubrificantes, operação em 2 turnos, 6 dias por semana: **segunda a sábado, das 06:00 às 22:00 (96 h por semana)**; domingo parado.
+**Lubrificantes Serra Azul (fictícia)**: planta de mistura e envase de óleos lubrificantes, operação **24 h por dia, todos os dias (168 h por semana)**, com manutenção em todos os turnos. *(Até 30/12/2026: 2 turnos, segunda a sábado, 96 h.)*
 
 ### Áreas e equipamentos (cerca de 30)
 
@@ -98,7 +100,7 @@ Bibliotecas: `pandas`, `numpy`, `openpyxl`, `matplotlib`, `pytest`. Na fase 3, `
 Cada equipamento tem **criticidade A, B ou C** (A = para a produção ou envolve segurança).
 
 ### Especialidades e equipe
-Mecânica, elétrica, instrumentação e lubrificação. Cerca de 10 técnicos fictícios, com 44 h por semana cada.
+Mecânica, elétrica, instrumentação e lubrificação. 10 técnicos fictícios em escala 12 x 36 (média de 42 h por semana), em turmas alternadas, de dia e de noite.
 
 ---
 
@@ -111,6 +113,8 @@ Gera 2 anos de histórico. **Usar semente fixa** (`numpy.random.default_rng(42)`
 **equipamentos.csv**: `tag, descricao, tipo, area, criticidade, data_instalacao`
 
 **tecnicos.csv**: `id_tecnico, nome, especialidade, turno, horas_semana`
+
+**escala.csv** (opcional): `id_tecnico, data, horas, turno`. Uma linha por técnico e dia; folga = 0. Ver `docs/planta-24h.md`.
 
 **plano_preventiva.csv**: `id_plano, tag, tarefa, especialidade, periodicidade_dias, horas_estimadas`
 
@@ -152,7 +156,7 @@ Gera 2 anos de histórico. **Usar semente fixa** (`numpy.random.default_rng(42)`
 **Salvar também `dados/brutos/gabarito.json`** com os parâmetros usados (MTBF e MTTR verdadeiros por tipo, quantidade de defeitos inseridos). Serve para conferir se a limpeza e os indicadores chegaram perto da verdade.
 
 ### Critério de aceite
-- [ ] Rodar `python src/gerar_dados.py` gera os 4 CSVs e o gabarito.
+- [ ] Rodar `python src/gerar_dados.py` gera os 5 CSVs e o gabarito.
 - [ ] Rodar de novo gera exatamente os mesmos dados.
 - [ ] O John consegue abrir os CSVs no Excel e entende cada coluna.
 
@@ -396,3 +400,20 @@ Anotar aqui toda decisão de regra de negócio tomada durante o projeto (data, d
 | 2026-12-30 | **Passo 1, ajuste 2 da pesquisa:** código de plano `000000` (ou outro de `CODIGOS_SEM_PLANO`, em `src/configuracao.py`) conta como OS sem plano. Aprovado pelo John. | O TOTVS Protheus grava as corretivas no plano 000000: todas pareceriam contradição. |
 | 2026-12-30 | **Passo 1, ajuste 3 da pesquisa:** OS programada antes da abertura e OS cancelada só com data de fim (sem horas e sem tempo parado) geram aviso, mas **não contam nos 5%** que param a rotina. O limite da data programada é o maior entre 1 ano e a maior periodicidade dos planos. **Completa** a trava do passo 1. Aprovado pelo John. | Emergência é registrada depois do serviço, o sistema pode gravar no fim a data do cancelamento, e um plano de 2 anos gera data distante e correta. |
 | 2026-12-30 | **Limitação aceita:** ano de abertura anterior a 1678 derruba a rotina com mensagem em inglês, sem dizer a OS; nada é gravado. Não corrigir. Decisão do John. | A base a ser usada não terá datas tão antigas. |
+| 2026-12-30 | **Planta 24 h (passo 2):** a planta fictícia opera 24 h, todos os dias (168 h por semana). **Substitui** a D1 de 2026-12-20. Dados brutos regerados: 5.410 OS, antes 5.408. Aprovado pelo John. | A manutenção que o projeto quer imitar trabalha 24 h, em turnos. |
+| 2026-12-30 | **Escala dos técnicos:** com `escala.csv`, a programação só usa cada técnico nos dias e nas horas dele, com a mesma reserva de 20%. Nenhuma escala fica no código. Sem o arquivo, vale `JORNADA_DIA`, com aviso. **Completa** a distribuição por dia de 2026-12-18. Aprovado pelo John. | A escala real só será conhecida na implantação, e deve ser de 12 h. |
+| 2026-12-30 | **Escala, turno da noite:** as horas ficam no dia em que o turno começa. Confirmado pelo John em 30/12/2026. | Dividir na meia-noite faria um turno de 12 h parecer dois meios dias. |
+| 2026-12-30 | **Escala, erros:** técnico desconhecido, horas vazias ou fora de 0 a 24, dia repetido, mais de 60 h na semana, horas para quem está de férias ou semana sem nenhuma linha param a rotina, antes de gravar. Dia que falta conta como **folga**, com aviso. Confirmado pelo John em 30/12/2026. | Programar quem não está na planta é pior do que deixar horas livres. |
+| 2026-12-30 | **Domingo:** OS prometida ou preventiva que vence no domingo fica no domingo se alguém da especialidade trabalha nesse dia. Se não, a prometida é adiantada, com aviso, e a preventiva vai para o último dia com equipe antes de vencer. **Substitui**, para quem trabalha no domingo, a D7 e a regra de 2026-12-18. Aprovado pelo John, inclusive a mudança de dia da OS prometida para a folga da especialidade. | A folga da especialidade impede manter o domingo sem descumprir a escala. |
+| 2026-12-30 | **Dupla com escala:** os dois fazem a OS nos mesmos dias, no mesmo turno e com as mesmas horas por dia. Dupla de dia e noite só quando nenhum turno dá conta (D2), com aviso. A otimização escolhe a equipe pelas horas em comum, e a conferência é feita de novo no resultado pronto (`verificar_escala`). | Dois técnicos do mesmo turno em turmas alternadas nunca se encontram. |
+| 2026-12-30 | **Escala, P1 e P2:** entre equipes com o mesmo valor, a otimização escolhe a que trabalha mais cedo. Confirmado pelo John em 30/12/2026. | A emergência podia cair com quem só volta na quinta. |
+| 2026-12-30 | **Horas da equipe:** a programação usa a escala da semana; o backlog e a ocupação das preventivas continuam com `horas_semana` (média da escala). Feriado sai só das horas de operação quando há escala. | No 12 x 36, uma semana tem 48 h e a outra 36 h: o backlog oscilaria sem o trabalho mudar. |
+| 2026-12-30 | **Datas sem hora em planta 24 h:** a falha às 00:00 é avisada se as outras datas da OS também vieram às 00:00, ou se o mesmo equipamento tem outra falha às 00:00 do mesmo dia. O aviso aparece ao lado do MTBF e do MTTR. | Em planta 24 h uma falha à meia-noite é possível, então 00:00 sozinho não basta. |
+| 2026-12-30 | **Backlog com exportação curta (dois limites novos, confirmados pelo John):** avisa se a exportação cobre menos de 350 dias (`DIAS_MINIMOS_DO_BACKLOG`), ou se a OS em aberto mais antiga tem 80% ou mais da idade da exportação (`FILA_PERTO_DO_CORTE`). Não avisa se há OS em aberto bem mais antigas que o histórico: elas foram exportadas à parte. | Com 200 dias, o backlog caía de 2,06 para 1,73 sem aviso. O arquivo não diz o que falta nele: o aviso é um indício. |
+| 2026-12-30 | **Fim sem hora:** data de fim às 00:00 do mesmo dia do início não é mais tratada como data invertida. | Gerava aviso falso sobre o MTTR. |
+| 2026-12-30 | **Equipe da planta fictícia:** 12 x 36, os mesmos 10 técnicos e turnos, em duas turmas; 42 h por semana, antes 44 h. Confirmado pelo John em 30/12/2026; fácil de trocar. | Ter gente em todos os turnos mudando o mínimo. |
+| 2026-12-30 | **Nova referência** (`main.py --foto 2026-12-14`): 433 testes; 64 OS, 262,5 h, valor 330, 46 de 46 prometidas. Antes: 65 OS, 299,0 h, valor 350, 45 de 45, que o código novo repete com a base antiga. Cada diferença está em `docs/planta-24h.md`. Os testes com conta à mão de 96 h fixam o calendário de 2 turnos (`tests/conftest.py`). | A base mudou, e não o cálculo. |
+| 2026-12-30 | **Tempo da otimização:** cada especialidade é resolvida em separado, com 60 s no total (`SEGUNDOS_DA_OTIMIZACAO`). Se o tempo acaba, vale a melhor programação achada, nunca pior que a da regra simples, com aviso no terminal e em "Para decidir". Restrições e datas prometidas valem sempre. Correção pedida pelo John; o valor de 60 s é proposta do Claude, a confirmar. | Com 20 técnicos, a rotina não terminava em 4 minutos: quase todo o tempo ia para provar que a solução era a melhor. |
+| 2026-12-30 | **Preventiva nova:** fica no dia em que vence (a atrasada, no primeiro da semana). Sem espaço, vai para o dia livre mais perto **antes** do vencimento e, se não houver, para os primeiros dias livres. Toda mudança aparece em "Para decidir" como "Preventiva mudou de dia", com o motivo. O CSV de preventivas a abrir usa a data da programação; a que não coube na semana sai sem data, com aviso. Mudança com aviso autorizada pelo John; a ordem dos dias é do Claude. | A preventiva mudava de dia sem aviso, e o CSV dizia uma data e a programação outra. |
+| 2026-12-30 | **Motivo da data ajustada:** "dia já cheio" só aparece quando as OS prometidas ocuparam as horas do dia. Os outros motivos têm texto próprio: folga da especialidade, feriado, técnicos em turnos diferentes, técnicos de menos no dia ou horas livres que não bastam para a OS inteira. | O motivo errado levava o programador a procurar espaço num dia vazio. |
+| 2026-12-30 | **Datas sem hora em planta 24 h:** o aviso vale para MTBF, MTTR e disponibilidade: os três tendem a ficar maiores que o real. | Quando duas falhas viram uma só, sobra a duração da mais longa. |

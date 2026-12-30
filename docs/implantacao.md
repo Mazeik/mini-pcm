@@ -2,7 +2,7 @@
 
 O repositório é um modelo com dados fictícios. Para usar com dados reais, siga as etapas na ordem.
 
-> **Bloqueio em aberto (30/12/2026):** não use os indicadores nem a lista de preventivas para decidir com dados reais. Quatro dos seis casos conhecidos que mudam o resultado têm aviso verificado (OS cancelada com serviço feito, tipo que contradiz o código do plano, data impossível e OS sem horas previstas): o número continua errado até o dado ser corrigido na origem. Dois ainda passam sem aviso em parte das situações: datas sem hora em planta que opera 24 h por dia, e backlog menor quando a exportação é curta. Detalhes em [revisoes.md](revisoes.md).
+> **Bloqueio em aberto (30/12/2026):** não use os indicadores nem a lista de preventivas para decidir com dados reais. Os seis casos conhecidos que mudam o resultado têm aviso, conferido pela verificação independente (OS cancelada com serviço feito, tipo que contradiz o código do plano, data impossível, OS sem horas previstas, datas sem hora e exportação curta): o número continua errado até o dado ser corrigido na origem. Detalhes em [revisoes.md](revisoes.md).
 
 ## 1. Autorização
 
@@ -14,7 +14,7 @@ O repositório é um modelo com dados fictícios. Para usar com dados reais, sig
 ## 2. Cópia separada
 
 - [ ] Baixe o ZIP do repositório (não use `git clone`: a cópia continuaria ligada ao repositório público).
-- [ ] Na cópia, apague `src/gerar_dados.py`, `tests/test_adaptacao.py` (usa o gerador) e o conteúdo de `dados/brutos/`, `dados/tratados/` e `saidas/`.
+- [ ] Na cópia, apague `src/gerar_dados.py`, `tests/test_adaptacao.py` e `tests/test_planta_24h.py` (usam o gerador) e o conteúdo de `dados/brutos/`, `dados/tratados/` e `saidas/`.
 - [ ] Instale as bibliotecas como no README.
 
 ## 3. Entender a exportação
@@ -27,8 +27,11 @@ Compare com a lista de colunas da seção 5 do `CLAUDE.md` e responda:
 - [ ] O equipamento parado e o tempo de parada são preenchidos? Sem eles, MTBF e MTTR não valem.
 - [ ] As horas são homem-hora (somando os técnicos) ou horas de relógio? O projeto espera homem-hora.
 - [ ] A exportação traz **todas** as OS, sem filtro de área, status ou período curto? Ela precisa cobrir pelo menos a maior periodicidade dos planos (preventiva anual = mais de 1 ano de OS).
+- [ ] As OS **em aberto** vieram todas, sem limite de data? Exporte-as à parte se o histórico for curto: sem as antigas, o backlog sai menor que o real.
+- [ ] A planta opera em que horário? Opera 24 h, todos os dias: `HORA_INICIO = 0`, `HORA_FIM = 24`, `DIAS_DE_OPERACAO = 7`.
+- [ ] Qual é a escala de cada técnico, com folgas e turno da noite? → `dados/brutos/escala.csv` ([como preencher](planta-24h.md)). Pergunte também quantas horas por turno são de intervalo e de passagem de turno.
 - [ ] Que código o sistema grava na OS sem plano? O TOTVS Protheus grava `000000` nas corretivas. → `CODIGOS_SEM_PLANO`
-- [ ] As datas vêm **com hora**? Só com o dia, o MTTR fica errado numa planta que fecha à noite.
+- [ ] As datas vêm **com hora**? Só com o dia, o MTTR fica errado numa planta que fecha à noite, e numa planta 24 h as falhas do mesmo dia viram uma só.
 - [ ] O histórico tem mais de 10 anos? Aumente `ANOS_ABERTURA_MAXIMO`, senão as OS mais antigas viram aviso.
 
 Tudo isso se ajusta em `src/configuracao.py`, junto com turnos, feriados, pesos, reserva de horas, `MOSTRAR_NOMES` e os limites das travas. Troque também `NOME_PLANTA` e deixe `AVISO_DADOS = ""`.
@@ -58,7 +61,7 @@ A ferramenta roda ao lado do processo atual, que continua valendo. Toda semana, 
 
 Agende como no README, sem `--mesmo-assim`, com um usuário comum (não administrador). Toda segunda:
 
-1. Atualize as horas de cada técnico em `tecnicos.csv` (férias = 0).
+1. Atualize as horas de cada técnico em `tecnicos.csv` (férias = 0) e confira se `escala.csv` tem a semana que será programada.
 2. Abra a pasta `saidas/`. Se existir **`ATENCAO_A_ROTINA_PAROU.txt`**, os arquivos são de uma execução anterior: leia o motivo.
 3. Confira a data do arquivo e comece pela aba "Para decidir".
 

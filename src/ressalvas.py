@@ -17,11 +17,14 @@ import re
 
 import pandas as pd
 
-from src import calendario, indicadores
+from src import calendario, indicadores, preventivas
 from src import configuracao as cfg
 
 UM_DIA = pd.Timedelta(days=1)
 UMA_HORA = pd.Timedelta(hours=1)
+
+# Uma OS em aberto até este número de dias mais antiga que o começo da exportação ainda conta como corte
+FOLGA_DO_CORTE = 30
 
 # coluna de marcação: (problema na aba Qualidade, o que corrigir, efeito mostrado no Resumo,
 #                      data que diz em que semana o problema pesa)
@@ -62,6 +65,10 @@ RESSALVAS = {
                        "real e a disponibilidade, maior; falhas do mesmo dia viram uma só", "data_abertura"),
 }
 
+# Numa planta 24 h, a data sem hora tem outro efeito: não há noite fechada para esconder a parada
+EFEITO_SEM_HORA_24H = ("falhas do mesmo dia no mesmo equipamento viram uma só: o número de falhas fica menor e o MTBF, "
+                       "maior que o real; o MTTR e a disponibilidade também tendem a ficar maiores")
+
 # Problemas que mexem na lista que o programador vai usar -> assunto na aba "Para decidir"
 PARA_DECIDIR = {
     "cancelada_com_servico": "Conferir OS cancelada com serviço",
@@ -100,6 +107,27 @@ def plano_escrito(codigo):
 def fim_do_dia_sem_hora(datas):
     """Data sem hora (00:00) vale até o fim daquele dia: '08/12' pode ser 08/12 às 18h."""
     return datas.where(datas != datas.dt.normalize(), datas + UM_DIA)
+
+
+def falhas_sem_hora(tabela):
+    """True nas falhas cuja abertura parece ter vindo sem hora (00:00).
+
+    Planta que fecha à noite: ninguém registra uma falha à meia-noite, então 00:00 já basta.
+    Planta 24 h: uma falha à meia-noite é possível. Só é marcada se as outras datas preenchidas da OS
+    também estão em 00:00, ou se o mesmo equipamento tem outra falha às 00:00 do mesmo dia (é o caso
+    em que as duas viram uma só).
+    """
+    falha = indicadores.eh_falha(tabela)
+    zero_hora = falha & (tabela["data_abertura"] == tabela["data_abertura"].dt.normalize())
+    if not calendario.sempre_em_operacao():
+        return zero_hora
+    outras = tabela[["data_inicio", "data_fim"]]
+    preenchidas = outras.notna().sum(axis=1)
+    em_zero = (outras["data_inicio"] == outras["data_inicio"].dt.normalize()).astype(int) \
+        + (outras["data_fim"] == outras["data_fim"].dt.normalize()).astype(int)
+    so_dias = (preenchidas > 0) & (em_zero == preenchidas)
+    juntas = tabela[zero_hora].duplicated(["tag", "data_abertura"], keep=False).reindex(tabela.index, fill_value=False)
+    return zero_hora & (so_dias | juntas)
 
 
 VALEM_NA_CANCELADA = {"cancelada_com_servico", *PARA_DECIDIR}
@@ -149,10 +177,7 @@ def condicoes(tabela, planos=None, exportacao=None, periodicidade_maxima=None):
         "programada_antes_da_abertura": programada.dt.normalize() < abertura.dt.normalize(),
         "programada_longe_demais": pd.Series(False, index=tabela.index),
         "abertura_antiga": pd.Series(False, index=tabela.index),
-        # Uma falha registrada exatamente à meia-noite, com a planta fechada, é data sem hora.
-        # Numa planta que nunca para, a hora não muda as horas paradas
-        "falha_sem_hora": corretiva & parou & (abertura == abertura.dt.normalize())
-                          & (calendario.HORAS_POR_SEMANA < 168),
+        "falha_sem_hora": falhas_sem_hora(tabela),
     }
     if exportacao is not None:
         dia = pd.Timestamp(exportacao).normalize()
@@ -220,6 +245,8 @@ def textos(tratada, inicio, fim, inicio_periodo, desde=None):
     semana, periodo = contar(tratada, inicio, fim), contar(tratada, inicio_periodo, fim)
     frases = []
     for coluna, (problema, _, efeito, _) in RESSALVAS.items():
+        if coluna == "falha_sem_hora" and calendario.sempre_em_operacao():
+            efeito = EFEITO_SEM_HORA_24H
         limite = desde if desde is not None and coluna in PESAM_NAS_PREVENTIVAS else inicio_periodo
         total = int(ainda_pesam(tratada, coluna, min(limite, inicio_periodo)).sum())
         if total or periodo[coluna]:
@@ -234,8 +261,36 @@ def sem_horas_no_backlog(tratada, momento):
     return int((~(abertas["horas_estimadas"] > 0)).sum()), len(abertas)
 
 
-def observacoes(tratada, fim, semanas=12):
-    """{indicador: texto que aparece ao lado dele no Resumo}. Vazio se não há nada a dizer."""
+def fila_perto_do_corte(tratada, exportacao):
+    """Texto de aviso se OS em aberto antigas podem ter ficado fora da exportação, ou None.
+
+    O arquivo não diz o que falta nele. Há dois sinais: a exportação cobre menos de um ano, ou a OS em
+    aberto mais antiga tem quase a idade da exportação (a fila parece cortada ali). Se há OS em aberto
+    bem mais antigas que o começo do histórico, elas foram exportadas à parte, e não falta nada.
+    Ignora 1% das mais antigas (pelo menos uma), para uma OS solta não esconder o corte.
+    """
+    inicio = preventivas.inicio_da_exportacao(tratada)
+    if inicio is None:
+        return None
+    dia = pd.Timestamp(exportacao).normalize()
+    em_aberto = ~tratada["status"].isin(["Concluída", "Cancelada"]) & ~tratada["abertura_antiga"]
+    idades = (dia - tratada.loc[em_aberto, "data_abertura"].dropna()).dt.days
+    if idades.empty:
+        return None
+    cobertos = (dia - inicio).days
+    idade = idades.quantile(1 - preventivas.FRACAO_ANTIGA_IGNORADA, interpolation="lower")
+    curta = cobertos < cfg.DIAS_MINIMOS_DO_BACKLOG or idade >= cfg.FILA_PERTO_DO_CORTE * cobertos
+    if not curta or idade > cobertos + FOLGA_DO_CORTE:
+        return None
+    return (f"Pode ser menor que o real: a exportação começa perto de {inicio:%d/%m/%Y} ({cobertos} dias), e OS em aberto "
+            "mais antigas podem ter ficado de fora. Exportar todas as OS em aberto, sem limite de data")
+
+
+def observacoes(tratada, fim, semanas=12, exportacao=None):
+    """{indicador: texto que aparece ao lado dele no Resumo}. Vazio se não há nada a dizer.
+
+    exportacao: dia da exportação, para conferir se a fila de OS em aberto parece cortada.
+    """
     notas = {}
     fotos = [fim - pd.Timedelta(weeks=k) for k in range(semanas)]   # os fins de semana da média de 12 semanas
     sem_horas, abertas = sem_horas_no_backlog(tratada, fim)
@@ -243,8 +298,16 @@ def observacoes(tratada, fim, semanas=12):
     if fotos_com_problema:
         notas["backlog_semanas"] = (f"Menor que o real: {sem_horas} das {abertas} OS em aberto sem horas previstas "
                                     f"(problema em {fotos_com_problema} das {semanas} semanas)")
+    corte = fila_perto_do_corte(tratada, exportacao) if exportacao is not None else None
+    if corte:
+        notas["backlog_semanas"] = ". ".join(filter(None, [notas.get("backlog_semanas"), corte]))
     if contar(tratada, fotos[-1] - pd.Timedelta(weeks=1), fim)["falha_sem_hora"]:
-        notas["mttr_h"] = "Tende a ser menor que o real: há falhas com data de abertura sem hora"
+        if calendario.sempre_em_operacao():
+            # Das falhas que viram uma só, fica a duração da mais longa: menos falhas e menos horas paradas
+            for indicador in ["mtbf_h", "mttr_h", "disponibilidade"]:
+                notas[indicador] = "Tende a ser maior que o real: há falhas sem hora, e as do mesmo dia viram uma só"
+        else:
+            notas["mttr_h"] = "Tende a ser menor que o real: há falhas com data de abertura sem hora"
     return notas
 
 

@@ -66,6 +66,15 @@ def os_aberta_por_plano(os_):
     return abertas.groupby("id_plano")["numero_os"].min()
 
 
+def inicio_da_exportacao(os_):
+    """Primeiro dia que a exportação cobre, contado pelas OS concluídas (ou None, se não há nenhuma).
+
+    Ignora a parte mais antiga: uma OS solta de anos atrás não prova que o histórico foi exportado.
+    """
+    fins = os_.loc[os_["status"] == "Concluída", "data_fim"].dropna()
+    return None if fins.empty else fins.quantile(FRACAO_ANTIGA_IGNORADA, interpolation="higher").normalize()
+
+
 def conferir_cobertura(plano, os_, exportacao):
     """Planos cuja última execução pode estar fora da exportação, ou None se ela cobre todos.
 
@@ -73,12 +82,11 @@ def conferir_cobertura(plano, os_, exportacao):
     aparece "sem execução registrada", e a rotina manda abrir de novo o que já foi feito.
     A cobertura é contada pelas OS concluídas: OS antiga ainda em aberto não prova nada.
     """
-    fins = os_.loc[os_["status"] == "Concluída", "data_fim"].dropna()
+    primeira = inicio_da_exportacao(os_)
     dia = pd.Timestamp(exportacao).normalize()
-    if fins.empty:
+    if primeira is None:
         dias, desde = 0, "nenhuma OS concluída com data de fim"
     else:
-        primeira = fins.quantile(FRACAO_ANTIGA_IGNORADA, interpolation="higher").normalize()
         dias, desde = (dia - primeira).days, f"99% das OS concluídas são de {primeira:%d/%m/%Y} em diante ({(dia - primeira).days} dias)"
     maiores = plano[plano["periodicidade_dias"] > dias]
     if maiores.empty:
@@ -177,19 +185,38 @@ def tirar_do_feriado(dia, primeiro_dia):
     return dia
 
 
-def os_para_abrir(lista, referencia):
+def dia_com_equipe(dia, dias, primeiro_dia):
+    """O próprio dia, se há equipe nele; senão, o dia com equipe anterior (para não vencer) ou, se não
+    houver na semana, o próximo. dias: datas em que a especialidade trabalha (pode ser vazio)."""
+    antes = [d for d in dias if primeiro_dia <= d <= dia]
+    depois = [d for d in dias if d > dia]
+    return max(antes) if antes else min(depois, default=dia)
+
+
+def os_para_abrir(lista, referencia, dias_de_trabalho=None):
     """CSV pronto para virar OS: só os planos que ainda não têm OS aberta.
+
+    A data daqui é a sugerida; a que vai para o arquivo é a da programação pronta
+    (programacao.datas_das_preventivas).
 
     Plano com OS concluída sem data de fim também fica fora: a preventiva pode já ter sido feita.
 
     Atrasada é programada para o primeiro dia da semana; as outras, para o vencimento.
     Vencimento no domingo vai para o sábado anterior, para não vencer (decisão D7).
+
+    dias_de_trabalho: {especialidade: datas da semana com equipe}, quando há escala ou jornada no
+    domingo. Aí a preventiva só sai do dia em que vence se ninguém da especialidade trabalha nele.
     """
     conferir = lista["observacao"].str.startswith(SEM_DATA_FIM)
     sem_os = lista[lista["os_aberta"].isna() & ~conferir].copy()
     programada = sem_os["vencimento"].where(sem_os["situacao"] == "Vencendo", referencia)
-    programada = programada.where(programada.dt.day_of_week != 6, programada - pd.Timedelta(days=1))
-    programada = programada.map(lambda dia: tirar_do_feriado(dia, referencia), na_action="ignore")
+    if dias_de_trabalho is None:
+        programada = programada.where(programada.dt.day_of_week != 6, programada - pd.Timedelta(days=1))
+        programada = programada.map(lambda dia: tirar_do_feriado(dia, referencia), na_action="ignore")
+    else:
+        programada = pd.Series([dia_com_equipe(dia, dias_de_trabalho.get(especialidade, ()), referencia)
+                                for dia, especialidade in zip(programada, sem_os["especialidade"])],
+                               index=sem_os.index, dtype="datetime64[us]")
     programada = pd.to_datetime(programada)
     return pd.DataFrame({
         "tag": sem_os["tag"],
@@ -201,5 +228,6 @@ def os_para_abrir(lista, referencia):
         "data_programada": programada.dt.normalize() + pd.Timedelta(hours=7),
         "horas_estimadas": sem_os["horas_estimadas"],
         "situacao": sem_os["situacao"],
+        "vencimento": sem_os["vencimento"].dt.normalize(),
         "dias_atraso": sem_os["dias_atraso"],
     }).reset_index(drop=True)
