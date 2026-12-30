@@ -29,7 +29,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src import classificador, indicadores, limpeza, preventivas, programacao, relatorio, travas
+from src import classificador, indicadores, limpeza, preventivas, programacao, relatorio, ressalvas, travas
 from src.arquivos import entregar, proteger_formulas, registrar_execucao
 from src.configuracao import MOSTRAR_NOMES
 
@@ -77,7 +77,7 @@ def main():
         tecnicos["nome"] = tecnicos["id_tecnico"]
 
     # 2. Limpar
-    tratada, removidas, log = limpeza.limpar_os(os_bruta, equipamentos["tag"])
+    tratada, removidas, log = limpeza.limpar_os(os_bruta, equipamentos["tag"], list(plano["id_plano"]), exportacao)
     tratada = limpeza.validar_os_abertas(tratada)
 
     # Travas: param aqui, antes de gravar qualquer arquivo
@@ -101,11 +101,14 @@ def main():
     periodo_12 = indicadores.indicadores_do_periodo(tratada, equipamentos, capacidade, fim_semana, semanas=12)
 
     # Falhas que os indicadores não contam por inteiro (sem duração ou com TAG fora do cadastro)
-    ressalvas = {
+    falhas_ressalva = {
         "semana": indicadores.falhas_com_ressalva(tratada, equipamentos, inicio_semana, fim_semana),
         "periodo": indicadores.falhas_com_ressalva(
             tratada, equipamentos, fim_semana - 12 * indicadores.UMA_SEMANA, fim_semana),
     }
+
+    # Campos vazios ou contraditórios que mexem nos indicadores: vão para o Resumo e o terminal
+    avisos_dados = ressalvas.textos(tratada, inicio_semana, fim_semana, fim_semana - 12 * indicadores.UMA_SEMANA)
 
     # Histórico completo: da segunda-feira da primeira OS até o fim da última semana
     primeira = tratada["data_abertura"].min().normalize()
@@ -182,7 +185,7 @@ def main():
             caminho,
             semana={"rotulo": rotulo, "inicio": inicio_semana, "fim": fim_semana,
                     "programada": inicio_programada,
-                    "ressalvas": ressalvas},
+                    "ressalvas": falhas_ressalva, "avisos_dados": avisos_dados},
             serie=serie,
             periodo_12=periodo_12,
             ranking=ranking,
@@ -234,6 +237,8 @@ def main():
     if a_conferir:
         print(f"AVISO: {a_conferir} preventivas fora do CSV: já há OS concluída sem data de fim "
               "(aba Preventivas do relatório).")
+    for texto in avisos_dados:
+        print(f"AVISO, dados a conferir: {texto}")
     if len(no_prazo):
         print(f"Fora da programação: {len(no_prazo)} OS prometidas antes de {inicio_programada:%d/%m} "
               "que ainda estão no prazo.")
