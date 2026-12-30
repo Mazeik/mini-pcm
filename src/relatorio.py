@@ -4,6 +4,7 @@ Relatórios em Excel do Mini-PCM, feitos para o programador de PCM.
 Relatório semanal (Fases 1, 2 e 4): Resumo, Equipamentos, O que mais quebra, Backlog, Preventivas,
 Qualidade dos dados (só o que é novo), Qualidade (histórico) e Log.
 Programação (Fase 3): Para decidir, Por técnico, Por dia e Comparação.
+Histórico de manutenções: Ficha por equipamento, Linha do tempo e Causas e custo.
 Visual sóbrio: cabeçalho cinza, uma cor de destaque só nos gráficos,
 números com formato (%, horas, datas) e alinhados à direita.
 """
@@ -28,6 +29,7 @@ BORDA_INFERIOR = Border(bottom=Side(style="thin", color="808080"))
 PCT = "0.0%"
 HORAS = "#,##0.0"
 INTEIRO = "0"
+DINHEIRO = "#,##0.00"
 DATA_HORA = "dd/mm/yyyy hh:mm"
 DATA = "dd/mm/yyyy"
 
@@ -65,6 +67,12 @@ NOMES = {
     "pct_alarmes_certos": "% dos alarmes certos", "modo": "Modo de falha", "regra_alerta": "Regra de alerta",
     "casos_treino": "Casos no treino", "falhas_treino": "Falhas no treino", "pct_falha": "% de falha",
     "variavel": "Variável", "regra_real": "Regra real (página da base)", "limites_da_arvore": "Limites da árvore",
+    "causa_falha": "Causa da falha", "principal_causa": "Principal causa",
+    "pct_principal": "% das horas na principal causa", "custo_material": "Custo de material (R$)",
+    "custo_em_aberto": "Desse custo, em OS em aberto (R$)", "custo_zero": "OS com custo zero",
+    "custo_vazio": "OS com custo vazio", "total_os": "Total de OS", "parada_equipamento": "Parou?",
+    "parado_relogio_h": "Parado no relógio (h)", "pct_total": "% do total", "pct_acumulado": "% acumulado",
+    "falhas_sem_duracao": "Falhas sem duração",
 }
 
 # Formato de número de cada coluna interna
@@ -81,6 +89,9 @@ FORMATOS = {
     "pct_falhas_pegas": PCT, "pct_alarmes_certos": PCT, "pct_falha": PCT,
     "corretivas": INTEIRO, "ultima": DATA_HORA, "acertos": INTEIRO, "acerto": PCT, "os_conferidas": INTEIRO,
     "data_fim": DATA_HORA, "novos_semana": INTEIRO, "historico": INTEIRO, "data_prometida": DATA,
+    "custo_material": DINHEIRO, "custo_em_aberto": DINHEIRO, "custo_zero": INTEIRO, "custo_vazio": INTEIRO,
+    "total_os": INTEIRO, "parado_relogio_h": HORAS, "pct_principal": PCT, "pct_total": PCT,
+    "pct_acumulado": PCT, "falhas_sem_duracao": INTEIRO,
 }
 
 DIAS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
@@ -494,6 +505,97 @@ def gerar_relatorio(caminho, semana, serie, periodo_12, ranking, periodo, backlo
         aba_preventivas(writer, preventivas_horas, preventivas_lista, semana["programada"])
         aba_qualidade(writer, problemas, problemas_semana)
         aba_log(writer, log, diagnostico, totais)
+
+
+# ---------------------------------------------------------------------------
+# Histórico de manutenções: arquivo separado
+# ---------------------------------------------------------------------------
+
+def numero_br(valor, casas=0):
+    """1234.5 -> '1.234,50': o Python escreve milhar com vírgula, então os dois são trocados."""
+    return f"{valor:,.{casas}f}".translate(str.maketrans(",.", ".,"))
+
+
+def nota_custo(custo_status):
+    """Frase com o custo total e quantas OS estão sem custo."""
+    total = custo_status.iloc[-1]   # a última linha é o total
+    return (f"Custo de material: R$ {numero_br(total['custo_material'], 2)} em {numero_br(total['total_os'])} OS. "
+            f"{numero_br(total['custo_zero'])} têm custo zero e {numero_br(total['custo_vazio'])} têm custo vazio: "
+            "não dá para saber se não houve material ou se ninguém lançou.")
+
+
+def aba_ficha(writer, historico):
+    aba = "Ficha por equipamento"
+    ficha = historico["ficha"]
+    ultima = escrever_tabela(writer, aba, ficha, linha=7, titulo="Do que mais parou para o que menos parou")
+    ws = writer.sheets[aba]
+    inicio, fim = historico["periodo"]
+    escrever_titulo(ws, 1, f"Histórico de manutenções - {cfg.NOME_PLANTA}", tamanho=14)
+    escrever_nota(ws, 2, f"Falhas, horas paradas, MTBF e MTTR de {inicio:%d/%m/%Y} a "
+                         f"{fim - pd.Timedelta(days=1):%d/%m/%Y}, em horas de operação: os mesmos números da aba "
+                         f"Equipamentos do relatório semanal. {cfg.AVISO_DADOS}".strip())
+    escrever_nota(ws, 3, nota_custo(historico["custo_status"]))
+    escrever_nota(ws, 4, "Principal causa = a que somou mais horas paradas no equipamento. "
+                         f"Com 'poucas falhas' (menos de {cfg.MINIMO_FALHAS_MTBF}), o MTBF e a causa são só indício.")
+    if historico["depois_do_periodo"]:
+        escrever_nota(ws, 5, f"{numero_br(historico['depois_do_periodo'])} OS abertas depois do período entram no "
+                             "total de OS e no custo, mas não nas falhas nem nas horas paradas.")
+    ws.auto_filter.ref = f"A7:{get_column_letter(len(ficha.columns))}{ultima}"
+    ws.freeze_panes = "B8"
+    ajustar_larguras(ws)
+
+
+def aba_linha_do_tempo(writer, historico, removidas):
+    aba = "Linha do tempo"
+    linha_do_tempo = historico["linha_do_tempo"]
+    ultima = escrever_tabela(writer, aba, linha_do_tempo, linha=5)
+    ws = writer.sheets[aba]
+    escrever_titulo(ws, 1, "Linha do tempo", tamanho=14)
+    escrever_nota(ws, 2, f"{numero_br(len(linha_do_tempo))} OS, todas as da base tratada. Use o filtro da coluna TAG "
+                         f"para ver um equipamento. {removidas} linhas duplicadas saíram na limpeza: a lista está na "
+                         "aba Qualidade (histórico) do relatório semanal.")
+    escrever_nota(ws, 3, "Parado no relógio = como está na OS, com noite e domingo. Por isso pode passar das "
+                         "horas paradas da ficha, que contam só o horário de operação.")
+    ws.auto_filter.ref = f"A5:{get_column_letter(len(linha_do_tempo.columns))}{ultima}"
+    ws.freeze_panes = "D6"
+    ajustar_larguras(ws)
+
+
+def aba_causas_e_custo(writer, historico):
+    aba = "Causas e custo"
+    causas, custos = historico["causas"], historico["custos"]
+    fim_causas = escrever_tabela(writer, aba, causas, linha=6, titulo="Causas por horas paradas")
+    ws = writer.sheets[aba]
+    escrever_titulo(ws, 1, "Causas e custo", tamanho=14)
+    texto = ("Horas paradas em horas de operação. 'Não informada' = campo vazio; 'desconhecida' = causa procurada e "
+             "não encontrada. Corretivas = todas, com ou sem parada, menos as canceladas.")
+    if historico["falhas_fora_do_cadastro"]:
+        texto += (f" {historico['falhas_fora_do_cadastro']} falhas em TAG fora do cadastro não entram nas falhas nem "
+                  "nas horas, como no relatório semanal.")
+    escrever_nota(ws, 2, texto)
+    escrever_nota(ws, 3, nota_custo(historico["custo_status"]))
+
+    cab_custos = fim_causas + 4
+    fim_custos = escrever_tabela(writer, aba, custos, linha=cab_custos, titulo="Equipamentos por custo de material")
+    escrever_tabela(writer, aba, historico["custo_status"], linha=fim_custos + 4,
+                    titulo="De onde vem o custo: situação da OS")
+
+    # Barras à direita das tabelas: as causas em cima, os 10 equipamentos mais caros embaixo
+    coluna_graficos = get_column_letter(len(custos.columns) + 2)
+    grafico_barras(ws, "Horas paradas por causa", 1, list(causas.columns).index("tempo_parado_h") + 1,
+                   6, fim_causas, f"{coluna_graficos}5")
+    grafico_barras(ws, "10 maiores custos de material (R$)", 1,
+                   list(custos.columns).index("custo_material") + 1,
+                   cab_custos, min(cab_custos + 10, fim_custos), f"{coluna_graficos}22")
+    ajustar_larguras(ws)
+
+
+def gerar_historico(caminho, historico, removidas):
+    """Excel do histórico. removidas: quantas linhas duplicadas a limpeza tirou."""
+    with pd.ExcelWriter(caminho, engine="openpyxl") as writer:
+        aba_ficha(writer, historico)
+        aba_linha_do_tempo(writer, historico, removidas)
+        aba_causas_e_custo(writer, historico)
 
 
 # ---------------------------------------------------------------------------

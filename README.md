@@ -32,6 +32,7 @@ dados brutos (CSV) -> limpeza -> indicadores -> preventivas -> programação -> 
 | Indicadores da semana | montar a planilha e os gráficos | relatório pronto, com a semana e as 12 últimas semanas | interpretar e agir sobre os piores equipamentos |
 | Preventivas | conferir plano a plano o vencimento | lista de atrasadas e vencendo + CSV de OS a abrir | aprovar a abertura das OS e negociar paradas |
 | Programação | encaixar OS por técnico e por dia | semana montada, **mantendo as datas que ele já prometeu**, emergência primeiro, duplas nos mesmos dias e no mesmo turno, sem violar restrições | resolver os itens da aba "Para decidir" |
+| Histórico de uma máquina | procurar OS por OS no sistema | ficha, linha do tempo, causas e custo de cada equipamento num Excel | escolher onde investigar e gastar |
 | O que mais quebra | ler descrição por descrição | cada corretiva vira componente + problema + ação; falhas repetidas listadas | analisar a causa das falhas repetidas |
 
 Na segunda-feira, o programador abre **um arquivo** (`programacao_AAAA-SS.xlsx`) e começa pela aba **"Para decidir"**, que reúne só o que a ferramenta não resolve: urgentes que ficaram de fora, datas prometidas que precisaram mudar, duplas sem horário comum ou em turnos diferentes, OS sem técnicos suficientes, sem horas estimadas ou com cadastro a corrigir, paradas esquecidas abertas, preventivas a abrir no sistema, OS que ficam para a próxima semana, quantas falhas repetidas pedem análise e quantos problemas de dados novos há para corrigir.
@@ -45,6 +46,7 @@ Na segunda-feira, o programador abre **um arquivo** (`programacao_AAAA-SS.xlsx`)
 - **Programação semanal** ([src/programacao.py](src/programacao.py)): põe primeiro as OS já prometidas, no dia prometido, e preenche o resto das horas com uma otimização (`pulp`) que garante antes as emergências. Uma regra simples roda junto, só para comparação.
 - **Classificador de texto** ([src/classificador.py](src/classificador.py)): transforma a descrição livre de cada corretiva em componente + problema + ação, por regras (abreviações, sinônimos e erros de digitação), e lista as falhas repetidas.
 - **Relatório** ([src/relatorio.py](src/relatorio.py)): Excel com 8 abas (Resumo, Equipamentos, O que mais quebra, Backlog, Preventivas, Qualidade dos dados da semana, Qualidade histórico e Log), com gráficos de tendência e ranking.
+- **Histórico de manutenções** ([src/historico.py](src/historico.py)): Excel separado com a ficha de cada equipamento (falhas, horas paradas, MTBF, MTTR, custo de material e principal causa), a linha do tempo de todas as OS, com filtro por TAG, e as causas e os custos em ordem. Usa os mesmos números do relatório e para se o total de OS, de custo ou de horas não fechar com a base.
 - **Execução sem susto** ([src/arquivos.py](src/arquivos.py)): os arquivos são trocados só depois que todos ficaram prontos, e a versão anterior da semana, com as anotações do programador, vai para `saidas/anteriores/`. Se um relatório estiver aberto no Excel, o novo é salvo com a hora no nome. Cada execução fica em `saidas/execucoes.log`; se a rotina parar, aparece o arquivo `saidas/ATENCAO_A_ROTINA_PAROU.txt` com o motivo.
 - **Adaptação** ([src/configuracao.py](src/configuracao.py)): nomes de colunas e valores de outro sistema, feriados e a opção de mostrar só o código dos técnicos ficam na configuração. O passo a passo está em [docs/implantacao.md](docs/implantacao.md).
 
@@ -184,6 +186,20 @@ As 30 frases estão em [tests/dados/frases_novas.csv](tests/dados/frases_novas.c
 
 A versão com IA (modelo de linguagem por API) ficou de fora por decisão do projeto. Ela seria o próximo passo natural para as palavras novas que o dicionário não conhece.
 
+### Histórico de manutenções
+
+O arquivo [saidas/historico_2026-50.xlsx](saidas/historico_2026-50.xlsx) mostra o que já aconteceu com cada máquina em 2 anos: 5.408 OS, 289 falhas, 1.201,6 h paradas (em horas de operação) e R$ 1.010.323,15 de material.
+
+| Causa da falha | Horas paradas | % acumulado | Falhas |
+|---|---:|---:|---:|
+| desgaste | 515,0 | 42,9% | 112 |
+| lubrificação | 212,1 | 60,5% | 52 |
+| elétrica | 209,4 | 77,9% | 54 |
+| operação | 133,5 | 89,0% | 37 |
+| desconhecida | 131,6 | 100,0% | 34 |
+
+**Cuidados ao ler o custo:** 2.103 OS (39%) têm custo zero, e não dá para saber se não houve material ou se ninguém lançou; por isso a quantidade aparece ao lado do valor. R$ 83.323,54 são de OS ainda em aberto, e a planilha mostra essa parte separada. O custo é só de material, sem mão de obra.
+
 ### Preditiva (Fase 5, opcional): estudo com a base pública AI4I 2020
 
 > **Atenção:** a AI4I 2020 é uma base **sintética** e muito usada em cursos de aprendizado de máquina. **Não é da planta Serra Azul** e não entra na rotina semanal: é um estudo. Fonte: *AI4I 2020 Predictive Maintenance Dataset*, UCI Machine Learning Repository, DOI [10.24432/C5HS5C](https://doi.org/10.24432/C5HS5C), licença CC BY 4.0 (arquivo em `dados/externos/`).
@@ -238,7 +254,7 @@ python -m venv .venv
 
 **Quando uma trava para a rotina.** Nada é gravado, e a mensagem diz o arquivo e a OS, o técnico ou a linha. Valor impossível se corrige no sistema de origem. Dado suspeito se confere e, se estiver certo (parada coletiva sem OS novas, por exemplo), roda-se de novo com `--mesmo-assim`. Não ponha `--mesmo-assim` na tarefa agendada: ele desliga essas travas. A comparação com a última execução só funciona a partir da segunda vez. Os limites ficam em [src/configuracao.py](src/configuracao.py).
 
-O programador começa por `saidas/programacao_AAAA-SS.xlsx` (aba "Para decidir"). O relatório de indicadores sai em `saidas/relatorio_pcm_AAAA-SS.xlsx`, a lista de preventivas a abrir em `saidas/preventivas_para_abrir_AAAA-SS.csv` e os dados tratados em `dados/tratados/`. O terminal mostra primeiro um resumo para o programador e, no fim, a comparação das duas versões da programação. A conferência com o gabarito dos dados sintéticos roda à parte (`python -m src.conferencia`).
+O programador começa por `saidas/programacao_AAAA-SS.xlsx` (aba "Para decidir"). O relatório de indicadores sai em `saidas/relatorio_pcm_AAAA-SS.xlsx`, o histórico de cada equipamento em `saidas/historico_AAAA-SS.xlsx`, a lista de preventivas a abrir em `saidas/preventivas_para_abrir_AAAA-SS.csv` e os dados tratados em `dados/tratados/`. O terminal mostra primeiro um resumo para o programador e, no fim, a comparação das duas versões da programação. A conferência com o gabarito dos dados sintéticos roda à parte (`python -m src.conferencia`).
 
 ### Agendar a execução semanal (Agendador de Tarefas do Windows)
 
@@ -288,7 +304,7 @@ O projeto é um **modelo**: a planta, os dados e as regras são fictícios de pr
 
 ## 7. Próximos passos
 
-- **Bloqueio para dados reais**: três contradições ainda mudam indicadores ou a lista de preventivas sem aviso: OS cancelada com serviço feito, tipo que contradiz o código do plano e data de abertura ou programada impossível. Até resolver, não use os indicadores nem a lista de preventivas com dados reais. O caminho previsto é medir uma exportação real e depois fazer a conciliação: cada indicador mostra quantas OS entraram, quantas ficaram fora e por quê.
+- **Bloqueio para dados reais**: três contradições ainda mudam indicadores ou a lista de preventivas sem aviso: OS cancelada com serviço feito, tipo que contradiz o código do plano e data de abertura ou programada impossível. Outros três casos também dão número errado: datas exportadas sem hora, exportação só dos últimos meses e OS em aberto sem horas previstas (prova em [docs/revisoes.md](docs/revisoes.md)). Até resolver, não use os indicadores nem a lista de preventivas com dados reais. O caminho previsto é medir uma exportação real e depois fazer a conciliação: cada indicador mostra quantas OS entraram, quantas ficaram fora e por quê.
 - **Medir o tempo economizado**: cronometrar a rotina manual de uma semana e comparar com o tempo de revisão das saídas, para trocar "trabalho repetitivo" por um número de horas.
 - **Classificador com IA**: comparar com a versão por regras nas descrições com palavras novas, de preferência descrições reais.
 - **Programação mais fina**: misturar especialidades numa dupla (mecânico + lubrificador), distribuir as OS dentro do horário do turno de cada técnico e descontar as horas já gastas nas OS em execução.
