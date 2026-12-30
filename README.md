@@ -304,7 +304,7 @@ O projeto é um **modelo**: a planta, os dados e as regras são fictícios de pr
 
 ## 7. Próximos passos
 
-- **Bloqueio para dados reais**: três contradições ainda mudam indicadores ou a lista de preventivas sem aviso: OS cancelada com serviço feito, tipo que contradiz o código do plano e data de abertura ou programada impossível. Até resolver, não use os indicadores nem a lista de preventivas com dados reais. O caminho previsto é medir uma exportação real e depois fazer a conciliação: cada indicador mostra quantas OS entraram, quantas ficaram fora e por quê.
+- **Bloqueio para dados reais**: três contradições ainda mudam indicadores ou a lista de preventivas sem aviso: OS cancelada com serviço feito, tipo que contradiz o código do plano e data de abertura ou programada impossível. Outros três casos também dão número errado: datas exportadas sem hora, exportação só dos últimos meses e OS em aberto sem horas previstas (prova em [docs/revisoes.md](docs/revisoes.md)). Até resolver, não use os indicadores nem a lista de preventivas com dados reais. O caminho previsto é medir uma exportação real e depois fazer a conciliação: cada indicador mostra quantas OS entraram, quantas ficaram fora e por quê.
 - **Medir o tempo economizado**: cronometrar a rotina manual de uma semana e comparar com o tempo de revisão das saídas, para trocar "trabalho repetitivo" por um número de horas.
 - **Classificador com IA**: comparar com a versão por regras nas descrições com palavras novas, de preferência descrições reais.
 - **Programação mais fina**: misturar especialidades numa dupla (mecânico + lubrificador), distribuir as OS dentro do horário do turno de cada técnico e descontar as horas já gastas nas OS em execução.

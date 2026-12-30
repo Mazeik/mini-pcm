@@ -28,3 +28,15 @@ Prova: os dados de exemplo, alterados só nas preventivas da semana de 07/12/202
 | Tipo que contradiz o código do plano (preventiva gravada como Corretiva) | 2 para abrir; 36,8% | 23 para abrir; 0% |
 | Data programada impossível (ano 2062) | 88,9% de aderência na semana; 65 OS programadas | aderência vazia; 62 OS |
 | Data de abertura impossível (ano 2006) | backlog médio de 2,02 semanas; 65 OS programadas | 2,09 semanas; 64 OS |
+
+Uma única data de abertura impossível também estica o período do histórico inteiro. Com a preventiva 13008, da EV-403, aberta em 2006, o MTBF da EV-403 passa de 448,9 h para 4.755,8 h, e o da B-101, que não tem nada com isso, de 763,9 h para 8.052,5 h. Acontece na aba Equipamentos e no histórico de manutenções, sem aviso.
+
+### Acrescentados em 30/12/2026, no teste com uma exportação fictícia de outro sistema
+
+Decisão do John: registrar agora e corrigir depois de medir uma exportação real. Prova: os dados de exemplo, com a alteração descrita, e `python main.py --foto 2026-12-14`.
+
+| Caso | Resultado certo | Resultado obtido | Aviso |
+|---|---|---|---|
+| Datas sem hora (as quatro colunas de data só com o dia) | MTTR de 4,9 h na semana; disponibilidade de 99,5% | 1,0 h; 99,9% | O Resumo avisa "Tempo parado passa do fim da OS", mas diz que o MTTR pode **aumentar**; ele cai, porque a parada passa a começar à meia-noite, com a planta fechada |
+| Exportação só com as OS abertas desde 14/09/2026, na primeira execução | 2 preventivas para abrir; backlog de 2,06 semanas | 9 para abrir; 1,57 semana | Nenhum. Se já houve uma execução com a base completa, a trava de OS sumidas para a rotina |
+| 16 das 96 OS em aberto sem horas estimadas (sorteio com semente 1) | backlog de 2,06 semanas; 65 OS programadas | 1,78 semana; 55 OS | "Estimar horas da OS" em "Para decidir" e na aba Qualidade; nada no Resumo, ao lado do backlog |
