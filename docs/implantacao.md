@@ -2,6 +2,8 @@
 
 O repositório é um modelo com dados fictícios. Para usar com dados reais, siga as etapas na ordem.
 
+> **Bloqueio em aberto (30/12/2026):** não use os indicadores nem a lista de preventivas para decidir com dados reais. OS cancelada com serviço feito, tipo que contradiz o código do plano e data de abertura ou programada impossível ainda mudam o resultado sem aviso. Detalhes em [revisoes.md](revisoes.md).
+
 ## 1. Autorização
 
 - [ ] Gestor e TI aprovaram, por escrito, o uso da ferramenta e dos dados.

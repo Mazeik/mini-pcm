@@ -7,6 +7,9 @@ Aqui cada campo é comparado com os outros da mesma OS: vazio, zero ou contradit
 Nada é corrigido e nenhuma OS é apagada. O problema é marcado, vai para a aba Qualidade
 e aparece no Resumo com a quantidade, para o programador saber em que número confiar.
 
+Só pega os casos listados aqui. Ainda passam sem aviso: OS cancelada com serviço feito, tipo que
+contradiz o código do plano e data de abertura ou programada impossível (docs/revisoes.md).
+
 Para acrescentar uma conferência: uma linha em RESSALVAS e a condição em 'condicoes'.
 """
 
