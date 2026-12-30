@@ -63,6 +63,7 @@ mini-pcm/
 │   ├── arquivos.py         # gravação segura (tudo ou nada, versões anteriores), registro e alerta
 │   ├── gerar_dados.py      # fase 0
 │   ├── limpeza.py          # fase 1
+│   ├── ressalvas.py        # campos vazios ou contraditórios que mexem nos indicadores
 │   ├── travas.py           # travas de entrada: param a rotina se os dados forem impossíveis ou suspeitos
 │   ├── indicadores.py      # fase 1
 │   ├── relatorio.py        # fase 1
@@ -369,3 +370,7 @@ Anotar aqui toda decisão de regra de negócio tomada durante o projeto (data, d
 | 2026-12-21 | **Gerador:** `gerar_dados.py` para se `dados/brutos/` tiver algo diferente dos dados de exemplo; `--sobrescrever` libera. | Ele apagava uma exportação real sem perguntar. |
 | 2026-12-21 | **Feriados** (lista vazia por padrão): saem das horas de operação e da jornada; a capacidade da semana diminui na proporção. OS prometida para feriado vai para o próximo dia com horas, com aviso; preventiva que vence em feriado recua para o dia de trabalho anterior (ou avança, se não houver na semana). Regra proposta pelo Claude, a pedido do John de seguir sem consulta. | A planta parada não produz nem tem técnico disponível. |
 | 2026-12-21 | **Adaptação a outra empresa:** colunas e valores convertidos em `src/configuracao.py`; `MOSTRAR_NOMES = False` troca o nome do técnico pelo código nos relatórios. Dados reais nunca entram neste repositório: a empresa usa uma cópia separada (`docs/implantacao.md`). | O repositório é público e serve de portfólio. |
+| 2026-12-30 | **Conferência de entrada refeita:** a OS concluída também é conferida. Campo vazio, zero ou contraditório que muda um indicador é marcado (`src/ressalvas.py`), vai para a aba Qualidade e aparece no Resumo e no terminal com a quantidade. Nada é corrigido nem excluído, e o indicador não muda. Aprovado pelo John no cartão de decisão. | A revisão de 30/12 achou 9 erros graves em que o indicador mudava sem aviso: a conferência só cobria as OS em aberto. |
+| 2026-12-30 | **Conferência de entrada:** TAG do cadastro e dos planos segue a mesma padronização da TAG das OS, e o `id_plano` da OS é comparado sem maiúsculas, espaços e hífens. TAG vazia ou repetida no cadastro, e planos que só diferem na grafia, param a rotina. Prioridade desconhecida para a rotina também na OS concluída; vazia, é marcada. | `TQ103` no cadastro dava 0 falhas ao tanque, e `pp-001` na OS mandava abrir 90 preventivas em vez de 2. |
+| 2026-12-30 | **Conferência de entrada:** OS em aberto com data de fim continua no backlog e não conta como concluída (vale o status). Estimativa zero e horas reais zero valem como vazias. | Completa a decisão de 2026-12-18 (o backlog conta todos os status não concluídos) e a de 2026-12-21 (zero é o valor padrão do campo). |
+| 2026-12-30 | **Conferência de entrada (limite novo, a confirmar pelo John):** a rotina para se mais de 5% das preventivas das últimas 12 semanas tiverem `id_plano` vazio ou desconhecido; `--mesmo-assim` libera. | Mesmo limite da TAG fora do cadastro. Sem o plano, a última execução se perde. |
