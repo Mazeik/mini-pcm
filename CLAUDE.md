@@ -70,6 +70,7 @@ mini-pcm/
 │   ├── preventivas.py      # fase 2
 │   ├── programacao.py      # fase 3
 │   ├── classificador.py    # fase 4
+│   ├── historico.py        # histórico de manutenções: ficha, linha do tempo, causas e custo
 │   ├── preditiva.py        # fase 5 (opcional), roda à parte
 │   └── graficos_readme.py  # refaz os gráficos do README, roda à parte
 ├── notebooks/              # exploração livre, não faz parte do fluxo
@@ -198,6 +199,12 @@ Excel em `saidas/relatorio_pcm_AAAA-SS.xlsx`, com as abas:
 7. **Log**: transformações aplicadas.
 
 Visual sóbrio: sem cores fortes, sem emojis, sem degradês. Cabeçalho simples, números alinhados à direita, uma cor de destaque no máximo. Gráficos de linha para tendência e de barras para ranking.
+
+**Histórico de manutenções** (`src/historico.py`), em arquivo separado, `saidas/historico_AAAA-SS.xlsx`, com as abas:
+
+1. **Ficha por equipamento**: falhas, horas paradas, MTBF, MTTR (os mesmos da aba Equipamentos), custo de material e principal causa.
+2. **Linha do tempo**: todas as OS de cada equipamento, em ordem de data, com filtro por TAG.
+3. **Causas e custo**: causas por horas paradas, equipamentos por custo e de que situação de OS vem o custo.
 
 ### 6.4 Automação
 Documentar no README como agendar a execução semanal pelo **Agendador de Tarefas do Windows**.
@@ -377,3 +384,7 @@ Anotar aqui toda decisão de regra de negócio tomada durante o projeto (data, d
 | 2026-12-30 | **Conferência de entrada:** tempo parado e horas suspeitas geram só aviso e **continuam na conta**. Confirmado pelo John. | Tirar da conta esconderia uma parada longa real. |
 | 2026-12-30 | **Feriados:** a regra de 2026-12-21, proposta pelo Claude, foi confirmada pelo John. Nada muda no código. | Ela tinha entrado sem consulta. |
 | 2026-12-30 | **Bloqueio para dados reais:** OS cancelada com serviço feito, tipo que contradiz o código do plano e data de abertura ou programada impossível ainda mudam indicadores ou a lista de preventivas sem aviso. Não corrigir agora; até resolver, nada de indicador ou lista de preventivas com dados reais. Primeiro medir uma exportação real (com autorização da empresa), depois fazer a conciliação por indicador: quantas OS entraram, quantas ficaram fora e por quê. Aprovado pelo John. | Listar erros um a um não ataca a causa; a medição mostra quais acontecem de verdade. |
+| 2026-12-30 | **Histórico de manutenções:** Excel separado do relatório semanal, com ficha por equipamento, linha do tempo e causas e custo. Falhas e horas paradas são as do relatório, no mesmo período; a linha do tempo e o custo têm todas as OS da base. Fora: estoque de peças, custo de mão de obra, Power BI e dados reais. Aprovado pelo John. | O programador procurava OS por OS o que já foi feito em cada máquina. |
+| 2026-12-30 | **Histórico, custo:** OS com custo zero entra na soma, e a quantidade aparece ao lado do custo; o custo vazio é contado à parte. Aprovado pelo John. | 2.103 das 5.408 OS (39%) têm custo zero, e não dá para saber se não houve material ou se ninguém lançou. |
+| 2026-12-30 | **Histórico, causa:** vazia ("não informada") e "desconhecida" ficam no Pareto, com a quantidade. Sem a coluna `causa_falha` ou `custo_material`, a rotina para. Aprovado pelo John. | Esconder a causa que falta faria as outras parecerem maiores. |
+| 2026-12-30 | **Histórico, proposto pelo Claude, a confirmar pelo John:** (1) parada que junta OS com causas diferentes aparece como "mais de uma causa"; (2) o custo soma OS em aberto e cancelada, com o valor separado por situação. Nos dados de exemplo, nenhuma parada junta causas e o custo das canceladas é zero. | (1) Não dá para saber quantas horas são de cada causa. (2) É o que fecha com o total da base. |
