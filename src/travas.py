@@ -12,7 +12,7 @@ Nada é corrigido aqui: a correção é no sistema de origem. Os limites ficam e
 import pandas as pd
 
 from src import configuracao as cfg
-from src.limpeza import parar
+from src.limpeza import chave_do_plano, parar
 
 COLUNAS_SEM_NEGATIVO = ["horas_estimadas", "horas_reais", "tempo_parado_h", "custo_material", "executantes"]
 DATAS_JA_OCORRIDAS = ["data_abertura", "data_inicio", "data_fim"]   # data_programada pode ser futura
@@ -51,6 +51,10 @@ def conferir_tecnicos(tecnicos):
 
 def conferir_plano(plano):
     problemas = problemas_de_codigo(plano, "id_plano")
+    # 'PP-1' e 'pp1' seriam o mesmo plano para as OS
+    chaves = plano["id_plano"].map(chave_do_plano)
+    iguais = chaves.duplicated() & ~plano["id_plano"].duplicated() & ~vazios(plano["id_plano"])
+    problemas += [f"id_plano repetido com outra grafia: {codigo}" for codigo in plano.loc[iguais, "id_plano"]]
     for coluna in ["periodicidade_dias", "horas_estimadas"]:
         ruins = plano[~(plano[coluna] > 0)]   # pega vazio, zero e negativo
         problemas += [f"plano {linha['id_plano']}: {coluna} vazio, zero ou negativo" for _, linha in ruins.iterrows()]
@@ -138,6 +142,21 @@ def suspeita_de_cadastro(tratada, exportacao):
             f"Exemplos: {exemplos}."]
 
 
+def suspeita_de_planos(tratada, exportacao):
+    """Preventivas recentes sem um plano reconhecido: a última execução se perde, e a rotina
+    mandaria abrir de novo preventivas que já foram feitas."""
+    if "plano_desconhecido" not in tratada.columns:
+        return []
+    inicio = pd.Timestamp(exportacao) - pd.Timedelta(weeks=cfg.SEMANAS_CONFERIR_TAG)
+    recentes = tratada[(tratada["tipo"] == "Preventiva") & (tratada["data_abertura"] >= inicio)]
+    fora = recentes[recentes["plano_desconhecido"]]
+    if recentes.empty or len(fora) / len(recentes) <= cfg.LIMITE_PLANO_DESCONHECIDO:
+        return []
+    return [f"Código do plano não bate? {len(fora)} das {len(recentes)} preventivas das últimas "
+            f"{cfg.SEMANAS_CONFERIR_TAG} semanas têm id_plano vazio ou fora de plano_preventiva.csv "
+            f"({len(fora) / len(recentes):.0%}). Exemplos: OS {', '.join(fora['numero_os'].head(5).astype(str))}."]
+
+
 def ler_numeros_anteriores(caminho):
     """Números de OS da última execução (o arquivo tratado). Lista vazia na primeira vez."""
     if not caminho.exists():
@@ -149,7 +168,8 @@ def conferir_suspeitas(tratada, exportacao, numeros_anteriores, liberar=False):
     """Para se houver suspeita. Com liberar=True (--mesmo-assim), só avisa. Devolve as suspeitas."""
     suspeitas = (suspeita_de_exportacao_velha(tratada, exportacao)
                  + suspeita_de_os_sumidas(tratada, numeros_anteriores)
-                 + suspeita_de_cadastro(tratada, exportacao))
+                 + suspeita_de_cadastro(tratada, exportacao)
+                 + suspeita_de_planos(tratada, exportacao))
     if suspeitas and not liberar:
         parar("os dados parecem errados. Nada foi gravado. "
               "Se você conferiu e está certo, rode de novo com --mesmo-assim.", suspeitas)

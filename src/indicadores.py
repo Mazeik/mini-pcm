@@ -123,7 +123,8 @@ def falhas_e_paradas(os_, inicio, fim):
     blocos["falhas_sem_duracao"] = nova & ~blocos["conhecida"]
     blocos["parado_mttr_h"] = blocos["parado_h"].where(blocos["falhas_com_duracao"], 0.0)
 
-    return blocos.groupby("tag").agg(
+    # dropna=False: falha sem TAG também conta, como fora do cadastro
+    return blocos.groupby("tag", dropna=False).agg(
         falhas=("falhas", "sum"),
         falhas_com_duracao=("falhas_com_duracao", "sum"),
         falhas_sem_duracao=("falhas_sem_duracao", "sum"),
@@ -228,11 +229,12 @@ def os_abertas_em(os_, momento):
     """OS em aberto num momento: já tinham sido abertas e ainda não tinham terminado.
 
     OS canceladas não entram, nem concluídas sem data de fim (já foram feitas, só
-    não se sabe quando). Com momento = data da 'foto', isso é o mesmo que
+    não se sabe quando). OS em aberto com data de fim preenchida continua no backlog:
+    vale o status, e a contradição aparece no Resumo. Com momento = data da 'foto', isso é o mesmo que
     os status Aberta, Programada, Em execução e Aguardando peça.
     """
     ja_abriu = os_["data_abertura"] < momento
-    nao_terminou = (os_["data_fim"].isna() & (os_["status"] != "Concluída")) | (os_["data_fim"] >= momento)
+    nao_terminou = (os_["status"] != "Concluída") | (os_["data_fim"] >= momento)
     nao_cancelada = os_["status"] != "Cancelada"
     return os_[ja_abriu & nao_terminou & nao_cancelada]
 
@@ -254,6 +256,7 @@ def lista_backlog(os_, momento):
 
 def backlog_por_especialidade(lista, capacidade_por_especialidade):
     """Horas em aberto por especialidade e prioridade, e quantas semanas isso representa."""
+    lista = lista.assign(especialidade=lista["especialidade"].fillna("(sem especialidade)"))
     tabela = lista.pivot_table(index="especialidade", columns="prioridade",
                                values="horas_estimadas", aggfunc="sum", fill_value=0)
     tabela.columns = [f"P{int(p)} (h)" for p in tabela.columns]
@@ -262,7 +265,9 @@ def backlog_por_especialidade(lista, capacidade_por_especialidade):
     aguardando = lista[lista["status"] == "Aguardando peça"].groupby("especialidade")["horas_estimadas"].sum()
     tabela["Aguardando peça (h)"] = aguardando.reindex(tabela.index, fill_value=0)
     tabela["Capacidade (h/semana)"] = capacidade_por_especialidade.reindex(tabela.index, fill_value=0)
-    tabela["Backlog (semanas)"] = tabela["Total (h)"] / tabela["Capacidade (h/semana)"]
+    # Sem capacidade (férias, especialidade vazia) a divisão não existe: fica em branco
+    tabela["Backlog (semanas)"] = (tabela["Total (h)"] / tabela["Capacidade (h/semana)"]).where(
+        tabela["Capacidade (h/semana)"] > 0)
     return tabela.reset_index()
 
 
@@ -298,7 +303,8 @@ def aderencia_preventiva(os_, inicio, fim):
     if len(vencidas) == 0:
         return np.nan
     # "Até o dia programado": compara só a data (normalize zera a hora)
-    no_prazo = vencidas["data_fim"].dt.normalize() <= vencidas["data_programada"].dt.normalize()
+    no_prazo = ((vencidas["status"] == "Concluída")
+                & (vencidas["data_fim"].dt.normalize() <= vencidas["data_programada"].dt.normalize()))
     return no_prazo.sum() / len(vencidas)
 
 
@@ -312,7 +318,7 @@ def contar_cumprimento(os_, inicio, fim):
         & (os_["prioridade"] != 1)
         & (os_["status"] != "Cancelada")
     ]
-    cumpridas = na_janela(programadas["data_fim"], inicio, fim)
+    cumpridas = (programadas["status"] == "Concluída") & na_janela(programadas["data_fim"], inicio, fim)
     return int(cumpridas.sum()), len(programadas)
 
 

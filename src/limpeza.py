@@ -15,6 +15,7 @@ import unicodedata
 
 import pandas as pd
 
+from src import ressalvas
 from src.configuracao import (COLUNAS_DA_EMPRESA, LIMITE_HORAS, PESO_CRITICIDADE, PESO_PRIORIDADE,
                               VALORES_DA_EMPRESA)
 
@@ -76,6 +77,7 @@ MARCACOES = [
     ("numero_os_repetido", "Número de OS repetido"),
     ("parada_sem_duracao", "Parada sem duração registrada"),
     ("sem_data_fim", "OS concluída sem data de fim"),
+    *[(coluna, textos[0]) for coluna, textos in ressalvas.RESSALVAS.items()],
 ]
 
 
@@ -192,12 +194,31 @@ def ler_csv(caminho, colunas_data=None, obrigatorias=None, renomear=None):
     return tabela
 
 
+def padronizar_tag(coluna):
+    """'b-101 ', 'B101', 'B 101' -> 'B-101'. Vale para as OS, o cadastro e os planos."""
+    limpa = coluna.astype("string").str.strip().str.upper()
+    return limpa.str.replace(PADRAO_TAG, r"\1-\2", regex=True).astype(object).where(coluna.notna(), None)
+
+
+def chave_do_plano(codigo):
+    """Código do plano sem o que muda de um arquivo para outro: 'pp 001' e 'PP-001' -> 'PP001'.
+
+    Código só com números vira 13.0 quando a coluna tem vazios: aqui volta a ser '13'.
+    """
+    if isinstance(codigo, float) and codigo.is_integer():
+        codigo = int(codigo)
+    return re.sub(r"[\W_]", "", str(codigo).upper())
+
+
 def validar_cadastro(equipamentos):
-    """Criticidade em maiúscula ('a' -> 'A'). Para se houver valor desconhecido ou TAG repetida."""
+    """Padroniza a TAG e a criticidade ('a' -> 'A'). Para se houver valor desconhecido ou TAG vazia ou repetida."""
     equipamentos = equipamentos.copy()
+    equipamentos["tag"] = padronizar_tag(equipamentos["tag"])
     equipamentos["criticidade"] = equipamentos["criticidade"].str.strip().str.upper()
     repetidas = equipamentos.loc[equipamentos["tag"].duplicated(), "tag"]
-    problemas = [f"TAG repetida: {tag}" for tag in repetidas]
+    vazias = equipamentos["tag"].isna() | (equipamentos["tag"] == "")
+    problemas = [f"TAG repetida: {tag}" for tag in repetidas if tag]
+    problemas += [f"linha {i + 2}: TAG vazia" for i in equipamentos.index[vazias]]
     ruins = equipamentos["criticidade"].notna() & ~equipamentos["criticidade"].isin(list(PESO_CRITICIDADE))
     problemas += [f"{linha.tag}: criticidade '{linha.criticidade}' (use A, B ou C)"
                   for linha in equipamentos[ruins].itertuples()]
@@ -207,13 +228,19 @@ def validar_cadastro(equipamentos):
 
 
 def validar_os_abertas(tratada):
-    """OS que ainda vai ser feita precisa de data de abertura e prioridade de 1 a 4."""
+    """OS que ainda vai ser feita precisa de data de abertura e prioridade de 1 a 4.
+
+    Na concluída, a prioridade pode estar vazia (é marcada), mas não ser desconhecida:
+    'Emergência' contaria no cumprimento como uma OS comum.
+    """
     tratada = tratada.copy()
     prioridade = pd.to_numeric(tratada["prioridade"], errors="coerce")
     abertas = ~tratada["status"].isin(["Concluída", "Cancelada"])
     problemas = [f"OS {n}: sem data de abertura"
                  for n in tratada.loc[abertas & tratada["data_abertura"].isna(), "numero_os"]]
-    ruins = tratada[abertas & ~prioridade.isin(list(PESO_PRIORIDADE))]
+    fora_da_lista = ~prioridade.isin(list(PESO_PRIORIDADE))
+    concluida_ruim = (tratada["status"] == "Concluída") & tratada["prioridade"].notna()
+    ruins = tratada[(abertas | concluida_ruim) & fora_da_lista]
     problemas += [f"OS {linha.numero_os}: prioridade '{linha.prioridade}' (use 1 a 4)"
                   for linha in ruins.itertuples()]
     if problemas:
@@ -235,6 +262,7 @@ def ler_dados(pasta):
         plano[coluna] = converter_numeros(plano[coluna], "plano_preventiva.csv")
     for tabela in (tecnicos, plano):
         tabela["especialidade"] = padronizar_especialidade(tabela["especialidade"])
+    plano["tag"] = padronizar_tag(plano["tag"])
     return validar_cadastro(ler("equipamentos")), tecnicos, plano, ler("ordens_servico", COLUNAS_DATA)
 
 
@@ -287,10 +315,9 @@ def padronizar_tags(tabela, tags_validas, log):
     tabela["tag_original"] = tabela["tag"]
 
     # tira espaços, passa para maiúsculas e garante o hífen entre letras e números
-    limpa = tabela["tag"].str.strip().str.upper()
-    limpa = limpa.str.replace(PADRAO_TAG, r"\1-\2", regex=True)
+    limpa = padronizar_tag(tabela["tag"])
 
-    tabela["tag_corrigida"] = limpa != tabela["tag"]
+    tabela["tag_corrigida"] = (limpa != tabela["tag"]) & tabela["tag"].notna()
     exemplos = [
         f"'{antes}' -> '{depois}'"
         for antes, depois in zip(tabela.loc[tabela["tag_corrigida"], "tag"].head(4),
@@ -367,6 +394,16 @@ def registrar_grafia(tabela, coluna, antes, log):
         registrar(log, f"Padronizar a grafia de '{coluna}'", "corrigida", mudou.sum(), listar_os(tabela, mudou))
 
 
+def padronizar_planos(tabela, planos, log):
+    """'pp-001 ' na OS -> 'PP-001', como está no plano. Código que não existe fica como veio."""
+    tabela = tabela.copy()
+    do_plano = {chave_do_plano(codigo): codigo for codigo in planos}
+    antes = tabela["id_plano"].astype(object)
+    tabela["id_plano"] = antes.map(lambda v: do_plano.get(chave_do_plano(v), v), na_action="ignore")
+    registrar_grafia(tabela, "id_plano", antes, log)
+    return tabela
+
+
 def remover_duplicadas(tabela, log):
     """Remove linhas idênticas (mantém a primeira). Devolve (tabela, removidas)."""
     duplicada = tabela.duplicated(keep="first")
@@ -398,7 +435,8 @@ def corrigir_datas_invertidas(tabela, log):
 
 def marcar_horas_absurdas(tabela, log):
     tabela = tabela.copy()
-    absurda = tabela["horas_reais"] > LIMITE_HORAS * tabela["horas_estimadas"]
+    # Sem estimativa (vazia ou zero) não há com o que comparar: ver ressalvas.py
+    absurda = (tabela["horas_estimadas"] > 0) & (tabela["horas_reais"] > LIMITE_HORAS * tabela["horas_estimadas"])
     tabela["horas_absurdas"] = absurda
     exemplos = [
         f"OS {n}: {r:g} h reais x {e:g} h estimadas"
@@ -411,7 +449,7 @@ def marcar_horas_absurdas(tabela, log):
 
 def marcar_horas_vazias(tabela, log):
     tabela = tabela.copy()
-    vazia = (tabela["status"] == "Concluída") & tabela["horas_reais"].isna()
+    vazia = (tabela["status"] == "Concluída") & ~(tabela["horas_reais"] > 0)   # pega vazio e zero
     tabela["horas_vazias"] = vazia
     registrar(log, "OS concluída sem horas reais", "marcada", vazia.sum(), listar_os(tabela, vazia))
     return tabela
@@ -451,6 +489,15 @@ def marcar_sem_data_fim(tabela, log):
     return tabela
 
 
+def marcar_ressalvas(tabela, log, planos=None, exportacao=None):
+    """Campos vazios ou contraditórios que mudariam um indicador em silêncio (src/ressalvas.py)."""
+    tabela = tabela.copy()
+    for coluna, marcadas in ressalvas.condicoes(tabela, planos, exportacao).items():
+        tabela[coluna] = marcadas
+        registrar(log, ressalvas.RESSALVAS[coluna][0], "marcada", marcadas.sum(), listar_os(tabela, marcadas))
+    return tabela
+
+
 def marcar_descricoes_inuteis(tabela, log):
     tabela = tabela.copy()
     normalizada = tabela["descricao"].map(normalizar_texto)
@@ -467,14 +514,20 @@ def marcar_descricoes_inuteis(tabela, log):
 # Fluxo completo
 # ---------------------------------------------------------------------------
 
-def limpar_os(tabela, tags_validas):
-    """Aplica todas as regras, na ordem. Devolve (tratada, removidas, log)."""
+def limpar_os(tabela, tags_validas, planos=None, exportacao=None):
+    """Aplica todas as regras, na ordem. Devolve (tratada, removidas, log).
+
+    planos: códigos do plano de preventiva; sem eles, o código do plano não é conferido.
+    exportacao: dia da exportação, para conferir as paradas ainda abertas.
+    """
     log = []
     linhas_entrada = len(tabela)
 
     tabela = corrigir_numeros(tabela, log)
     tabela = padronizar_valores(tabela, log)
     tabela = padronizar_tags(tabela, tags_validas, log)
+    if planos is not None:
+        tabela = padronizar_planos(tabela, planos, log)
     tabela, removidas = remover_duplicadas(tabela, log)
     tabela = corrigir_datas_invertidas(tabela, log)
     tabela = marcar_horas_absurdas(tabela, log)
@@ -483,6 +536,7 @@ def limpar_os(tabela, tags_validas):
     tabela = marcar_sem_horas_estimadas(tabela, log)
     tabela = marcar_paradas_sem_duracao(tabela, log)
     tabela = marcar_sem_data_fim(tabela, log)
+    tabela = marcar_ressalvas(tabela, log, planos, exportacao)
 
     # Conferência de totais: entrada = saída + removidas
     linhas_saida = len(tabela)
@@ -499,6 +553,8 @@ def problemas_para_correcao(tratada, removidas):
     partes = []
     for coluna, problema in MARCACOES:
         linhas = tratada[tratada[coluna]].copy()
+        if linhas.empty:   # nada a detalhar (com zero linhas, juntar texto e número dava erro)
+            continue
         linhas["problema"] = problema
         linhas["detalhe"] = detalhar(linhas, coluna)
         partes.append(linhas)
@@ -531,6 +587,8 @@ def problemas_novos(problemas, inicio, fim):
 
 def detalhar(linhas, coluna):
     """Texto curto explicando o problema de cada linha."""
+    if coluna in ressalvas.RESSALVAS:
+        return ressalvas.RESSALVAS[coluna][1]
     if coluna in ("tag_corrigida", "tag_desconhecida"):
         return "digitada como '" + linhas["tag_original"] + "'"
     if coluna == "datas_invertidas":

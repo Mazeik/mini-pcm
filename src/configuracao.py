@@ -52,3 +52,4 @@ DIAS_SEM_OS_NOVA = 7          # nenhuma OS aberta nesse prazo = exportação vel
 LIMITE_OS_SUMIDAS = 0.05      # fração das OS da última execução que pode sumir
 SEMANAS_CONFERIR_TAG = 12     # só as OS recentes contam na conferência de TAG
 LIMITE_TAG_DESCONHECIDA = 0.05
+LIMITE_PLANO_DESCONHECIDO = 0.05   # preventivas recentes sem plano reconhecido

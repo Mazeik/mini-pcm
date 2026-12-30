@@ -267,7 +267,12 @@ def aba_resumo(writer, semana, serie, periodo_12):
                   f"Falhas em TAG fora do cadastro: {na_semana['fora_do_cadastro']} na semana, "
                   f"{no_periodo['fora_do_cadastro']} nas 12 semanas. Não entram nos indicadores até a TAG ser corrigida.")
 
-    linha_serie = linha_nota + 4   # uma linha em branco, o título e o cabeçalho
+    # Uma linha por problema encontrado nos dados (nenhuma, se estiver tudo certo)
+    avisos = semana.get("avisos_dados", [])
+    for i, texto in enumerate(avisos, start=2):
+        escrever_nota(ws, linha_nota + i, "ATENÇÃO, dados a conferir. " + texto)
+
+    linha_serie = linha_nota + 4 + len(avisos)   # uma linha em branco, o título e o cabeçalho
     ultima = escrever_tabela(writer, aba, serie, linha=linha_serie, titulo="Últimas 12 semanas")
     colunas = list(serie.columns)
 
