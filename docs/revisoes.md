@@ -28,8 +28,15 @@ Situação em 30/12/2026, com o passo 2 (planta 24 h) implementado. Os quatro pr
 | Tipo que contradiz o código do plano | Resolvido com aviso | — |
 | Data de abertura ou programada impossível | Resolvido com aviso | — |
 | OS em aberto sem horas previstas | Resolvido com aviso | — |
-| Datas sem hora | Com aviso também em planta 24 h; **falta verificar** | O número continua errado: com a base antiga em planta 24 h, o MTBF da RT-401 vai de 968,3 h para 1.025,3 h (18 para 17 falhas), agora com aviso ao lado do MTBF. Uma única falha às 00:00, sem outro sinal, não é avisada |
-| Exportação só dos últimos meses | Com aviso também no backlog; **falta verificar** | Com 200 dias de exportação, o backlog cai de 2,06 para 1,73 semana, agora com aviso ao lado. O aviso é um indício: exportação de mais de 1 ano com a fila bem mais nova que o corte não avisa. Confirmar os limites (350 dias e 80%) |
+| Datas sem hora | Com aviso também em planta 24 h; **falta verificar** | O número continua errado: com a base antiga em planta 24 h, o MTBF da RT-401 vai de 968,3 h para 1.025,3 h (18 para 17 falhas), agora com aviso ao lado do MTBF, do MTTR e da disponibilidade. Uma única falha às 00:00, sem outro sinal, não é avisada |
+| Exportação só dos últimos meses | Com aviso também no backlog; **falta verificar** | Com 200 dias de exportação, o backlog cai de 2,06 para 1,73 semana, agora com aviso ao lado. O aviso é um indício: exportação de mais de 1 ano com a fila bem mais nova que o corte não avisa. Limites (350 dias e 80%) confirmados pelo John em 30/12/2026 |
+
+**Os 4 erros comuns da revisão do PR 5, corrigidos no próprio PR em 30/12/2026 (falta verificar):**
+
+- Equipe maior travava a otimização: agora termina em até cerca de 1 minuto, com aviso quando não prova que a solução é a melhor (tempos em `docs/planta-24h.md`).
+- Datas sem hora em planta 24 h: o aviso também aparece no MTTR e na disponibilidade.
+- "Dia já cheio" num dia vazio: a aba "Para decidir" mostra o motivo verdadeiro.
+- Preventiva nova que mudava de dia em silêncio: há aviso com o motivo, e o CSV usa a data da programação.
 
 Os dois "achados do passo 1", no fim desta página, também continuam sem aviso.
 

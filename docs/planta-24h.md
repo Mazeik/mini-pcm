@@ -64,3 +64,17 @@ Três rodadas de `python main.py --foto 2026-12-14`, mudando uma coisa por vez:
 **Conta à mão da semana 2026-50:** 29 equipamentos x 168 h = 4.872 h. Duas falhas, 5,85 h paradas. MTBF = (4.872 − 5,85) ÷ 2 = 2.433,1 h. Disponibilidade = 4.866,15 ÷ 4.872 = 99,88%. São os números do relatório.
 
 **Domingo.** Das 6 OS prometidas para domingo, 20/12, 2 ficam no domingo. As outras 4 são de elétrica e lubrificação, que folgam nesse dia: vão para o sábado e aparecem em "Para decidir" com o motivo.
+
+## Equipe maior: tempo da programação
+
+Tempo da otimização, com a base de exemplo repetida (técnicos, escala e OS), e da rotina inteira (`main.py`) com a mesma base:
+
+| Técnicos | Otimização | Rotina inteira | OS programadas | Valor (regra simples) | Prometidas | Provou que é a melhor? |
+|---:|---:|---:|---:|---:|---:|---|
+| 10 | 0,2 s | 4 s | 64 | 330 (330) | 46 de 46 | sim |
+| 20 | 23 s | 29 s | 136 | 712 (706) | 92 de 92 | não, em mecânica |
+| 40 | 30 s | 44 s | 269 | 1.417 (1.405) | 184 de 184 | não, em 3 especialidades |
+
+A otimização tem 60 s no total (`SEGUNDOS_DA_OTIMIZACAO`, em `src/configuracao.py`), divididos entre as especialidades. Quando o tempo acaba, sai a melhor programação encontrada: ela respeita todas as restrições e as datas prometidas, nunca vale menos que a da regra simples, e um aviso aparece no terminal e em "Para decidir". Num computador mais lento, o resultado pode mudar um pouco de uma execução para outra quando não há prova.
+
+**Quem faz o quê mudou, o resto não.** Resolver uma especialidade de cada vez desempata de outro jeito: na semana 2026-51 as 64 OS são as mesmas (262,5 h, valor 330), mas algumas trocaram de técnico ou de dia.
