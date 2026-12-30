@@ -70,6 +70,7 @@ mini-pcm/
 │   ├── indicadores.py      # fase 1
 │   ├── relatorio.py        # fase 1
 │   ├── preventivas.py      # fase 2
+│   ├── inspecoes.py        # inspeções legais (NRs): vencimentos e itens para decidir
 │   ├── programacao.py      # fase 3
 │   ├── classificador.py    # fase 4
 │   ├── historico.py        # histórico de manutenções: ficha, linha do tempo, causas e custo
@@ -116,7 +117,7 @@ Gera 2 anos de histórico. **Usar semente fixa** (`numpy.random.default_rng(42)`
 
 **escala.csv** (opcional): `id_tecnico, data, horas, turno`. Uma linha por técnico e dia; folga = 0. Ver `docs/planta-24h.md`.
 
-**plano_preventiva.csv**: `id_plano, tag, tarefa, especialidade, periodicidade_dias, horas_estimadas`
+**plano_preventiva.csv**: `id_plano, tag, tarefa, especialidade, periodicidade_dias, horas_estimadas` e, opcional, `inspeção legal (NRs)` (S ou N; o gerador ainda não cria essa coluna)
 
 **ordens_servico.csv**:
 
@@ -198,9 +199,10 @@ Excel em `saidas/relatorio_pcm_AAAA-SS.xlsx`, com as abas:
 2. **Equipamentos**: ranking dos piores por disponibilidade, com MTBF, MTTR e nº de falhas.
 3. **Backlog**: OS abertas por especialidade e prioridade, com idade em dias.
 4. **Preventivas** (Fase 2): atrasadas e vencendo, com horas por especialidade.
-5. **Qualidade dos dados**: só os problemas **novos da semana**, que precisam de correção na origem.
-6. **Qualidade (histórico)**: todos os problemas, como referência.
-7. **Log**: transformações aplicadas.
+5. **Inspeções legais (NRs)**: vencidas, vencimento desconhecido e as que vencem em 30, 60 e 90 dias.
+6. **Qualidade dos dados**: só os problemas **novos da semana**, que precisam de correção na origem.
+7. **Qualidade (histórico)**: todos os problemas, como referência.
+8. **Log**: transformações aplicadas.
 
 Visual sóbrio: sem cores fortes, sem emojis, sem degradês. Cabeçalho simples, números alinhados à direita, uma cor de destaque no máximo. Gráficos de linha para tendência e de barras para ranking.
 
@@ -417,3 +419,8 @@ Anotar aqui toda decisão de regra de negócio tomada durante o projeto (data, d
 | 2026-12-30 | **Preventiva nova:** fica no dia em que vence (a atrasada, no primeiro da semana). Sem espaço, vai para o dia livre mais perto **antes** do vencimento e, se não houver, para os primeiros dias livres. Toda mudança aparece em "Para decidir" como "Preventiva mudou de dia", com o motivo. O CSV de preventivas a abrir usa a data da programação; a que não coube na semana sai sem data, com aviso. Mudança com aviso autorizada pelo John; a ordem dos dias é do Claude. | A preventiva mudava de dia sem aviso, e o CSV dizia uma data e a programação outra. |
 | 2026-12-30 | **Motivo da data ajustada:** "dia já cheio" só aparece quando as OS prometidas ocuparam as horas do dia. Os outros motivos têm texto próprio: folga da especialidade, feriado, técnicos em turnos diferentes, técnicos de menos no dia ou horas livres que não bastam para a OS inteira. | O motivo errado levava o programador a procurar espaço num dia vazio. |
 | 2026-12-30 | **Datas sem hora em planta 24 h:** o aviso vale para MTBF, MTTR e disponibilidade: os três tendem a ficar maiores que o real. | Quando duas falhas viram uma só, sobra a duração da mais longa. |
+| 2026-12-30 | **Inspeções legais (NRs), passo 3:** a planilha de planos ganha a coluna "inspeção legal (NRs)" (S ou N); sem ela, a rotina funciona e avisa. A inspeção legal entra na programação antes de todas as outras, menos emergência (P1) e OS já prometida. Se não couber até o vencimento, vai para o topo de "Para decidir", com o motivo. O relatório lista as vencidas e as que vencem em 90, 60 e 30 dias; sem data da última execução, a inspeção aparece como "vencimento desconhecido", nunca como em dia. Sem nenhuma marcada, a referência não muda. Aprovado pelo John, que pediu o nome "inspeção legal (NRs)" em todo texto que o usuário lê. | Inspeção obrigatória por lei vencida é risco de segurança e de interdição. Quais equipamentos se enquadram e os prazos são do Profissional Habilitado. |
+| 2026-12-30 | **Inspeções legais (NRs), regras propostas pelo Claude, a confirmar pelo John:** (1) célula vazia conta como N, com aviso, e valor diferente de S ou N para a rotina; (2) os prazos do relatório contam do dia da exportação, em faixas de 0 a 30, 31 a 60 e 61 a 90 dias; (3) a que vence até o fim da semana, a vencida e a de vencimento desconhecido passam na frente das que vencem depois; (4) a nova fica no dia do vencimento, e a vencida ou desconhecida vai para os primeiros dias; (5) a prometida para depois do vencimento mantém a data e aparece no topo de "Para decidir". | Os critérios aprovados não dizem o que fazer nesses casos. |
+| 2026-12-30 | **Resposta do otimizador conferida:** a solução só vale se respeitar todas as restrições na conta refeita; senão, é calculada de novo e, se continuar errada, fica a anterior. | O otimizador já devolveu resposta inválida como "ótima". |
+| 2026-12-30 | **Preventiva nova que termina depois do vencimento** gera aviso, mesmo começando no dia certo. **Completa** a regra "Preventiva nova". | Só o primeiro dia era conferido. |
+| 2026-12-30 | **Referência do passo 3:** 486 testes; os mesmos 64 OS, 262,5 h, valor 330 e 46 de 46 prometidas. | A base de exemplo não tem inspeção marcada. |

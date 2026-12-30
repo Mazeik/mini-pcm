@@ -39,11 +39,11 @@ Situação em 30/12/2026, com o passo 2 (planta 24 h) na `main`. Os quatro prime
 - "Dia já cheio" num dia vazio: a aba "Para decidir" mostra o motivo verdadeiro.
 - Preventiva nova que mudava de dia em silêncio: há aviso com o motivo, e o CSV usa a data da programação.
 
-**Pendentes: 3 erros comuns das correções do PR 5.** O merge foi autorizado pelo John com eles em aberto; a correção está prevista para o começo do passo 3.
+**Os 3 erros comuns das correções do PR 5, corrigidos no passo 3 (falta a verificação independente):**
 
-- Preventiva nova que começa no dia do vencimento e termina depois não gera aviso.
-- Com 40 técnicos, 1 de 10 casos sorteados parou com "não coube na semana", sem gravar nada (nenhum com 10 ou 20): o otimizador devolveu uma resposta inválida como "ótima", e o código a aceitou.
-- O README ainda diz que as eletricistas do dia têm mais de 90% das horas tomadas; são 82% e 78%.
+- Preventiva nova que começa no dia do vencimento e termina depois não gerava aviso. Agora o aviso olha também o último dia de trabalho.
+- Com 40 técnicos, 1 de 10 casos sorteados parou com "não coube na semana", sem gravar nada (nenhum com 10 ou 20): o otimizador devolveu uma resposta inválida como "ótima", e o código a aceitou. Agora toda resposta é conferida; a inválida é refeita e, se vier errada de novo, fica a solução anterior. **A parada original não foi reproduzida**: 80 casos novos com o código antigo não pararam. A correção foi provada com um otimizador simulado que devolve resposta inválida.
+- O README dizia que as eletricistas do dia tinham mais de 90% das horas tomadas; são 82% e 78%. Corrigido.
 
 Os dois "achados do passo 1", no fim desta página, também continuam sem aviso.
 
