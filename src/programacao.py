@@ -723,18 +723,51 @@ def resumo_por_tecnico(detalhe, tecnicos):
 def encaixar_na_semana(detalhe, tecnicos, jornada=JORNADA_DIA):
     """Encaixa as OS nos dias (ver encaixar_na_ordem). Devolve (encaixes, duplas sem dia em comum).
 
-    Com escala, se uma OS individual P2 ocupou o dia de que uma dupla precisava, tenta de novo com
-    todas as duplas logo depois das emergências (P1).
+    Com escala, se outra OS ocupou o dia de que uma dupla precisava, tenta de novo com todas as duplas
+    logo depois das emergências (P1) e, por fim, calcula os dias de todas as duplas de uma vez.
     """
     encaixes, sem_dia = encaixar_na_ordem(detalhe, tecnicos, jornada, ["nivel", "dupla"])
     if sem_dia:
         outros_encaixes, ainda_sem_dia = encaixar_na_ordem(detalhe, tecnicos, jornada, ["emergencia", "dupla", "nivel"])
         if not ainda_sem_dia:
             return outros_encaixes, ainda_sem_dia
+        outros_encaixes, ainda_sem_dia = encaixar_na_ordem(detalhe, tecnicos, jornada, ["dupla", "nivel"],
+                                                           calcular_duplas=True)
+        if not ainda_sem_dia:
+            return outros_encaixes, ainda_sem_dia
     return encaixes, sem_dia
 
 
-def encaixar_na_ordem(detalhe, tecnicos, jornada, ordem):
+def dias_das_duplas(duplas, grades, tecnicos):
+    """{número da OS: [(dia, horas)]} de todas as duplas ao mesmo tempo, ou {} se não couberem juntas.
+
+    Encaixar uma dupla por vez pode gastar o dia que era o único da seguinte. Aqui um modelo pequeno
+    decide todas juntas: h[os, dia] = horas da dupla no dia. Os dias somam as horas da OS, e nenhum
+    técnico passa das horas livres do dia. Objetivo: trabalhar o mais cedo possível, com mais peso
+    para as urgentes.
+    """
+    turnos_dia = turnos_por_dia(tecnicos)
+    modelo = pulp.LpProblem("dias_das_duplas", pulp.LpMinimize)
+    h, por_tecnico = {}, {}
+    for i, os_ in enumerate(duplas):
+        so_mesmo_turno = cabe_num_turno_so(os_, tecnicos)   # senão, a dupla de dia e noite é aceita (D2)
+        for dia, livre in enumerate(horas_em_comum(grades, os_.tecnicos, turnos_dia if so_mesmo_turno else None)):
+            if livre > FOLGA:
+                h[i, dia] = pulp.LpVariable(f"h_{i}_{dia}", lowBound=0, upBound=livre)
+                for t in os_.tecnicos:
+                    por_tecnico.setdefault((t, dia), []).append(h[i, dia])
+        modelo += pulp.lpSum(var for (j, _), var in h.items() if j == i) == os_.horas_por_tecnico
+    for (t, dia), horas in por_tecnico.items():
+        modelo += pulp.lpSum(horas) <= grades[t][dia]
+    modelo.setObjective(pulp.lpSum((4 - duplas[i].nivel) * dia * var for (i, dia), var in h.items()))
+    modelo.solve(pulp.PULP_CBC_CMD(msg=False))
+    if pulp.LpStatus[modelo.status] != "Optimal":
+        return {}
+    return {os_.numero_os: [(dia, var.value()) for (j, dia), var in h.items() if j == i and var.value() > FOLGA]
+            for i, os_ in enumerate(duplas)}
+
+
+def encaixar_na_ordem(detalhe, tecnicos, jornada, ordem, calcular_duplas=False):
     """Escolhe os dias de cada OS. Devolve (encaixes, duplas sem dia em comum).
 
     Primeiro as prometidas, no dia prometido; depois as outras, nos primeiros
@@ -747,6 +780,7 @@ def encaixar_na_ordem(detalhe, tecnicos, jornada, ordem):
 
     encaixes: lista de (linha da OS, {id_tecnico: [(dia, horas), ...]}).
     ordem: colunas que decidem quem é encaixado primeiro, entre as OS sem data prometida.
+    calcular_duplas: True = os dias das duplas vêm de dias_das_duplas, e não dos primeiros livres.
     """
     grades = grades_da_semana(tecnicos, jornada)
     com_escala = tem_escala(tecnicos)
@@ -772,16 +806,24 @@ def encaixar_na_ordem(detalhe, tecnicos, jornada, ordem):
     soltas["emergencia"] = soltas["nivel"] == 1
     soltas = soltas.sort_values(ordem, ascending=[coluna == "nivel" for coluna in ordem], kind="stable")
 
-    encaixes, sem_dia = [], set()
+    encaixes, sem_dia, dias_calculados = [], set(), None
     for os_ in list(fixas.itertuples()) + list(soltas.itertuples()):
         prometida = pd.notna(os_.dia_fixo)
+        if calcular_duplas and not prometida and dias_calculados is None:   # as prometidas já entraram
+            dias_calculados = dias_das_duplas(list(soltas[soltas["dupla"]].itertuples()), grades, tecnicos)
         dia_inicial = int(os_.dia_fixo) if prometida else 0
         juntos = None
         if len(os_.tecnicos) > 1 and com_escala:
             # Mista: última opção na prometida; nas outras, só se nenhum turno daria conta (D2)
             aceita_mista = prometida or not cabe_num_turno_so(os_, tecnicos)
-            juntos = encaixar_pela_escala(grades, os_.tecnicos, os_.horas_por_tecnico, dia_inicial,
-                                          turnos_por_dia(tecnicos), aceita_mista)
+            if dias_calculados and os_.numero_os in dias_calculados:
+                juntos = dias_calculados[os_.numero_os]
+                for t in os_.tecnicos:
+                    for dia, horas in juntos:
+                        grades[t][dia] -= horas
+            else:
+                juntos = encaixar_pela_escala(grades, os_.tecnicos, os_.horas_por_tecnico, dia_inicial,
+                                              turnos_por_dia(tecnicos), aceita_mista)
             if juntos is None:
                 sem_dia.add((os_.numero_os, frozenset(os_.tecnicos)))
                 continue

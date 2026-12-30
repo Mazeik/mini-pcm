@@ -246,6 +246,18 @@ def test_criterio_4_duplas_que_disputam_os_mesmos_dias():
     assert por_dia["numero_os"].nunique() == 1 and len(nao) == 2
 
 
+def test_criterio_4_dias_das_duplas_sao_calculados_juntos():
+    # T01 trabalha segunda e terça; T02, segunda e terça; T03, só segunda. A dupla A é de T01 e T02, e a B,
+    # de T01 e T03. Nos primeiros dias livres, A ocuparia a segunda, a única de B. Juntas, cabem: A na terça.
+    capacidade = pela_escala(montar_tecnicos({}, {}, {}), T01=[12, 12, 0, 0, 0, 0, 0], T02=[12, 12, 0, 0, 0, 0, 0],
+                             T03=[12, 0, 0, 0, 0, 0, 0])
+    candidatas = montar_candidatas({"numero_os": "A", "horas_estimadas": 24, "executantes": 2},
+                                   {"numero_os": "B", "horas_estimadas": 24, "executantes": 2})
+    alocadas = pd.DataFrame({"numero_os": ["A", "A", "B", "B"], "id_tecnico": ["T01", "T02", "T01", "T03"]})
+    por_dia = prog.distribuir_por_dia(prog.detalhar(alocadas, candidatas, capacidade), capacidade, SEGUNDA)
+    assert por_dia.groupby("numero_os")["dia"].agg(set).to_dict() == {"A": {"Ter"}, "B": {"Seg"}}
+
+
 # --- Critério 5: sem escala.csv, a jornada atual ------------------------------------------------------------
 
 def test_criterio_5_sem_arquivo(tmp_path):
