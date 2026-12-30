@@ -19,11 +19,30 @@ As revisões das paradas 1 e 2 (21/12/2026) não têm linha própria: o que elas
 
 ## Bloqueios em aberto
 
-> **Situação em 30/12/2026:** o passo 1 ("avisar dados ruins na programação e nas preventivas") faz a rotina avisar os casos abaixo no Resumo e em "Para decidir". O dado continua sem correção, então o número errado também continua, agora com aviso. Eles só saem desta lista depois da verificação independente. As provas abaixo são de antes do passo 1.
+Situação em 30/12/2026, depois da verificação independente do passo 1 (PR 4, "avisar dados ruins na programação e nas preventivas"). A rotina avisa, mas não corrige o dado: o número continua errado até a correção na origem.
 
-Enquanto existirem, **nada de indicador ou lista de preventivas com dados reais**. Decisão do John em 30/12/2026: juntar o PR 2 mesmo reprovado, porque ele resolve os 9 erros anteriores sem piorar nada, e tratar estes três na conciliação por indicador, depois de medir uma exportação real.
+| Caso | Situação | O que falta |
+|---|---|---|
+| OS cancelada com serviço feito | Resolvido com aviso | — |
+| Tipo que contradiz o código do plano | Resolvido com aviso | — |
+| Data de abertura ou programada impossível | Resolvido com aviso | — |
+| OS em aberto sem horas previstas | Resolvido com aviso | — |
+| Datas sem hora | **Em aberto** para planta que opera 24 h por dia, 7 dias por semana | O aviso fica desligado, e as falhas do mesmo dia no mesmo equipamento viram uma só: o MTBF da RT-401 passa de 968,3 h para 1.025,3 h (18 para 17 falhas). Na planta de 2 turnos, o aviso funciona |
+| Exportação só dos últimos meses | **Em aberto** para o backlog | Com 200 dias de exportação, os planos estão cobertos e nada é avisado, mas faltam OS em aberto antigas: o backlog cai de 2,06 para 1,73 semana. Para as preventivas, o aviso funciona |
 
-Prova: os dados de exemplo, alterados só nas preventivas da semana de 07/12/2026, com `python main.py --foto 2026-12-14`. Nenhum caso gerou aviso.
+Os dois casos em aberto e o aviso falso abaixo ficam para o passo 2 (planta 24 h). Os dois "achados do passo 1", no fim desta página, também continuam sem aviso.
+
+**Aviso falso (erro comum):** quando só a data de fim vem sem hora, o Resumo avisa que o MTTR pode estar errado, mas ele está certo (4,9 h).
+
+**Aviso que não para a rotina (custo conhecido):** a OS cancelada só com data de fim não conta no limite de 5%. Com 36 preventivas feitas gravadas assim, a rotina avisa, mas não para, e manda abrir 23 preventivas em vez de 2.
+
+**Limitação aceita pelo John em 30/12/2026:** ano de abertura anterior a 1678 derruba a rotina com uma mensagem em inglês, sem dizer a OS. Nada é gravado. Não será corrigido, porque a base a ser usada não terá datas tão antigas.
+
+### Provas dos quatro primeiros erros (de antes do passo 1)
+
+Enquanto houver caso em aberto, **nada de indicador ou lista de preventivas com dados reais**. Decisão do John em 30/12/2026: juntar o PR 2 mesmo reprovado, porque ele resolve os 9 erros anteriores sem piorar nada, e tratar estes três na conciliação por indicador, depois de medir uma exportação real.
+
+Prova: os dados de exemplo, alterados só nas preventivas da semana de 07/12/2026, com `python main.py --foto 2026-12-14`. Na época, nenhum caso gerou aviso.
 
 | Erro grave | Resultado certo | Resultado obtido |
 |---|---|---|
@@ -34,7 +53,7 @@ Prova: os dados de exemplo, alterados só nas preventivas da semana de 07/12/202
 
 Uma única data de abertura impossível também estica o período do histórico inteiro. Com a preventiva 13008, da EV-403, aberta em 2006, o MTBF da EV-403 passa de 448,9 h para 4.755,8 h, e o da B-101, que não tem nada com isso, de 763,9 h para 8.052,5 h. Acontece na aba Equipamentos e no histórico de manutenções, sem aviso.
 
-### Acrescentados em 30/12/2026, no teste com uma exportação fictícia de outro sistema
+### Acrescentados em 30/12/2026, no teste com uma exportação fictícia de outro sistema (provas de antes do passo 1)
 
 Decisão do John: registrar agora e corrigir depois de medir uma exportação real. Prova: os dados de exemplo, com a alteração descrita, e `python main.py --foto 2026-12-14`.
 

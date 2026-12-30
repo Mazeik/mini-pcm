@@ -2,7 +2,7 @@
 
 O repositório é um modelo com dados fictícios. Para usar com dados reais, siga as etapas na ordem.
 
-> **Bloqueio em aberto (30/12/2026):** não use os indicadores nem a lista de preventivas para decidir com dados reais. Os seis casos conhecidos que mudam o resultado (OS cancelada com serviço feito, tipo que contradiz o código do plano, data impossível, datas sem hora, exportação curta e OS sem horas previstas) agora geram aviso, mas a verificação independente ainda não foi feita. Detalhes em [revisoes.md](revisoes.md).
+> **Bloqueio em aberto (30/12/2026):** não use os indicadores nem a lista de preventivas para decidir com dados reais. Quatro dos seis casos conhecidos que mudam o resultado têm aviso verificado (OS cancelada com serviço feito, tipo que contradiz o código do plano, data impossível e OS sem horas previstas): o número continua errado até o dado ser corrigido na origem. Dois ainda passam sem aviso em parte das situações: datas sem hora em planta que opera 24 h por dia, e backlog menor quando a exportação é curta. Detalhes em [revisoes.md](revisoes.md).
 
 ## 1. Autorização
 
