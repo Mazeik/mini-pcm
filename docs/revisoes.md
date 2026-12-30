@@ -21,7 +21,7 @@ As revisões das paradas 1 e 2 (21/12/2026) não têm linha própria: o que elas
 
 ## Bloqueios em aberto
 
-Situação em 30/12/2026, com o passo 2 (planta 24 h) implementado. Os quatro primeiros casos passaram pela verificação independente do passo 1 (PR 4); os dois últimos ganharam aviso no passo 2 e **ainda esperam a verificação**. A rotina avisa, mas não corrige o dado: o número continua errado até a correção na origem.
+Situação em 30/12/2026, com o passo 2 (planta 24 h) na `main`. Os quatro primeiros casos passaram pela verificação independente do passo 1 (PR 4), e os dois últimos, pela do passo 2 (PR 5). A rotina avisa, mas não corrige o dado: o número continua errado até a correção na origem.
 
 | Caso | Situação | O que falta |
 |---|---|---|
@@ -29,19 +29,25 @@ Situação em 30/12/2026, com o passo 2 (planta 24 h) implementado. Os quatro pr
 | Tipo que contradiz o código do plano | Resolvido com aviso | — |
 | Data de abertura ou programada impossível | Resolvido com aviso | — |
 | OS em aberto sem horas previstas | Resolvido com aviso | — |
-| Datas sem hora | Com aviso também em planta 24 h; **falta verificar** | O número continua errado: com a base antiga em planta 24 h, o MTBF da RT-401 vai de 968,3 h para 1.025,3 h (18 para 17 falhas), agora com aviso ao lado do MTBF, do MTTR e da disponibilidade. Uma única falha às 00:00, sem outro sinal, não é avisada |
-| Exportação só dos últimos meses | Com aviso também no backlog; **falta verificar** | Com 200 dias de exportação, o backlog cai de 2,06 para 1,73 semana, agora com aviso ao lado. O aviso é um indício: exportação de mais de 1 ano com a fila bem mais nova que o corte não avisa. Limites (350 dias e 80%) confirmados pelo John em 30/12/2026 |
+| Datas sem hora | Com aviso também em planta 24 h, verificado | O número continua errado: com a base antiga em planta 24 h, o MTBF da RT-401 vai de 968,3 h para 1.025,3 h (18 para 17 falhas), agora com aviso ao lado do MTBF, do MTTR e da disponibilidade. Uma única falha às 00:00, sem outro sinal, não é avisada |
+| Exportação só dos últimos meses | Com aviso também no backlog, verificado | Com 200 dias de exportação, o backlog cai de 2,06 para 1,73 semana, agora com aviso ao lado. O aviso é um indício: exportação de mais de 1 ano com a fila bem mais nova que o corte não avisa. Limites (350 dias e 80%) confirmados pelo John em 30/12/2026 |
 
-**Os 4 erros comuns da revisão do PR 5, corrigidos no próprio PR em 30/12/2026 (falta verificar):**
+**Os 4 erros comuns da revisão do PR 5, corrigidos no próprio PR e verificados em 30/12/2026:**
 
 - Equipe maior travava a otimização: agora termina em até cerca de 1 minuto, com aviso quando não prova que a solução é a melhor (tempos em `docs/planta-24h.md`).
 - Datas sem hora em planta 24 h: o aviso também aparece no MTTR e na disponibilidade.
 - "Dia já cheio" num dia vazio: a aba "Para decidir" mostra o motivo verdadeiro.
 - Preventiva nova que mudava de dia em silêncio: há aviso com o motivo, e o CSV usa a data da programação.
 
+**Pendentes: 3 erros comuns das correções do PR 5.** O merge foi autorizado pelo John com eles em aberto; a correção está prevista para o começo do passo 3.
+
+- Preventiva nova que começa no dia do vencimento e termina depois não gera aviso.
+- Com 40 técnicos, 1 de 10 casos sorteados parou com "não coube na semana", sem gravar nada (nenhum com 10 ou 20): o otimizador devolveu uma resposta inválida como "ótima", e o código a aceitou.
+- O README ainda diz que as eletricistas do dia têm mais de 90% das horas tomadas; são 82% e 78%.
+
 Os dois "achados do passo 1", no fim desta página, também continuam sem aviso.
 
-**Aviso falso (erro comum), corrigido no passo 2:** quando só a data de fim vinha sem hora, o Resumo avisava que o MTTR podia estar errado, mas ele estava certo (4,9 h). Falta verificar.
+**Aviso falso (erro comum), corrigido no passo 2:** quando só a data de fim vinha sem hora, o Resumo avisava que o MTTR podia estar errado, mas ele estava certo (4,9 h).
 
 **Aviso que não para a rotina (custo conhecido):** a OS cancelada só com data de fim não conta no limite de 5%. Com 36 preventivas feitas gravadas assim, a rotina avisa, mas não para, e manda abrir 23 preventivas em vez de 2.
 
