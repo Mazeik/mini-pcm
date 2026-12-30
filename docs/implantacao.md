@@ -2,7 +2,7 @@
 
 O repositório é um modelo com dados fictícios. Para usar com dados reais, siga as etapas na ordem.
 
-> **Bloqueio em aberto (30/12/2026):** não use os indicadores nem a lista de preventivas para decidir com dados reais. OS cancelada com serviço feito, tipo que contradiz o código do plano e data de abertura ou programada impossível ainda mudam o resultado sem aviso. Detalhes em [revisoes.md](revisoes.md).
+> **Bloqueio em aberto (30/12/2026):** não use os indicadores nem a lista de preventivas para decidir com dados reais. Quatro dos seis casos conhecidos que mudam o resultado têm aviso verificado (OS cancelada com serviço feito, tipo que contradiz o código do plano, data impossível e OS sem horas previstas): o número continua errado até o dado ser corrigido na origem. Dois ainda passam sem aviso em parte das situações: datas sem hora em planta que opera 24 h por dia, e backlog menor quando a exportação é curta. Detalhes em [revisoes.md](revisoes.md).
 
 ## 1. Autorização
 
@@ -26,7 +26,10 @@ Compare com a lista de colunas da seção 5 do `CLAUDE.md` e responda:
 - [ ] A OS preventiva guarda o número do plano (`id_plano`)? Sem ele, a ferramenta não sabe a última execução.
 - [ ] O equipamento parado e o tempo de parada são preenchidos? Sem eles, MTBF e MTTR não valem.
 - [ ] As horas são homem-hora (somando os técnicos) ou horas de relógio? O projeto espera homem-hora.
-- [ ] A exportação traz **todas** as OS, sem filtro de área, status ou período curto?
+- [ ] A exportação traz **todas** as OS, sem filtro de área, status ou período curto? Ela precisa cobrir pelo menos a maior periodicidade dos planos (preventiva anual = mais de 1 ano de OS).
+- [ ] Que código o sistema grava na OS sem plano? O TOTVS Protheus grava `000000` nas corretivas. → `CODIGOS_SEM_PLANO`
+- [ ] As datas vêm **com hora**? Só com o dia, o MTTR fica errado numa planta que fecha à noite.
+- [ ] O histórico tem mais de 10 anos? Aumente `ANOS_ABERTURA_MAXIMO`, senão as OS mais antigas viram aviso.
 
 Tudo isso se ajusta em `src/configuracao.py`, junto com turnos, feriados, pesos, reserva de horas, `MOSTRAR_NOMES` e os limites das travas. Troque também `NOME_PLANTA` e deixe `AVISO_DADOS = ""`.
 

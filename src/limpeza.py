@@ -424,7 +424,8 @@ def corrigir_datas_invertidas(tabela, log):
     """data_fim antes de data_inicio: as duas foram digitadas trocadas."""
     tabela = tabela.copy()
     invertida = tabela["data_fim"] < tabela["data_inicio"]
-    inicio_digitado = tabela.loc[invertida, "data_inicio"].to_numpy()
+    # copy=True: se TODAS as linhas estão invertidas, o pandas devolve a própria coluna, e a troca se perderia
+    inicio_digitado = tabela.loc[invertida, "data_inicio"].to_numpy(copy=True)
     tabela.loc[invertida, "data_inicio"] = tabela.loc[invertida, "data_fim"].to_numpy()
     tabela.loc[invertida, "data_fim"] = inicio_digitado
     tabela["datas_invertidas"] = invertida
@@ -489,10 +490,10 @@ def marcar_sem_data_fim(tabela, log):
     return tabela
 
 
-def marcar_ressalvas(tabela, log, planos=None, exportacao=None):
+def marcar_ressalvas(tabela, log, planos=None, exportacao=None, periodicidade_maxima=None):
     """Campos vazios ou contraditórios que mudariam um indicador em silêncio (src/ressalvas.py)."""
     tabela = tabela.copy()
-    for coluna, marcadas in ressalvas.condicoes(tabela, planos, exportacao).items():
+    for coluna, marcadas in ressalvas.condicoes(tabela, planos, exportacao, periodicidade_maxima).items():
         tabela[coluna] = marcadas
         registrar(log, ressalvas.RESSALVAS[coluna][0], "marcada", marcadas.sum(), listar_os(tabela, marcadas))
     return tabela
@@ -514,11 +515,12 @@ def marcar_descricoes_inuteis(tabela, log):
 # Fluxo completo
 # ---------------------------------------------------------------------------
 
-def limpar_os(tabela, tags_validas, planos=None, exportacao=None):
+def limpar_os(tabela, tags_validas, planos=None, exportacao=None, periodicidade_maxima=None):
     """Aplica todas as regras, na ordem. Devolve (tratada, removidas, log).
 
     planos: códigos do plano de preventiva; sem eles, o código do plano não é conferido.
-    exportacao: dia da exportação, para conferir as paradas ainda abertas.
+    exportacao: dia da exportação, para conferir as paradas ainda abertas e as datas impossíveis.
+    periodicidade_maxima: maior periodicidade dos planos, em dias, para conferir a data programada.
     """
     log = []
     linhas_entrada = len(tabela)
@@ -536,7 +538,7 @@ def limpar_os(tabela, tags_validas, planos=None, exportacao=None):
     tabela = marcar_sem_horas_estimadas(tabela, log)
     tabela = marcar_paradas_sem_duracao(tabela, log)
     tabela = marcar_sem_data_fim(tabela, log)
-    tabela = marcar_ressalvas(tabela, log, planos, exportacao)
+    tabela = marcar_ressalvas(tabela, log, planos, exportacao, periodicidade_maxima)
 
     # Conferência de totais: entrada = saída + removidas
     linhas_saida = len(tabela)
