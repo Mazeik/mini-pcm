@@ -6,6 +6,7 @@ Semana dos testes: segunda 03/02/2025 a domingo 09/02/2025.
 import time
 
 import pandas as pd
+import pulp
 import pytest
 
 from src import calendario, escala, limpeza, preventivas, travas
@@ -455,3 +456,71 @@ def test_preventiva_nova_que_nao_coube_fica_sem_data_no_csv():
     dias, _, csv = com_preventiva(pela_escala(montar_tecnicos({}), T01=[12, 0, 0, 0, 0, 0, 0]), {"prioridade": 1,
                                   "horas_estimadas": 11})
     assert dias == [] and pd.isna(csv["data_programada"]) and "não coube" in csv["aviso"]
+
+
+# --- Erros comuns da verificação das correções do PR 5 (passo 3, 30/12/2026) --------------------------------------
+
+def test_preventiva_que_termina_depois_do_vencimento_avisa():
+    # Vence na segunda e tem 15 h; T01 tem 12 h na segunda. Começa no dia certo e só termina na quarta.
+    dias, aviso, csv = com_preventiva(pela_escala(montar_tecnicos({}), T01=DIA_SIM_DIA_NAO), vence=0, horas=15)
+    assert dias == ["Seg", "Qua"]
+    assert "só termina em 05/02 (Qua), depois do vencimento" in aviso and "não cabe inteira nesse dia (15 h)" in aviso
+    assert csv["aviso"] == aviso
+
+
+def test_preventiva_que_comeca_antes_e_termina_depois_do_vencimento_avisa():
+    # A mesma família: vence na terça e ocupa segunda, terça e quarta. A terça está entre os dias, mas não basta.
+    dias, aviso, _ = com_preventiva(pela_escala(montar_tecnicos({}), T01=[8, 8, 8, 0, 0, 0, 0]), vence=1, horas=20)
+    assert dias == ["Seg", "Ter", "Qua"]
+    assert "programada para 03/02 (Seg)" in aviso and "termina em 05/02 (Qua), depois do vencimento" in aviso
+
+
+def test_preventiva_que_comeca_antes_para_terminar_no_vencimento_diz_que_mudou():
+    # Vence na terça, 12 h: começa na segunda e termina na terça, no prazo. O dia de início mudou.
+    dias, aviso, csv = com_preventiva(pela_escala(montar_tecnicos({}), T01=[8, 8, 8, 0, 0, 0, 0]), vence=1, horas=12)
+    assert dias == ["Seg", "Ter"] and csv["data_programada"] == dia(0) + pd.Timedelta(hours=7)
+    assert "programada para 03/02 (Seg)" in aviso and "vencimento" not in aviso
+
+
+def test_preventiva_atrasada_que_continua_em_outro_dia_nao_avisa():
+    # O prazo já tinha passado (ela está na lista de atrasadas): começou no primeiro dia, como previsto
+    dias, aviso, _ = com_preventiva(pela_escala(montar_tecnicos({}), T01=DIA_SIM_DIA_NAO), vence=-3, horas=15,
+                                    situacao="Atrasada")
+    assert dias == ["Seg", "Qua"] and aviso == ""
+
+
+class SolverQueMente(pulp.PULP_CBC_CMD):
+    """Devolve 'meia OS' como solução ótima, como o CBC fez com 40 técnicos."""
+    mente_sempre = False
+
+    def actualSolve(self, lp, **opcoes):
+        status = super().actualSolve(lp, **opcoes)
+        if self.optionsDict.get("warmStart") or self.mente_sempre:
+            for var in lp.variables():
+                if var.name.startswith("z_"):
+                    var.varValue = 0.6      # arredondado, vira 1 em todas: mais horas do que o técnico tem
+        return status
+
+
+class SolverQueSempreMente(SolverQueMente):
+    mente_sempre = True
+
+
+CHEIA = [{"numero_os": n, "horas_estimadas": 8, "prioridade": p} for n, p in [("A", 1), ("B", 2), ("C", 3)]]
+
+
+def test_resposta_invalida_do_otimizador_e_refeita(monkeypatch):
+    # T01 tem 12 h e cada OS tem 8 h: só cabe uma, a P1
+    monkeypatch.setattr(prog.pulp, "PULP_CBC_CMD", SolverQueMente)
+    por_dia, nao, _ = programar(montar_candidatas(*CHEIA), pela_escala(montar_tecnicos({}), T01=[12, 0, 0, 0, 0, 0, 0]))
+    assert set(por_dia["numero_os"]) == {"A"} and set(nao["numero_os"]) == {"B", "C"}
+
+
+def test_otimizador_que_so_erra_nao_para_a_rotina(monkeypatch):
+    # Sem nenhuma resposta válida, sai a da regra simples, com o aviso de que não há prova
+    monkeypatch.setattr(prog.pulp, "PULP_CBC_CMD", SolverQueSempreMente)
+    capacidade = pela_escala(montar_tecnicos({}), T01=[12, 0, 0, 0, 0, 0, 0])
+    candidatas = montar_candidatas(*CHEIA)
+    programar(candidatas, capacidade)
+    alocadas, _ = prog.programar_otimizado(candidatas, capacidade)
+    assert list(alocadas["numero_os"]) == ["A"] and alocadas.attrs["sem_prova"] == ["mecânica"]
