@@ -337,7 +337,8 @@ def test_rotina_usa_a_periodicidade_dos_planos(rodar):
 
 def test_criterio_8_base_ficticia_sem_aviso_novo(rodar):
     # Referência da planta 24 h com escala.csv (30/12/2026). A anterior, com 2 turnos, era 65 OS, 299,0 h e 45 de 45
-    abas, saida = rodar()
+    # Com a coluna de inspeção legal toda em N: sem ela, o passo 3 manda avisar (test_inspecoes.py, critério 1)
+    abas, saida = rodar(mudar_plano=lambda plano: plano.assign(inspecao_legal="N"))
     assert "64 OS, 262.5 h" in saida and "46 de 46" in saida and "AVISO" not in saida
     assert "ATENÇÃO" not in texto_da_aba(abas, "Resumo")
     assert "onferir" not in texto_da_aba(abas, "Para decidir") + texto_da_aba(abas, "Preventivas")

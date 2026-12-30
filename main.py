@@ -30,7 +30,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src import calendario, classificador, escala, historico, indicadores, limpeza, preventivas, programacao, relatorio, ressalvas, travas
+from src import calendario, classificador, escala, historico, indicadores, inspecoes, limpeza, preventivas, programacao, relatorio, ressalvas, travas
 from src.arquivos import entregar, proteger_formulas, registrar_execucao
 from src.configuracao import JORNADA_DIA, MOSTRAR_NOMES
 
@@ -127,6 +127,14 @@ def main():
     if exportacao_curta:
         avisos_dados.append(exportacao_curta["texto"])
 
+    # Inspeções legais (NRs): vencidas, vencendo em 30, 60 e 90 dias e sem vencimento conhecido
+    sem_cobertura = exportacao_curta["planos"] if exportacao_curta else ()
+    aviso_legais = inspecoes.aviso_da_marcacao(plano)
+    if aviso_legais:
+        avisos_dados.append(f"Inspeções legais (NRs): {aviso_legais}.")
+    legais = inspecoes.tabela_de_vencimentos(plano, tratada, exportacao, sem_cobertura)
+    legais_resumo = inspecoes.resumo_dos_vencimentos(legais)
+
     # Histórico completo: da segunda-feira da primeira OS até o fim da última semana
     primeira = tratada["data_abertura"].min().normalize()
     inicio_hist = primeira - pd.Timedelta(days=primeira.weekday())
@@ -160,14 +168,15 @@ def main():
     prev_lista = preventivas.lista_da_semana(plano, tratada, inicio_programada,
                                              planos_no_prazo=set(no_prazo["id_plano"].dropna()),
                                              planos_depois=set(depois["id_plano"].dropna()),
-                                             planos_sem_cobertura=exportacao_curta["planos"] if exportacao_curta else ())
+                                             planos_sem_cobertura=sem_cobertura)
     prev_horas = preventivas.horas_por_especialidade(prev_lista, capacidade_por_esp)
     prev_abrir = preventivas.os_para_abrir(prev_lista, inicio_programada, dias_de_trabalho)
     rotulo_proxima = indicadores.rotulo_semana(inicio_programada)
 
     # 5. Programação da semana: as duas versões, conferidas
     candidatas = programacao.montar_candidatas(tratada, prev_abrir, equipamentos, inicio_programada,
-                                               exportacao, com_domingo)
+                                               exportacao, com_domingo,
+                                               vencimentos_legais=dict(zip(legais["id_plano"], legais["vencimento"])))
     resultados = {
         "Regra simples": programacao.programar_por_regra(candidatas, capacidade_tec, jornada),
         "Otimização": programacao.programar_otimizado(candidatas, capacidade_tec, jornada),
@@ -194,7 +203,9 @@ def main():
     prev_abrir = programacao.datas_das_preventivas(prev_abrir, por_dia, avisos)
     paradas = programacao.paradas_para_conferir(tratada, equipamentos, inicio_programada)
     conferir = programacao.dados_para_conferir(tratada, equipamentos, inicio_programada, exportacao, pesa_desde)
-    decisoes = programacao.para_decidir(candidatas, nao_programadas, avisos, paradas, conferir)
+    legais_fora = inspecoes.itens_para_decidir(plano, tratada, candidatas, por_dia, nao_programadas, capacidade_tec,
+                                               jornada, inicio_programada, exportacao, equipamentos, sem_cobertura)
+    decisoes = programacao.para_decidir(candidatas, nao_programadas, avisos, paradas, conferir, legais_fora)
     sem_executantes = int(candidatas["sem_executantes"].sum())
     outros = pd.DataFrame([
         {"assunto": "Analisar falha repetida", "quantidade": repetidas,
@@ -208,6 +219,10 @@ def main():
         outros = pd.concat([outros, pd.DataFrame([aviso])], ignore_index=True)
     # Problemas da exportação inteira, e não de uma OS
     da_exportacao = []
+    if aviso_legais:
+        sem_marcacao = int(plano[inspecoes.COLUNA].isna().sum()) if inspecoes.COLUNA in plano.columns else len(plano)
+        da_exportacao.append({"assunto": "Marcar inspeções legais (NRs) nos planos", "quantidade": sem_marcacao,
+                              "onde_ver": aviso_legais})
     if exportacao_curta:
         da_exportacao.append({"assunto": "Conferir preventivas sem histórico", "quantidade": exportacao_curta["sem_execucao"],
                               "onde_ver": f"relatorio_pcm_{rotulo}.xlsx, aba Preventivas: a exportação tem só "
@@ -255,7 +270,7 @@ def main():
         relatorio.gerar_relatorio(
             caminho,
             semana={"rotulo": rotulo, "inicio": inicio_semana, "fim": fim_semana,
-                    "programada": inicio_programada,
+                    "programada": inicio_programada, "exportacao": pd.Timestamp(exportacao),
                     "ressalvas": falhas_ressalva, "avisos_dados": avisos_dados,
                     "observacoes": observacoes,
                     "aviso_preventivas": exportacao_curta["texto"] if exportacao_curta else ""},
@@ -272,6 +287,7 @@ def main():
             log=log,
             diagnostico=diagnostico,
             totais=totais,
+            inspecoes_legais=(legais_resumo, legais, aviso_legais),
             mais_quebra=(mais_quebra, sem_componente, classificador.JANELA_REPETICAO_DIAS,
                          classificador.MINIMO_REPETICOES),
         )
@@ -326,6 +342,11 @@ def main():
               "que ainda estão no prazo.")
     if len(depois):
         print(f"Fora da programação: {len(depois)} OS prometidas para depois desta semana (data mantida).")
+    if len(legais):
+        contagem = legais_resumo[legais_resumo["quantidade"] > 0]
+        print("Inspeções legais (NRs): " + "; ".join(f"{linha.situacao.lower()}: {linha.quantidade}"
+                                                     for linha in contagem.itertuples())
+              + " (aba 'Inspeções legais (NRs)' do relatório).")
     print(f"Preventivas para abrir: {len(prev_abrir)} ({caminho_prev.name}).")
     print(f"Indicadores da semana {rotulo}: {caminho_rel.name}.")
     custo_total = dados_historico["custo_status"].iloc[-1]
