@@ -285,7 +285,8 @@ def test_trava_ignora_o_historico_antigo():
 @pytest.fixture
 def rodar(tmp_path, monkeypatch, capsys):
     """Função que roda main.py numa pasta temporária: devolve (textos por aba, saída do terminal)."""
-    def executar(estragar=None, *opcoes, mudar_plano=None):
+    def executar(estragar=None, *opcoes, mudar_plano=None, escala=None):
+        """escala: tabela que vira o escala.csv; False = rodar sem o arquivo; None = o que estiver na base."""
         brutos = tmp_path / "brutos"
         shutil.copytree(rotina.RAIZ / "dados" / "brutos", brutos)
         if estragar:
@@ -296,6 +297,10 @@ def rodar(tmp_path, monkeypatch, capsys):
             formato = {"sep": ";", "decimal": ",", "encoding": "utf-8-sig"}
             caminho = brutos / "plano_preventiva.csv"
             mudar_plano(pd.read_csv(caminho, **formato)).to_csv(caminho, index=False, **formato)
+        if escala is not None:
+            (brutos / "escala.csv").unlink(missing_ok=True)
+        if isinstance(escala, pd.DataFrame):
+            escala.to_csv(brutos / "escala.csv", sep=";", decimal=",", encoding="utf-8-sig", index=False)
         monkeypatch.setattr(rotina, "BRUTOS", brutos)
         monkeypatch.setattr(rotina, "TRATADOS", tmp_path / "tratados")
         monkeypatch.setattr(rotina, "SAIDAS", tmp_path / "saidas")
@@ -330,8 +335,12 @@ def test_rotina_usa_a_periodicidade_dos_planos(rodar):
 
 
 def test_criterio_8_base_ficticia_sem_aviso_novo(rodar):
+    # 30/12/2026, passo 2: a base ainda não tem escala.csv, e a falta dele agora avisa (critério 5 da escala).
+    # Nenhum outro aviso pode aparecer.
     abas, saida = rodar()
-    assert "65 OS, 299.0 h" in saida and "45 de 45" in saida and "AVISO" not in saida
+    avisos_ = [linha for linha in saida.splitlines() if "AVISO" in linha]
+    assert "65 OS, 299.0 h" in saida and "45 de 45" in saida
+    assert len(avisos_) == 1 and avisos_[0].startswith("AVISO, escala: Sem escala.csv")
     assert "ATENÇÃO" not in texto_da_aba(abas, "Resumo")
     assert "onferir" not in texto_da_aba(abas, "Para decidir") + texto_da_aba(abas, "Preventivas")
 

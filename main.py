@@ -30,9 +30,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from src import classificador, historico, indicadores, limpeza, preventivas, programacao, relatorio, ressalvas, travas
+from src import calendario, classificador, escala, historico, indicadores, limpeza, preventivas, programacao, relatorio, ressalvas, travas
 from src.arquivos import entregar, proteger_formulas, registrar_execucao
-from src.configuracao import MOSTRAR_NOMES
+from src.configuracao import JORNADA_DIA, MOSTRAR_NOMES
 
 RAIZ = Path(__file__).resolve().parent
 BRUTOS = RAIZ / "dados" / "brutos"
@@ -74,6 +74,10 @@ def main():
     print(f"Lidas {len(os_bruta)} linhas de OS, {len(equipamentos)} equipamentos, {len(tecnicos)} técnicos.")
     travas.conferir_tecnicos(tecnicos)
     travas.conferir_plano(plano)
+    inicio_programada = indicadores.semana_a_programar(exportacao, argumentos.programar)
+    escala_lida = escala.ler(BRUTOS)
+    escala_semana, faltas_na_escala = (None, {}) if escala_lida is None else escala.da_semana(
+        escala_lida, tecnicos, inicio_programada)
     travas.conferir_os_bruta(os_bruta)
     historico.conferir_colunas(os_bruta)
     if not MOSTRAR_NOMES:
@@ -99,7 +103,6 @@ def main():
     fim_semana = indicadores.momento_da_foto(exportacao)
     inicio_semana = fim_semana - indicadores.UMA_SEMANA
     rotulo = indicadores.rotulo_semana(inicio_semana)
-    inicio_programada = indicadores.semana_a_programar(exportacao, argumentos.programar)
 
     serie = indicadores.serie_semanal(tratada, equipamentos, capacidade, fim_semana, semanas=12)
     periodo_12 = indicadores.indicadores_do_periodo(tratada, equipamentos, capacidade, fim_semana, semanas=12)
@@ -117,7 +120,7 @@ def main():
                      fim_semana - 12 * indicadores.UMA_SEMANA)
     avisos_dados = ressalvas.textos(tratada, inicio_semana, fim_semana, fim_semana - 12 * indicadores.UMA_SEMANA,
                                     pesa_desde)
-    observacoes = ressalvas.observacoes(tratada, fim_semana)
+    observacoes = ressalvas.observacoes(tratada, fim_semana, exportacao=exportacao)
     if "backlog_semanas" in observacoes:
         avisos_dados.append(f"Backlog. {observacoes['backlog_semanas']}.")
     exportacao_curta = preventivas.conferir_cobertura(plano, tratada, exportacao)
@@ -142,7 +145,16 @@ def main():
     mais_quebra, sem_componente = classificador.o_que_mais_quebra(classificadas, fim_semana)
     repetidas = (mais_quebra["repetida"] == "Sim").sum()
 
-    # 4. Preventivas da semana programada
+    # 4. Equipe e preventivas da semana programada
+    if escala_semana is None:   # sem escala.csv: a mesma jornada para todos
+        jornada = programacao.jornada_da_semana(inicio_programada)
+        capacidade_tec = programacao.capacidade_dos_tecnicos(tecnicos, jornada=jornada)
+        com_domingo = programacao.trabalha_no_domingo(JORNADA_DIA)
+    else:
+        jornada = None           # cada técnico tem a sua, em capacidade_tec
+        capacidade_tec = programacao.capacidade_pela_escala(tecnicos, escala_semana)
+        com_domingo = True       # quem folga no domingo é tratado técnico a técnico
+    dias_de_trabalho = programacao.dias_com_equipe(capacidade_tec, inicio_programada, jornada) if com_domingo else None
     no_prazo = tratada[programacao.ainda_no_prazo(tratada, exportacao, inicio_programada)]
     depois = tratada[programacao.prometida_para_depois(tratada, inicio_programada)]
     prev_lista = preventivas.lista_da_semana(plano, tratada, inicio_programada,
@@ -150,14 +162,12 @@ def main():
                                              planos_depois=set(depois["id_plano"].dropna()),
                                              planos_sem_cobertura=exportacao_curta["planos"] if exportacao_curta else ())
     prev_horas = preventivas.horas_por_especialidade(prev_lista, capacidade_por_esp)
-    prev_abrir = preventivas.os_para_abrir(prev_lista, inicio_programada)
+    prev_abrir = preventivas.os_para_abrir(prev_lista, inicio_programada, dias_de_trabalho)
     rotulo_proxima = indicadores.rotulo_semana(inicio_programada)
 
     # 5. Programação da semana: as duas versões, conferidas
     candidatas = programacao.montar_candidatas(tratada, prev_abrir, equipamentos, inicio_programada,
-                                               exportacao)
-    jornada = programacao.jornada_da_semana(inicio_programada)
-    capacidade_tec = programacao.capacidade_dos_tecnicos(tecnicos, jornada=jornada)
+                                               exportacao, com_domingo)
     resultados = {
         "Regra simples": programacao.programar_por_regra(candidatas, capacidade_tec, jornada),
         "Otimização": programacao.programar_otimizado(candidatas, capacidade_tec, jornada),
@@ -176,6 +186,10 @@ def main():
     alocadas, nao_programadas = resultados[VERSAO_RECOMENDADA]
     detalhe = programacao.detalhar(alocadas, candidatas, capacidade_tec)
     por_dia = programacao.distribuir_por_dia(detalhe, capacidade_tec, inicio_programada, jornada)
+    if escala_semana is not None:
+        violacoes = programacao.verificar_escala(por_dia, detalhe, capacidade_tec, inicio_programada)
+        if violacoes:
+            raise ValueError(f"A programação por dia não respeita a escala: {violacoes}")
     avisos = programacao.avisos_de_data(por_dia, candidatas, capacidade_tec)
     paradas = programacao.paradas_para_conferir(tratada, equipamentos, inicio_programada)
     conferir = programacao.dados_para_conferir(tratada, equipamentos, inicio_programada, exportacao, pesa_desde)
@@ -201,7 +215,23 @@ def main():
     if sem_hora:
         da_exportacao.append({"assunto": "Exportar as datas com hora", "quantidade": sem_hora,
                               "onde_ver": f"relatorio_pcm_{rotulo}.xlsx, aba Qualidade (histórico): falhas sem hora, "
-                                          "MTTR menor que o real"})
+                                          + ("MTBF maior que o real" if calendario.sempre_em_operacao()
+                                             else "MTTR menor que o real")})
+    if ressalvas.fila_perto_do_corte(tratada, exportacao):
+        da_exportacao.append({"assunto": "Exportar todas as OS em aberto", "quantidade": len(backlog_lista),
+                              "onde_ver": f"relatorio_pcm_{rotulo}.xlsx, aba Resumo: a fila parece cortada, e o backlog "
+                                          "pode ser menor que o real"})
+    aviso_escala = ""
+    if escala_semana is None:
+        aviso_escala = (f"Sem {escala.ARQUIVO}: todos os técnicos foram programados com a mesma jornada, de "
+                        f"{' / '.join(f'{h:g}' for h in JORNADA_DIA)} h por dia a partir de segunda. Folga e turno de "
+                        "12 h não foram considerados.")
+        da_exportacao.append({"assunto": "Informar a escala dos técnicos", "quantidade": len(tecnicos),
+                              "onde_ver": aviso_escala})
+    elif faltas_na_escala:
+        aviso_escala = escala.texto_das_faltas(faltas_na_escala)
+        da_exportacao.append({"assunto": "Completar a escala dos técnicos", "quantidade": len(faltas_na_escala),
+                              "onde_ver": aviso_escala})
     if da_exportacao:
         outros = pd.concat([pd.DataFrame(da_exportacao), outros], ignore_index=True)
     comparacao_prog = programacao.comparar_versoes(candidatas, resultados)
@@ -209,7 +239,8 @@ def main():
     def gravar_programacao(caminho):
         relatorio.gerar_programacao(caminho, rotulo_proxima, inicio_programada, VERSAO_RECOMENDADA, decisoes,
                                     outros, resumos[VERSAO_RECOMENDADA], detalhe, por_dia,
-                                    comparacao_prog, resumos)
+                                    comparacao_prog, resumos, ultimo_dia=6 if com_domingo else 5,
+                                    com_escala=escala_semana is not None)
 
     # 6. Relatório da semana
     def gravar_relatorio(caminho):
@@ -276,6 +307,8 @@ def main():
     if a_conferir:
         print(f"AVISO: {a_conferir} preventivas fora do CSV: já há OS concluída sem data de fim "
               "(aba Preventivas do relatório).")
+    if aviso_escala:
+        print(f"AVISO, escala: {aviso_escala}")
     for texto in avisos_dados:
         print(f"AVISO, dados a conferir: {texto}")
     if len(no_prazo):
