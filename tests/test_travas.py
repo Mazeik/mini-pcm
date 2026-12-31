@@ -1,12 +1,16 @@
 """Testes das travas de entrada: cada uma nasceu de um cenário que passava em silêncio."""
 
+import shutil
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
 
-from src import limpeza, travas
+from src import escala, limpeza, travas
 
 EXPORTACAO = pd.Timestamp("2026-12-14 08:00")
+BRUTOS = Path(__file__).resolve().parent.parent / "dados" / "brutos"
 
 
 def tabela_os(**mudancas):
@@ -121,3 +125,61 @@ def test_numeros_anteriores_lidos_do_arquivo_gravado(tmp_path):
 def test_arquivo_ausente_tem_mensagem_clara(tmp_path):
     with pytest.raises(limpeza.ErroDeDados, match="não achei o arquivo"):
         limpeza.ler_csv(tmp_path / "ordens_servico.csv")
+
+
+@pytest.fixture
+def entrada(tmp_path):
+    """Cópia dos dados de exemplo, para estragar um arquivo por vez."""
+    pasta = tmp_path / "brutos"
+    shutil.copytree(BRUTOS, pasta)
+    return pasta
+
+
+OBRIGATORIOS = ["ordens_servico.csv", "equipamentos.csv", "tecnicos.csv", "plano_preventiva.csv"]
+
+
+@pytest.mark.parametrize("nome", OBRIGATORIOS)
+def test_arquivo_ausente_diz_o_que_fazer(entrada, nome):
+    (entrada / nome).unlink()
+    with pytest.raises(limpeza.ErroDeDados) as erro:
+        limpeza.ler_dados(entrada)
+    mensagem = str(erro.value)
+    assert f"não achei o arquivo {entrada / nome}" in mensagem
+    assert "exporte" in mensagem and "rode de novo" in mensagem
+    assert mensagem.count(nome) == 2   # no caminho e no nome exato que o arquivo deve ter
+
+
+@pytest.mark.parametrize("conteudo", [b"", b"\xef\xbb\xbf", b"\r\n\r\n"], ids=["0 bytes", "só BOM", "linhas em branco"])
+@pytest.mark.parametrize("nome", OBRIGATORIOS)
+def test_arquivo_vazio_diz_qual_e_e_o_que_fazer(entrada, nome, conteudo):
+    (entrada / nome).write_bytes(conteudo)
+    with pytest.raises(limpeza.ErroDeDados, match=f"^{nome}: o arquivo está vazio") as erro:
+        limpeza.ler_dados(entrada)
+    assert "exporte" in str(erro.value) and "rode de novo" in str(erro.value)
+
+
+def test_escala_vazia_diz_o_que_fazer(entrada):
+    """A escala não vem do sistema: é preenchida à mão, e a rotina roda sem ela."""
+    (entrada / "escala.csv").write_bytes(b"")
+    with pytest.raises(limpeza.ErroDeDados, match="^escala.csv: o arquivo está vazio") as erro:
+        escala.ler(entrada)
+    assert "tire o arquivo da pasta" in str(erro.value)
+
+
+def test_cadastro_e_plano_so_com_cabecalho_param(entrada):
+    """O cadastro sem linhas sugeria --mesmo-assim, e o plano sem linhas dava erro em inglês."""
+    for nome, falta in [("equipamentos.csv", "nenhum equipamento"), ("plano_preventiva.csv", "nenhum plano")]:
+        original = (entrada / nome).read_bytes()
+        (entrada / nome).write_bytes(original.splitlines(keepends=True)[0])
+        with pytest.raises(limpeza.ErroDeDados, match=f"^{nome}: o arquivo não tem {falta}"):
+            _, _, lido, _ = limpeza.ler_dados(entrada)
+            travas.conferir_plano(lido)
+        (entrada / nome).write_bytes(original)
+
+
+def test_arquivo_da_ultima_execucao_vazio_diz_o_que_fazer(tmp_path):
+    caminho = tmp_path / "ordens_servico_tratadas.csv"
+    caminho.write_bytes(b"")
+    with pytest.raises(limpeza.ErroDeDados, match="^ordens_servico_tratadas.csv: o arquivo está vazio") as erro:
+        travas.ler_numeros_anteriores(caminho)
+    assert "apague" in str(erro.value)
