@@ -79,7 +79,7 @@ def test_criterio_1_valor_desconhecido_para():
 
 
 def test_criterio_1_sem_a_coluna_a_rotina_roda_e_avisa(rodar_rotina):
-    abas, saida = rodar_rotina()
+    abas, saida = rodar_rotina(mudar_plano=lambda plano: plano.drop(columns="inspeção legal (NRs)"))
     assert "não tem a coluna 'inspeção legal (NRs)'" in saida
     assert "64 OS, 262.5 h" in saida                                    # critério 6: a referência
     assert "Marcar inspeções legais (NRs) nos planos | 90 | " in texto_da_aba(abas, "Para decidir")
@@ -289,6 +289,15 @@ def test_nenhuma_inspecao_marcada_nao_muda_nada():
 
 
 # --- A rotina inteira, com inspeções marcadas -----------------------------------------------------------------------------
+
+def test_base_ficticia_tem_5_inspecoes_marcadas(rodar_rotina):
+    abas, saida = rodar_rotina()
+    assert "vencida: 1; vence em até 30 dias: 3; vence em 61 a 90 dias: 1; total de inspeções marcadas: 5" in saida
+    assert "64 OS, 262.5 h" in saida and "46 de 46" in saida     # as duas da semana já estavam prometidas: nada muda
+    # Conta à mão: PP-087 é mensal e foi feita em 12/11, então venceu em 12/12
+    decidir = texto_da_aba(abas, "Para decidir")
+    assert "Inspeção legal (NRs) fora do prazo | 2" in decidir and "plano PP-087: venceu em 12/12/2026, há 2 dias" in decidir
+
 
 def test_rotina_inteira_com_caldeira_marcada(rodar_rotina):
     def marcar(plano):

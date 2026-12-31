@@ -193,6 +193,13 @@ DEFEITOS_POR_FALHA = 5
 # Preventiva com 3 h ou mais exige parar o equipamento
 HORAS_PARA_PARAR = 3.0
 
+# (tipo de equipamento, tarefa) marcados com S na coluna "inspeção legal (NRs)". É só um exemplo, para a planta
+# fictícia mostrar a função: numa empresa, quem define isso é o Profissional Habilitado
+INSPECOES_LEGAIS = {
+    ("caldeira", "Inspeção de rotina da caldeira"), ("caldeira", "Teste da válvula de segurança e pressostato"),
+    ("compressor", "Inspeção de correias e válvulas"), ("empilhadeira", "Inspeção de garfos e freios"),
+}
+
 # Planos de preventiva por tipo: (tarefa, especialidade, periodicidade_dias, horas_estimadas)
 PLANOS_POR_TIPO = {
     "tanque": [
@@ -459,6 +466,7 @@ def gerar_plano_preventiva(equipamentos):
                 "especialidade": especialidade,
                 "periodicidade_dias": periodicidade,
                 "horas_estimadas": horas_est,
+                "inspeção legal (NRs)": "S" if (eq.tipo, tarefa) in INSPECOES_LEGAIS else "N",
             })
     return pd.DataFrame(linhas)
 
