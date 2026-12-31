@@ -19,6 +19,8 @@ TODO_DIA = [12, 12, 12, 12, 12, 0, 0]   # o limite é 60 h por semana
 ABRIR = "Abrir OS de inspeção legal (NRs)"
 FALTA = "Aguardando peça"
 PRAZO = "Inspeção legal (NRs) fora do prazo"
+VENCIDA = "Inspeção legal (NRs) vencida"
+DESCONHECIDA = "Inspeção legal (NRs) com vencimento desconhecido"
 
 # As 9 OS da base fictícia, contadas à mão no arquivo original: número, abertura e horas
 NOVE = {14107: 14.5, 14490: 49, 14699: 6.5, 14973: 43, 15072: 6, 15310: 6.5, 15386: 6, 15395: 22, 15409: 4.5}
@@ -211,6 +213,37 @@ def test_criterio_6_motivo_diferente_continua():
     tabela = prog.para_decidir(candidatas, vazio, pd.DataFrame(columns=["assunto", "numero_os", "detalhe"]), paradas,
                                ordenadas=[falta])
     assert list(tabela["assunto"]) == ["Parada aberta com falha nova", FALTA]
+
+
+# --- Ajuste pedido pelo John em 31/12/2026: as vencidas em assunto próprio -------------------------------------------
+
+@pytest.mark.parametrize("vence, assunto", [(-1, VENCIDA), (0, PRAZO), (None, DESCONHECIDA)])
+@pytest.mark.parametrize("situacao", [PECA, {"status": "Programada", "data_programada": dia(9)}])
+def test_ajuste_assunto_de_cada_inspecao(vence, assunto, situacao):
+    # Vence no dia da exportação = ainda não venceu
+    historico = {"tipo": "Corretiva", "id_plano": None, "data_fim": dia(-5)} if vence is None else feita(vence)
+    tabela, _, _ = decidir(montar_plano({}), montar_os(historico, situacao))
+    assert numeros(tabela, assunto) == ["101"] and len(tabela) == 1
+
+
+def test_ajuste_vencidas_primeiro_e_desconhecidas_por_ultimo():
+    plano = montar_plano({}, {}, {}, {})
+    os_ = montar_os(feita(3), feita(-2, id_plano="PP-002"), feita(-9, id_plano="PP-003"),
+                    *({**PECA, "id_plano": f"PP-00{i}"} for i in range(1, 5)))
+    tabela, _, _ = decidir(plano, os_)
+    assert list(tabela["assunto"]) == [VENCIDA, VENCIDA, PRAZO, DESCONHECIDA]
+    assert ["PP-003" in tabela.loc[0, "detalhe"], "PP-002" in tabela.loc[1, "detalhe"]] == [True, True]   # a mais atrasada antes
+
+
+def test_ajuste_vencida_aparece_mesmo_programada_para_antes_do_vencimento():
+    # Exportação na quarta para programar a semana atual: venceu na terça, e a programação começa na segunda
+    tabela, _, por_dia = decidir(montar_plano({}), montar_os(feita(1), {"status": "Aberta"}), exportacao=dia(2))
+    assert list(por_dia["dia"]) == ["Seg"] and numeros(tabela, VENCIDA) == ["101"]
+
+
+def test_ajuste_segunda_os_sem_peca_da_vencida_diz_que_venceu():
+    tabela, _, _ = decidir(montar_plano({}), montar_os(feita(-3), PECA, PECA))
+    assert list(tabela["assunto"]) == [VENCIDA, FALTA] and "venceu em 31/01/2025" in tabela.loc[1, "detalhe"]
 
 
 # --- Critério 7 e a rotina inteira: a programação não muda, e cada item novo tem explicação -------------------------

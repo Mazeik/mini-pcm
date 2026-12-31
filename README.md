@@ -35,7 +35,7 @@ dados brutos (CSV) -> limpeza -> indicadores -> preventivas -> programação -> 
 | Histórico de uma máquina | procurar OS por OS no sistema | ficha, linha do tempo, causas e custo de cada equipamento num Excel | escolher onde investigar e gastar |
 | O que mais quebra | ler descrição por descrição | cada corretiva vira componente + problema + ação; falhas repetidas listadas | analisar a causa das falhas repetidas |
 
-Na segunda-feira, o programador abre **um arquivo** (`programacao_AAAA-SS.xlsx`) e começa pela aba **"Para decidir"**, que reúne só o que a ferramenta não resolve: inspeções legais (NRs) fora do prazo, urgentes que ficaram de fora, datas prometidas e preventivas novas que precisaram mudar de dia (com o motivo), duplas sem horário comum ou em turnos diferentes, OS sem técnicos suficientes, sem horas estimadas ou com cadastro a corrigir, paradas esquecidas abertas, OS aguardando peça e inspeções legais (NRs) sem OS aberta, preventivas a abrir no sistema, OS que ficam para a próxima semana, quantas falhas repetidas pedem análise e quantos problemas de dados novos há para corrigir.
+Na segunda-feira, o programador abre **um arquivo** (`programacao_AAAA-SS.xlsx`) e começa pela aba **"Para decidir"**, que reúne só o que a ferramenta não resolve: inspeções legais (NRs) vencidas ou fora do prazo, urgentes que ficaram de fora, datas prometidas e preventivas novas que precisaram mudar de dia (com o motivo), duplas sem horário comum ou em turnos diferentes, OS sem técnicos suficientes, sem horas estimadas ou com cadastro a corrigir, paradas esquecidas abertas, OS aguardando peça e inspeções legais (NRs) sem OS aberta, preventivas a abrir no sistema, OS que ficam para a próxima semana, quantas falhas repetidas pedem análise e quantos problemas de dados novos há para corrigir.
 
 - **Calendário da planta** ([src/configuracao.py](src/configuracao.py)): a planta opera 24 h, todos os dias (168 h por semana). Os indicadores contam só as horas de operação, e outra planta pode ter outro horário. O mesmo arquivo guarda o nome da planta, os pesos, a reserva de horas e os limites.
 - **Limpeza** ([src/limpeza.py](src/limpeza.py)): lê CSV em UTF-8 ou ANSI (datas `AAAA-MM-DD` ou `DD/MM/AAAA`), para com mensagem clara se faltar coluna ou houver valor que não conhece (status, tipo, número ou data), padroniza TAGs e grafias (`Sim` → `S`, `CONCLUIDA` → `Concluída`), converte números digitados com ponto, remove duplicadas, corrige datas trocadas e **marca** (sem excluir) horas absurdas, horas vazias, OS concluídas sem data de fim e descrições sem informação. Cada regra fica registrada num log.
@@ -135,7 +135,8 @@ Semana 2026-51 ([saidas/programacao_2026-51.xlsx](saidas/programacao_2026-51.xls
 
 | Assunto | Itens |
 |---|---:|
-| Inspeção legal (NRs) fora do prazo: a da empilhadeira venceu há 2 dias e foi programada para segunda; a da caldeira está prometida para um dia depois do vencimento | 2 |
+| Inspeção legal (NRs) vencida: a da empilhadeira venceu há 2 dias e foi programada para segunda | 1 |
+| Inspeção legal (NRs) fora do prazo: a da caldeira ainda não venceu, mas está prometida para um dia depois do vencimento | 1 |
 | Aguardando peça: 158 h de serviço paradas, a mais antiga aberta desde 16/06/2026 | 9 |
 | Dupla em turnos diferentes, para combinar o horário (instrumentação, que tem um técnico por turno) | 4 |
 | Data prometida ajustada | 15 |

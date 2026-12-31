@@ -26,7 +26,8 @@ FAIXAS = [(30, "Vence em até 30 dias"), (60, "Vence em 31 a 60 dias"), (90, "Ve
 DEPOIS = "Vence em mais de 90 dias"
 SITUACOES = [VENCIDA, DESCONHECIDO, *[nome for _, nome in FAIXAS], DEPOIS]   # a ordem da aba
 
-FORA_DO_PRAZO = "Inspeção legal (NRs) fora do prazo"
+JA_VENCIDA = "Inspeção legal (NRs) vencida"            # venceu antes do dia da exportação
+FORA_DO_PRAZO = "Inspeção legal (NRs) fora do prazo"   # ainda não venceu, mas não termina até o vencimento
 SEM_VENCIMENTO = "Inspeção legal (NRs) com vencimento desconhecido"
 ABRIR_OS = programacao.ABRIR_INSPECAO
 UM_DIA = pd.Timedelta(days=1)
@@ -189,7 +190,8 @@ def itens_para_decidir(plano, os_, candidatas, por_dia, nao_programadas, tecnico
         melhor = min(opcoes, key=lambda opcao: opcao[0], default=None)
 
         if pd.notna(prazo):
-            if melhor is not None and melhor[0] <= prazo:
+            # A já vencida aparece sempre, mesmo se a semana programada começou antes do vencimento
+            if melhor is not None and melhor[0] <= prazo and prazo >= hoje:
                 continue
             if prazo >= fim_semana and (melhor is None or len(opcoes) < len(do_plano)):
                 continue    # ainda há tempo, e nenhuma data combinada passa do vencimento
@@ -230,7 +232,7 @@ def itens_para_decidir(plano, os_, candidatas, por_dia, nao_programadas, tecnico
         dados = next((tabela.iloc[0].to_dict() for tabela in dela if not tabela.empty), {})
         aberta = dados.get("data_abertura", pd.NaT)
         itens.append({
-            "assunto": SEM_VENCIMENTO if pd.isna(prazo) else FORA_DO_PRAZO,
+            "assunto": SEM_VENCIMENTO if pd.isna(prazo) else JA_VENCIDA if prazo < hoje else FORA_DO_PRAZO,
             "numero_os": str(dados.get("numero_os", sem_fim.get(linha.id_plano, ""))), "tag": linha.tag, "tipo": "Preventiva",
             "prioridade": dados.get("prioridade", np.nan),
             "prioridade_efetiva": dados.get("prioridade_efetiva", dados.get("prioridade", np.nan)),
@@ -243,7 +245,8 @@ def itens_para_decidir(plano, os_, candidatas, por_dia, nao_programadas, tecnico
     tabela = pd.DataFrame(itens, columns=["assunto", "numero_os", "tag", "tipo", "prioridade", "prioridade_efetiva",
                                           "idade_dias", "criticidade", "especialidade", "executantes",
                                           "horas_estimadas", "detalhe", "vencimento", "id_plano", "linha_da_peca"])
-    return tabela.sort_values(["assunto", "vencimento"], key=lambda c: c.map({FORA_DO_PRAZO: 0, SEM_VENCIMENTO: 1})
+    ordem = {JA_VENCIDA: 0, FORA_DO_PRAZO: 1, SEM_VENCIMENTO: 2}
+    return tabela.sort_values(["assunto", "vencimento"], key=lambda c: c.map(ordem)
                               if c.name == "assunto" else c, kind="stable").drop(columns="vencimento").reset_index(drop=True)
 
 

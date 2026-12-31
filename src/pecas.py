@@ -35,7 +35,7 @@ def lista_para_cobrar(os_, plano, equipamentos, momento, exportacao, ja_listadas
     Ordem: inspeção legal (NRs) com prazo apertado (vencida, de vencimento desconhecido ou que vence em
     até DIAS_PRIORIDADE_LEGAL dias), equipamento parado, prioridade da OS e, por fim, a mais antiga.
     momento: segunda-feira da semana programada, de onde se conta a idade de todas as OS da aba.
-    ja_listadas: linhas de os_ que já estão no topo como inspeção fora do prazo por falta de peça.
+    ja_listadas: linhas de os_ que já estão no topo como inspeção vencida ou fora do prazo por falta de peça.
     """
     lista = aguardando(os_)
     lista = lista[~lista.index.isin(ja_listadas)].copy()
@@ -48,14 +48,18 @@ def lista_para_cobrar(os_, plano, equipamentos, momento, exportacao, ja_listadas
     lista["vencimento"] = pd.to_datetime(pd.Series(
         [vencimento_do_plano[plano_da_os] if legal else pd.NaT for plano_da_os, legal in zip(lista["id_plano"], lista["legal"])],
         index=lista.index, dtype="object"))
-    limite = pd.Timestamp(exportacao).normalize() + pd.Timedelta(days=DIAS_PRIORIDADE_LEGAL)
+    hoje = pd.Timestamp(exportacao).normalize()
+    limite = hoje + pd.Timedelta(days=DIAS_PRIORIDADE_LEGAL)
     lista["apertada"] = lista["legal"] & ~(lista["vencimento"] > limite)   # vazio = desconhecido = apertada
     lista["parado"] = equipamento_parado(lista)
 
     def detalhe(linha):
         partes = [f"aberta em {linha.data_abertura:%d/%m/%Y}"]
         if linha.legal:
-            vence = "vencimento desconhecido" if pd.isna(linha.vencimento) else f"vencimento em {linha.vencimento:%d/%m/%Y}"
+            if pd.isna(linha.vencimento):
+                vence = "vencimento desconhecido"
+            else:
+                vence = f"{'venceu' if linha.vencimento < hoje else 'vencimento'} em {linha.vencimento:%d/%m/%Y}"
             partes.append(f"inspeção legal (NRs) do plano {linha.id_plano}, {vence}")
         if linha.parado:
             partes.append("equipamento parado")
