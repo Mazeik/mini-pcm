@@ -58,6 +58,7 @@ STATUS = {"aberta": "Aberta", "programada": "Programada", "em execucao": "Em exe
           "aguardando peca": "Aguardando peça", "concluida": "Concluída", "cancelada": "Cancelada"}
 TIPOS = {"preventiva": "Preventiva", "corretiva": "Corretiva", "preditiva": "Preditiva", "melhoria": "Melhoria"}
 PARADA = {"s": "S", "sim": "S", "n": "N", "nao": "N"}
+NOMES_INSPECAO_LEGAL = {"inspecao legal", "inspecao legal nr", "inspecao legal nrs"}   # coluna dos planos
 ESPECIALIDADES = {"mecanica": "mecânica", "eletrica": "elétrica", "instrumentacao": "instrumentação",
                   "lubrificacao": "lubrificação"}
 
@@ -250,6 +251,31 @@ def validar_os_abertas(tratada):
     return tratada
 
 
+def padronizar_inspecao_legal(plano):
+    """Coluna 'inspeção legal (NRs)' dos planos -> inspecao_legal com S, N ou vazio.
+
+    Aceita o nome com ou sem '(NRs)', acento e maiúsculas. Sem a coluna, devolve o plano como veio: a
+    rotina funciona e avisa. Valor que não é sim nem não para a rotina, para uma inspeção obrigatória
+    não perder a prioridade em silêncio.
+    """
+    nomes = [c for c in plano.columns if normalizar_texto(c).replace("_", " ") in NOMES_INSPECAO_LEGAL]
+    if len(nomes) > 1:
+        parar("plano_preventiva.csv: mais de uma coluna de inspeção legal (NRs).", nomes)
+    if not nomes:
+        return plano
+    plano = plano.rename(columns={nomes[0]: "inspecao_legal"})
+    aceitos = {**PARADA, **valores_da_empresa("inspecao_legal", {"S", "N"})}
+    antes = plano["inspecao_legal"].astype(object)
+    antes = antes.where(antes.astype("string").str.strip().fillna("") != "", None)
+    depois = antes.map(lambda v: aceitos.get(normalizar_texto(v)), na_action="ignore").astype(object)
+    ruins = depois.isna() & antes.notna()
+    if ruins.any():
+        parar("plano_preventiva.csv: use S ou N na coluna 'inspeção legal (NRs)'.",
+              [f"plano {codigo}: '{valor}'" for codigo, valor in zip(plano.loc[ruins, "id_plano"], antes[ruins])])
+    plano["inspecao_legal"] = depois
+    return plano
+
+
 def ler_dados(pasta):
     """Os quatro arquivos de entrada: (equipamentos, técnicos, plano, OS)."""
     def ler(nome, colunas_data=None):
@@ -263,6 +289,7 @@ def ler_dados(pasta):
     for tabela in (tecnicos, plano):
         tabela["especialidade"] = padronizar_especialidade(tabela["especialidade"])
     plano["tag"] = padronizar_tag(plano["tag"])
+    plano = padronizar_inspecao_legal(plano)
     return validar_cadastro(ler("equipamentos")), tecnicos, plano, ler("ordens_servico", COLUNAS_DATA)
 
 

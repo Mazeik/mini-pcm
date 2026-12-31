@@ -2,7 +2,7 @@
 Relatórios em Excel do Mini-PCM, feitos para o programador de PCM.
 
 Relatório semanal (Fases 1, 2 e 4): Resumo, Equipamentos, O que mais quebra, Backlog, Preventivas,
-Qualidade dos dados (só o que é novo), Qualidade (histórico) e Log.
+Inspeções legais (NRs), Qualidade dos dados (só o que é novo), Qualidade (histórico) e Log.
 Programação (Fase 3): Para decidir, Por técnico, Por dia e Comparação.
 Histórico de manutenções: Ficha por equipamento, Linha do tempo e Causas e custo.
 Visual sóbrio: cabeçalho cinza, uma cor de destaque só nos gráficos,
@@ -19,6 +19,7 @@ from openpyxl.utils import get_column_letter
 
 from src import calendario
 from src import configuracao as cfg
+from src.inspecoes import DEPOIS
 
 COR_DESTAQUE = "1F4E79"   # azul escuro: a única cor de destaque
 CINZA = "A6A6A6"
@@ -74,6 +75,7 @@ NOMES = {
     "custo_vazio": "OS com custo vazio", "total_os": "Total de OS", "parada_equipamento": "Parou?",
     "parado_relogio_h": "Parado no relógio (h)", "pct_total": "% do total", "pct_acumulado": "% acumulado",
     "falhas_sem_duracao": "Falhas sem duração",
+    "inspecao_legal": "Inspeção legal (NRs)", "dias_para_vencer": "Dias para vencer",
 }
 
 # Formato de número de cada coluna interna
@@ -92,7 +94,7 @@ FORMATOS = {
     "data_fim": DATA_HORA, "novos_semana": INTEIRO, "historico": INTEIRO, "data_prometida": DATA,
     "custo_material": DINHEIRO, "custo_em_aberto": DINHEIRO, "custo_zero": INTEIRO, "custo_vazio": INTEIRO,
     "total_os": INTEIRO, "parado_relogio_h": HORAS, "pct_principal": PCT, "pct_total": PCT,
-    "pct_acumulado": PCT, "falhas_sem_duracao": INTEIRO,
+    "pct_acumulado": PCT, "falhas_sem_duracao": INTEIRO, "dias_para_vencer": INTEIRO,
 }
 
 DIAS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
@@ -377,6 +379,25 @@ def aba_preventivas(writer, horas, lista, referencia, aviso=""):
     ajustar_larguras(ws)
 
 
+def aba_inspecoes_legais(writer, resumo, tabela, aviso, exportacao):
+    """Vencidas primeiro, depois as de vencimento desconhecido e as que vencem em 30, 60 e 90 dias."""
+    aba = "Inspeções legais (NRs)"
+    ultima = escrever_tabela(writer, aba, resumo, linha=6, titulo="Resumo")
+    ws = writer.sheets[aba]
+    escrever_titulo(ws, 1, aba, tamanho=14)
+    escrever_nota(ws, 2, f"Prazos contados a partir da exportação ({exportacao:%d/%m/%Y}). Vencimento = última execução + "
+                         "periodicidade do plano. Dias para vencer negativo = já venceu.")
+    escrever_nota(ws, 3, "Quais planos são inspeção legal (NRs), e com que prazo, é definição do Profissional Habilitado: este "
+                         "controle só lê a coluna 'inspeção legal (NRs)' de plano_preventiva.csv. Na programação, têm "
+                         f"prioridade as vencidas, as de vencimento desconhecido e as que vencem em até {cfg.DIAS_PRIORIDADE_LEGAL} dias.")
+    if aviso:
+        escrever_nota(ws, 4, f"ATENÇÃO. {aviso}.")
+    ate_90_dias = tabela[tabela["situacao"] != DEPOIS]
+    escrever_tabela(writer, aba, ate_90_dias, linha=ultima + 4,
+                    titulo="Vencidas, com vencimento desconhecido e que vencem em até 90 dias")
+    ajustar_larguras(ws)
+
+
 def aba_qualidade(writer, problemas, novos):
     # Resumo: quantos são novos na semana e quantos existem no histórico
     contagem = pd.DataFrame({
@@ -437,6 +458,9 @@ def aba_para_decidir(writer, decisoes, outros, rotulo, inicio, versao, ultimo_di
 
 
 def aba_por_tecnico(writer, aba, resumo, detalhe):
+    detalhe = detalhe.drop(columns=["dias", "ordem_de_entrada"], errors="ignore")   # uso interno
+    if "inspecao_legal" in detalhe.columns:
+        detalhe = detalhe.assign(inspecao_legal=detalhe["inspecao_legal"].map({True: "Sim", False: ""}))
     detalhe = detalhe.assign(dia_fixo=detalhe["dia_fixo"].map(lambda d: "" if pd.isna(d) else DIAS[int(d)]))
     ultima = escrever_tabela(writer, aba, resumo, linha=4, titulo="Carga por técnico")
     ws = writer.sheets[aba]
@@ -475,7 +499,8 @@ def aba_comparacao(writer, comparacao, resumos, jornada_txt):
     escrever_titulo(ws, 1, "Comparação das duas versões", tamanho=14)
     escrever_nota(ws, 2, "As OS prometidas entram iguais nas duas; elas só diferem no resto das horas. "
                          f"Capacidade programável: {cfg.FRACAO_PROGRAMAVEL:.0%} {jornada_txt}. Valor da OS = peso da prioridade x peso da criticidade.")
-    escrever_nota(ws, 3, "A otimização garante primeiro as OS de prioridade 1, depois as de 2 e só então o valor total.")
+    escrever_nota(ws, 3, "A otimização garante primeiro as OS de prioridade 1, depois as inspeções legais (NRs) "
+                         f"vencidas, de vencimento desconhecido ou que vencem em até {cfg.DIAS_PRIORIDADE_LEGAL} dias, as de prioridade 2 e só então o valor total.")
     formato_linha = {"Horas programadas": HORAS, "% do valor possível": PCT}
     for r in range(6, 6 + len(comparacao)):
         formato = formato_linha.get(ws.cell(row=r, column=1).value, INTEIRO)
@@ -505,9 +530,10 @@ def gerar_programacao(caminho, rotulo, inicio, versao, decisoes, outros, resumo,
 
 def gerar_relatorio(caminho, semana, serie, periodo_12, ranking, periodo, backlog_resumo, backlog_lista,
                     preventivas_horas, preventivas_lista, problemas, problemas_semana, log, diagnostico, totais,
-                    mais_quebra):
-    """Cria o arquivo Excel com as 8 abas.
+                    inspecoes_legais, mais_quebra):
+    """Cria o arquivo Excel com as 9 abas.
 
+    inspecoes_legais: (resumo, tabela, aviso) de src/inspecoes.py.
     mais_quebra: (tabela, sem_componente, dias, minimo) da Fase 4.
     """
     with pd.ExcelWriter(caminho, engine="openpyxl") as writer:
@@ -518,6 +544,7 @@ def gerar_relatorio(caminho, semana, serie, periodo_12, ranking, periodo, backlo
         aba_backlog(writer, backlog_resumo, backlog_lista, semana["fim"])
         aba_preventivas(writer, preventivas_horas, preventivas_lista, semana["programada"],
                          semana.get("aviso_preventivas", ""))
+        aba_inspecoes_legais(writer, *inspecoes_legais, semana["exportacao"])
         aba_qualidade(writer, problemas, problemas_semana)
         aba_log(writer, log, diagnostico, totais)
 
