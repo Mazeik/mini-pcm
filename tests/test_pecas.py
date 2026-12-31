@@ -45,6 +45,15 @@ def decidir(plano, os_, exportacao=SEGUNDA, jornada=TODO_DIA, versao=prog.progra
     return prog.para_decidir(candidatas, nao, avisos, inspecoes=itens, ordenadas=[abrir, falta]), candidatas, por_dia
 
 
+def decidir_itens(plano, os_):
+    """Só os itens das inspeções, sem nada programado."""
+    capacidade = pela_escala(montar_tecnicos({}), T01=TODO_DIA)
+    _, candidatas, _ = decidir(plano, os_)
+    vazio = pd.DataFrame(columns=["id_tecnico", "numero_os", "data", "horas"])
+    return inspecoes.itens_para_decidir(plano, os_, candidatas, vazio, pd.DataFrame(columns=["numero_os", "motivo"]),
+                                        capacidade, prog.JORNADA_DIA, SEGUNDA, SEGUNDA, EQUIPAMENTOS)
+
+
 def com_colunas(linhas):
     """montar_os com parada_equipamento e tempo_parado_h de cada linha."""
     tabela = montar_os(*linhas)
@@ -213,6 +222,44 @@ def test_criterio_6_motivo_diferente_continua():
     tabela = prog.para_decidir(candidatas, vazio, pd.DataFrame(columns=["assunto", "numero_os", "detalhe"]), paradas,
                                ordenadas=[falta])
     assert list(tabela["assunto"]) == ["Parada aberta com falha nova", FALTA]
+
+
+# Erro achado na verificação do PR 7: a comparação só pelo número tirava da lista outra OS com o mesmo número
+
+@pytest.mark.parametrize("da_inspecao", [
+    PECA,                                                              # sem peça
+    {"status": "Programada", "data_programada": dia(9)},               # prometida para depois da semana
+    {"status": "Concluída", "data_programada": dia(-1)},               # concluída sem data de fim
+])
+@pytest.mark.parametrize("comum, jornada, assunto", [
+    ({"status": "Aberta"}, [0] * 7, "Fica para a próxima semana"),
+    ({"status": "Aberta", "prioridade": 2}, [0] * 7, "Urgente fora da semana"),
+    ({"status": "Programada", "data_programada": dia(1)}, [0] * 7, "Data prometida não cabe"),
+    ({"status": "Aberta", "horas_estimadas": 30, "executantes": 1}, [4, 0, 0, 0, 0, 0, 0], "Dividir em etapas"),
+])
+def test_erro_numero_repetido_nao_esconde_outra_os(da_inspecao, comum, jornada, assunto):
+    os_ = montar_os(feita(3), {**da_inspecao, "numero_os": 15410},
+                    {"tipo": "Corretiva", "id_plano": None, "tag": "B-101", "numero_os": 15410, **comum})
+    tabela, _, _ = decidir(montar_plano({}), os_, jornada=jornada)
+    assert numeros(tabela, PRAZO) == ["15410"] and numeros(tabela, assunto) == ["15410"]
+    assert tabela.loc[tabela["assunto"] == assunto, "tag"].tolist() == ["B-101"]
+
+
+def test_erro_numero_repetido_preventiva_que_mudou_de_dia():
+    # O aviso é da OS 7, que está na programação; a inspeção 7 está sem peça
+    os_ = montar_os(feita(3), {**PECA, "numero_os": 7}, {**COMUM, "status": "Aberta", "numero_os": 7})
+    _, candidatas, _ = decidir(montar_plano({}), os_)
+    itens = decidir_itens(montar_plano({}), os_)
+    avisos = pd.DataFrame([{"assunto": "Preventiva mudou de dia", "numero_os": "7", "detalhe": "x"}])
+    tabela = prog.para_decidir(candidatas, pd.DataFrame(columns=["numero_os", "motivo"]), avisos, inspecoes=itens)
+    assert list(tabela["assunto"]) == [PRAZO, "Preventiva mudou de dia"]
+
+
+def test_erro_inspecao_que_nao_coube_nao_perde_o_motivo():
+    # Há uma OS do plano concluída sem data (é o que o topo diz) e outra que não coube: são dois motivos
+    os_ = montar_os(feita(3), {"status": "Concluída", "data_programada": dia(-1)}, {"status": "Aberta"})
+    tabela, _, _ = decidir(montar_plano({}), os_, jornada=[0] * 7)
+    assert list(tabela["assunto"]) == [PRAZO, "Fica para a próxima semana"]
 
 
 # --- Ajuste pedido pelo John em 31/12/2026: as vencidas em assunto próprio -------------------------------------------

@@ -1583,6 +1583,7 @@ def para_decidir(candidatas, nao_programadas, avisos, paradas=None, conferir=Non
 
     tabela = pd.concat([fora, avisos, novas, sem_cadastro, repetidas], ignore_index=True)
     tabela = tabela.merge(candidatas, on="numero_os")
+    tabela["da_programacao"] = True   # as tabelas juntadas abaixo não têm a coluna: ficam vazias
     if paradas is not None and not paradas.empty:
         tabela = pd.concat([tabela, paradas], ignore_index=True)
     if conferir is not None and not conferir.empty:
@@ -1602,17 +1603,21 @@ def para_decidir(candidatas, nao_programadas, avisos, paradas=None, conferir=Non
     tabela = tabela.sort_values(["ordem", "posicao", "prioridade", "numero_os"])
     colunas = ["assunto", "numero_os", "tag", "tipo", "prioridade", "prioridade_efetiva", "idade_dias",
                "criticidade", "especialidade", "executantes", "horas_estimadas", "detalhe"]
-    tabela = tabela[colunas].reset_index(drop=True)
+    tabela = tabela.reset_index(drop=True)
+    veio_da_programacao = tabela["da_programacao"].eq(True)
+    tabela = tabela[colunas]
     if inspecoes is None or inspecoes.empty:
         return tabela
-    # A mesma OS não precisa aparecer duas vezes pelo mesmo motivo. O item da inspeção, no topo, já diz o que
-    # houve: sai a linha comum com o motivo escrito nele, seja qual for o assunto
-    textos = dict(zip(inspecoes["numero_os"], inspecoes["detalhe"]))
-    mesmo_motivo = [detalhe in textos.get(numero, "") for numero, detalhe in zip(tabela["numero_os"], tabela["detalhe"])]
-    repete = pd.Series(mesmo_motivo, index=tabela.index, dtype=bool) | (
-        tabela["numero_os"].isin(inspecoes["numero_os"])
-        & tabela["assunto"].isin(["Fica para a próxima semana", "Preventiva mudou de dia"]))
-    return pd.concat([inspecoes[colunas], tabela[~repete]], ignore_index=True)
+    # A mesma OS não precisa aparecer duas vezes pelo mesmo motivo: sai a linha comum com o motivo já escrito
+    # no item da inspeção, no topo. Só vale entre OS da programação, onde o número é único (15410/1, 15410/2):
+    # fora dela, o mesmo número pode ser de outra OS
+    na_programacao = inspecoes[inspecoes["na_programacao"].eq(True)]
+    textos = dict(zip(na_programacao["numero_os"], na_programacao["detalhe"]))
+    repete = [veio and numero in textos and (detalhe in textos[numero] or assunto == "Preventiva mudou de dia")
+              for veio, numero, detalhe, assunto in zip(veio_da_programacao, tabela["numero_os"], tabela["detalhe"],
+                                                        tabela["assunto"])]
+    tabela = tabela[~pd.Series(repete, index=tabela.index, dtype=bool)]
+    return pd.concat([inspecoes[colunas], tabela], ignore_index=True)
 
 
 def comparar_versoes(candidatas, resultados):

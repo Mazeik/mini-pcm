@@ -162,6 +162,8 @@ def itens_para_decidir(plano, os_, candidatas, por_dia, nao_programadas, tecnico
     Olha o plano, e não só a OS: a inspeção pode estar parada por falta de peça, prometida para depois do
     vencimento ou concluída sem data. Entram as que vencem até o fim da semana programada e as que já têm
     data prometida para depois do vencimento, mesmo que ele esteja longe.
+    A coluna na_programacao diz se o número é de uma OS candidata à semana. Se não é (sem peça, prometida para
+    fora ou concluída sem data), outra OS com o mesmo número pode estar na programação: não são a mesma.
     A coluna linha_da_peca diz qual linha de os_ o item já cobra por falta de peça (src/pecas.py não repete).
     """
     hoje, fim_semana = pd.Timestamp(exportacao).normalize(), inicio_semana + 7 * UM_DIA
@@ -228,8 +230,11 @@ def itens_para_decidir(plano, os_, candidatas, por_dia, nao_programadas, tecnico
 
         # Os dados da OS, se há uma; senão, os do plano
         numero = melhor[1] if melhor else None
-        dela = [tabela[tabela["numero_os"].astype(str) == numero] if numero else tabela for tabela in (da_semana, do_plano)]
-        dados = next((tabela.iloc[0].to_dict() for tabela in dela if not tabela.empty), {})
+        na_programacao = not da_semana.empty and (melhor is None or melhor[2] is not None)
+        dela = da_semana if na_programacao else do_plano
+        if numero:
+            dela = dela[dela["numero_os"].astype(str) == numero]
+        dados = {} if dela.empty else dela.iloc[0].to_dict()
         aberta = dados.get("data_abertura", pd.NaT)
         itens.append({
             "assunto": SEM_VENCIMENTO if pd.isna(prazo) else JA_VENCIDA if prazo < hoje else FORA_DO_PRAZO,
@@ -240,11 +245,11 @@ def itens_para_decidir(plano, os_, candidatas, por_dia, nao_programadas, tecnico
             "criticidade": criticidades.get(linha.tag, CRITICIDADE_PROVISORIA), "especialidade": linha.especialidade,
             "executantes": dados.get("executantes", np.nan), "horas_estimadas": linha.horas_estimadas,
             "detalhe": f"plano {linha.id_plano}: {detalhe}", "vencimento": prazo,
-            "id_plano": linha.id_plano, "linha_da_peca": linha_da_peca,
+            "id_plano": linha.id_plano, "na_programacao": na_programacao, "linha_da_peca": linha_da_peca,
         })
     tabela = pd.DataFrame(itens, columns=["assunto", "numero_os", "tag", "tipo", "prioridade", "prioridade_efetiva",
                                           "idade_dias", "criticidade", "especialidade", "executantes",
-                                          "horas_estimadas", "detalhe", "vencimento", "id_plano", "linha_da_peca"])
+                                          "horas_estimadas", "detalhe", "vencimento", "id_plano", "na_programacao", "linha_da_peca"])
     ordem = {JA_VENCIDA: 0, FORA_DO_PRAZO: 1, SEM_VENCIMENTO: 2}
     return tabela.sort_values(["assunto", "vencimento"], key=lambda c: c.map(ordem)
                               if c.name == "assunto" else c, kind="stable").drop(columns="vencimento").reset_index(drop=True)
