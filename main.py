@@ -30,7 +30,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src import calendario, classificador, escala, historico, indicadores, inspecoes, limpeza, preventivas, programacao, relatorio, ressalvas, travas
+from src import calendario, classificador, escala, historico, indicadores, inspecoes, limpeza, pecas, preventivas, programacao, relatorio, ressalvas, travas
 from src.arquivos import entregar, proteger_formulas, registrar_execucao
 from src.configuracao import JORNADA_DIA, MOSTRAR_NOMES
 
@@ -205,7 +205,15 @@ def main():
     conferir = programacao.dados_para_conferir(tratada, equipamentos, inicio_programada, exportacao, pesa_desde)
     legais_fora = inspecoes.itens_para_decidir(plano, tratada, candidatas, por_dia, nao_programadas, capacidade_tec,
                                                jornada, inicio_programada, exportacao, equipamentos, sem_cobertura)
-    decisoes = programacao.para_decidir(candidatas, nao_programadas, avisos, paradas, conferir, legais_fora)
+    # O que está fora da programação e precisa ser cobrado: inspeção sem OS e OS sem peça
+    planos_novos = candidatas.loc[candidatas["status"] == "Nova", "id_plano"]
+    abrir_legais = inspecoes.os_para_abrir(plano, tratada, exportacao, equipamentos,
+                                           ja_tratados={*planos_novos, *legais_fora["id_plano"]})
+    sem_peca = pecas.lista_para_cobrar(tratada, plano, equipamentos, inicio_programada, exportacao,
+                                       ja_listadas=legais_fora["linha_da_peca"].dropna())
+    resumo_pecas = pecas.resumo(tratada, exportacao)
+    decisoes = programacao.para_decidir(candidatas, nao_programadas, avisos, paradas, conferir, legais_fora,
+                                        ordenadas=[abrir_legais, sem_peca])
     sem_executantes = int(candidatas["sem_executantes"].sum())
     outros = pd.DataFrame([
         {"assunto": "Analisar falha repetida", "quantidade": repetidas,
@@ -262,7 +270,7 @@ def main():
     def gravar_programacao(caminho):
         relatorio.gerar_programacao(caminho, rotulo_proxima, inicio_programada, VERSAO_RECOMENDADA, decisoes,
                                     outros, resumos[VERSAO_RECOMENDADA], detalhe, por_dia,
-                                    comparacao_prog, resumos, ultimo_dia=6 if com_domingo else 5,
+                                    comparacao_prog, resumos, falta_de_peca=resumo_pecas, ultimo_dia=6 if com_domingo else 5,
                                     com_escala=escala_semana is not None)
 
     # 6. Relatório da semana
@@ -272,7 +280,7 @@ def main():
             semana={"rotulo": rotulo, "inicio": inicio_semana, "fim": fim_semana,
                     "programada": inicio_programada, "exportacao": pd.Timestamp(exportacao),
                     "ressalvas": falhas_ressalva, "avisos_dados": avisos_dados,
-                    "observacoes": observacoes,
+                    "observacoes": observacoes, "falta_de_peca": resumo_pecas,
                     "aviso_preventivas": exportacao_curta["texto"] if exportacao_curta else ""},
             serie=serie,
             periodo_12=periodo_12,
@@ -347,6 +355,8 @@ def main():
         print("Inspeções legais (NRs): " + "; ".join(f"{linha.situacao.lower()}: {linha.quantidade}"
                                                      for linha in contagem.itertuples())
               + " (aba 'Inspeções legais (NRs)' do relatório).")
+    if resumo_pecas:
+        print(f"Falta de peça: {resumo_pecas} (aba 'Para decidir').")
     print(f"Preventivas para abrir: {len(prev_abrir)} ({caminho_prev.name}).")
     print(f"Indicadores da semana {rotulo}: {caminho_rel.name}.")
     custo_total = dados_historico["custo_status"].iloc[-1]

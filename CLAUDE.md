@@ -71,6 +71,7 @@ mini-pcm/
 │   ├── relatorio.py        # fase 1
 │   ├── preventivas.py      # fase 2
 │   ├── inspecoes.py        # inspeções legais (NRs): vencimentos e itens para decidir
+│   ├── pecas.py            # OS aguardando peça: lista para cobrar e total do Resumo
 │   ├── programacao.py      # fase 3
 │   ├── classificador.py    # fase 4
 │   ├── historico.py        # histórico de manutenções: ficha, linha do tempo, causas e custo
@@ -429,3 +430,7 @@ Anotar aqui toda decisão de regra de negócio tomada durante o projeto (data, d
 | 2026-12-31 | **Especialidade de folga ou férias a semana toda** tem motivo próprio, e não "dividir em etapas"; a OS prometida vai para "Data prometida não cabe". | O motivo errado mandava dividir uma OS de 2 h. |
 | 2026-12-31 | **Planta fictícia com 5 inspeções marcadas** (2 da caldeira, 1 de cada compressor e 1 da empilhadeira), só como exemplo. `dados/brutos/` regerado: só mudou a coluna nova de `plano_preventiva.csv`. Autorizado pelo John. | Mostrar a função nos Excel do repositório. |
 | 2026-12-31 | **Referência com as inspeções marcadas:** 510 testes; os mesmos 64 OS, 262,5 h, valor 330 e 46 de 46. "Para decidir" passa de 63 para 65 itens: as duas inspeções fora do prazo. | As duas inspeções da semana já estavam prometidas, então a programação não muda. |
+| 2026-12-31 | **Falta de peça e inspeção sem OS, passo 4:** toda OS "Aguardando peça" aparece em "Para decidir", na ordem inspeção legal (NRs) com prazo apertado, equipamento parado, prioridade e idade, e o Resumo mostra a quantidade e as horas. Ela continua fora da programação. Inspeção legal (NRs) que vence em até 21 dias e não tem OS aberta aparece como "abrir OS". A mesma OS não aparece duas vezes pelo mesmo motivo. Fora: estoque, compra e previsão de chegada. Aprovado pelo John. | Essas OS ficavam fora da programação e ninguém era cobrado por elas. |
+| 2026-12-31 | **Passo 4, leituras do Claude, a confirmar:** (1) "horas paradas" são as horas previstas de serviço (homem-hora), como no backlog; (2) prazo apertado = vencida, de vencimento desconhecido ou até 21 dias (`DIAS_PRIORIDADE_LEGAL`); (3) equipamento parado = corretiva com parada S e sem tempo parado, a regra dos indicadores; (4) a prioridade é a original da OS, sem o envelhecimento, porque a idade já é o critério seguinte. | Os critérios aprovados não definem esses termos; foram usadas as regras que já existiam. |
+| 2026-12-31 | **Passo 4, repetição:** a inspeção legal (NRs) que está no topo de "Para decidir" não aparece de novo com o mesmo motivo em "Data prometida não cabe", "Urgente fora da semana", "Dividir em etapas", "Estimar horas da OS" ou "Sem técnicos suficientes". Com motivo diferente, continua nos dois lugares. | A verificação do passo 3 achou a inspeção prometida duas vezes na lista. |
+| 2026-12-31 | **Referência do passo 4:** 540 testes; os mesmos 64 OS, 262,5 h, valor 330 e 46 de 46. "Para decidir" passa de 65 para 74 itens: as 9 OS aguardando peça (158,0 h). | Nenhuma inspeção da base de exemplo vence em até 21 dias sem OS: a mais próxima vence em 24. |

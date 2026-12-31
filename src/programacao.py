@@ -63,6 +63,10 @@ TOLERANCIA_DO_SOLVER = 1e-5  # arredondamento normal na resposta do otimizador
 
 EMERGENCIA, LEGAL_DA_SEMANA, LEGAL_PROXIMA, OUTRAS = range(4)   # ordem de entrada (ver completar_colunas)
 
+# Assuntos de "Para decidir" montados em outros arquivos (src/inspecoes.py e src/pecas.py)
+ABRIR_INSPECAO = "Abrir OS de inspeção legal (NRs)"
+AGUARDANDO_PECA = "Aguardando peça"
+
 SEM_HORAS = "sem horas livres na especialidade"
 DIVIDIR = "maior que a semana de um técnico: dividir em etapas"
 SEM_EQUIPE_NA_SEMANA = "ninguém da especialidade trabalha nesta semana (folga ou férias)"
@@ -1535,12 +1539,13 @@ def dados_para_conferir(os_, equipamentos, momento, exportacao, desde):
     return tabela
 
 
-def para_decidir(candidatas, nao_programadas, avisos, paradas=None, conferir=None, inspecoes=None):
+def para_decidir(candidatas, nao_programadas, avisos, paradas=None, conferir=None, inspecoes=None, ordenadas=()):
     """Tudo o que a ferramenta não resolve sozinha: a agenda de decisões do programador.
 
     paradas: resultado de paradas_para_conferir (opcional).
     conferir: resultado de dados_para_conferir (opcional).
     inspecoes: resultado de inspecoes.itens_para_decidir (opcional): vem antes de tudo.
+    ordenadas: tabelas que já chegam na ordem certa (inspecoes.os_para_abrir e pecas.lista_para_cobrar).
     """
     def assunto_do_motivo(motivo):
         if motivo == SEM_ESTIMATIVA:
@@ -1557,6 +1562,8 @@ def para_decidir(candidatas, nao_programadas, avisos, paradas=None, conferir=Non
     fora["assunto"] = fora["detalhe"].map(assunto_do_motivo)
     novas = candidatas.loc[candidatas["status"] == "Nova", ["numero_os"]].assign(
         assunto="Abrir preventiva no sistema", detalhe="preventiva nova da semana (CSV de OS a abrir)")
+    legais_novas = candidatas.loc[candidatas["inspecao_legal"], "numero_os"]
+    novas.loc[novas["numero_os"].isin(legais_novas), "detalhe"] = "inspeção legal (NRs) nova da semana (CSV de OS a abrir)"
 
     sem_cadastro = candidatas.loc[candidatas["tag_sem_cadastro"], ["numero_os"]].assign(
         assunto="Conferir TAG no cadastro",
@@ -1580,22 +1587,31 @@ def para_decidir(candidatas, nao_programadas, avisos, paradas=None, conferir=Non
         tabela = pd.concat([tabela, paradas], ignore_index=True)
     if conferir is not None and not conferir.empty:
         tabela = pd.concat([tabela, conferir], ignore_index=True)
+    tabela["posicao"] = 0
+    for pronta in ordenadas:
+        if not pronta.empty:   # posicao guarda a ordem em que ela veio
+            tabela = pd.concat([tabela, pronta.assign(posicao=range(len(pronta)))], ignore_index=True)
 
     ordem = ["Urgente fora da semana", "Data prometida não cabe", "Parada aberta com falha nova",
+             ABRIR_INSPECAO, AGUARDANDO_PECA,
              *dict.fromkeys(ressalvas.PARA_DECIDIR.values()),
              "Estimar horas da OS", "Conferir TAG no cadastro", "Número de OS repetido", "Sem técnicos suficientes na especialidade",
              "Dividir em etapas", "Dupla em turnos diferentes", "Dupla em dias diferentes", "Data prometida ajustada",
              "Preventiva mudou de dia", "Abrir preventiva no sistema", "Fica para a próxima semana"]
     tabela["ordem"] = tabela["assunto"].map(ordem.index)
-    tabela = tabela.sort_values(["ordem", "prioridade", "numero_os"])
+    tabela = tabela.sort_values(["ordem", "posicao", "prioridade", "numero_os"])
     colunas = ["assunto", "numero_os", "tag", "tipo", "prioridade", "prioridade_efetiva", "idade_dias",
                "criticidade", "especialidade", "executantes", "horas_estimadas", "detalhe"]
     tabela = tabela[colunas].reset_index(drop=True)
     if inspecoes is None or inspecoes.empty:
         return tabela
-    # A mesma OS não precisa aparecer duas vezes pelo mesmo motivo: o da inspeção já diz o que houve
-    repete = (tabela["numero_os"].isin(inspecoes["numero_os"])
-              & tabela["assunto"].isin(["Fica para a próxima semana", "Preventiva mudou de dia"]))
+    # A mesma OS não precisa aparecer duas vezes pelo mesmo motivo. O item da inspeção, no topo, já diz o que
+    # houve: sai a linha comum com o motivo escrito nele, seja qual for o assunto
+    textos = dict(zip(inspecoes["numero_os"], inspecoes["detalhe"]))
+    mesmo_motivo = [detalhe in textos.get(numero, "") for numero, detalhe in zip(tabela["numero_os"], tabela["detalhe"])]
+    repete = pd.Series(mesmo_motivo, index=tabela.index, dtype=bool) | (
+        tabela["numero_os"].isin(inspecoes["numero_os"])
+        & tabela["assunto"].isin(["Fica para a próxima semana", "Preventiva mudou de dia"]))
     return pd.concat([inspecoes[colunas], tabela[~repete]], ignore_index=True)
 
 

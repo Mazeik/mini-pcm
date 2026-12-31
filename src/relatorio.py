@@ -20,6 +20,7 @@ from openpyxl.utils import get_column_letter
 from src import calendario
 from src import configuracao as cfg
 from src.inspecoes import DEPOIS
+from src.programacao import AGUARDANDO_PECA
 
 COR_DESTAQUE = "1F4E79"   # azul escuro: a única cor de destaque
 CINZA = "A6A6A6"
@@ -284,13 +285,16 @@ def aba_resumo(writer, semana, serie, periodo_12):
     escrever_nota(ws, linha_nota + 1,
                   f"Falhas em TAG fora do cadastro: {na_semana['fora_do_cadastro']} na semana, "
                   f"{no_periodo['fora_do_cadastro']} nas 12 semanas. Não entram nos indicadores até a TAG ser corrigida.")
+    pecas = semana.get("falta_de_peca")
+    escrever_nota(ws, linha_nota + 2, f"Falta de peça: {pecas}. Lista na aba 'Para decidir' da programação." if pecas
+                  else "Falta de peça: nenhuma OS.")
 
     # Uma linha por problema encontrado nos dados (nenhuma, se estiver tudo certo)
     avisos = semana.get("avisos_dados", [])
-    for i, texto in enumerate(avisos, start=2):
+    for i, texto in enumerate(avisos, start=3):
         escrever_nota(ws, linha_nota + i, "ATENÇÃO, dados a conferir. " + texto)
 
-    linha_serie = linha_nota + 4 + len(avisos)   # uma linha em branco, o título e o cabeçalho
+    linha_serie = linha_nota + 5 + len(avisos)   # uma linha em branco, o título e o cabeçalho
     ultima = escrever_tabela(writer, aba, serie, linha=linha_serie, titulo="Últimas 12 semanas")
     colunas = list(serie.columns)
 
@@ -436,13 +440,16 @@ def aba_log(writer, log, diagnostico, totais):
 # Programação semanal (Fase 3): arquivo separado
 # ---------------------------------------------------------------------------
 
-def aba_para_decidir(writer, decisoes, outros, rotulo, inicio, versao, ultimo_dia=5):
+def aba_para_decidir(writer, decisoes, outros, rotulo, inicio, versao, ultimo_dia=5, falta_de_peca=""):
     """Primeira aba: só o que a ferramenta não resolve e depende do programador.
 
     ultimo_dia: 5 = a semana vai até sábado; 6 = até domingo.
+    falta_de_peca: quantas OS e horas estão paradas por falta de peça (pecas.resumo).
     """
     resumo = decisoes.groupby("assunto", sort=False).size().rename("quantidade").reset_index()
     resumo["onde_ver"] = "lista abaixo"
+    if falta_de_peca:
+        resumo.loc[resumo["assunto"] == AGUARDANDO_PECA, "onde_ver"] = f"lista abaixo. No total: {falta_de_peca}"
     resumo = pd.concat([resumo, outros], ignore_index=True)
 
     aba = "Para decidir"
@@ -512,13 +519,13 @@ def aba_comparacao(writer, comparacao, resumos, jornada_txt):
 
 
 def gerar_programacao(caminho, rotulo, inicio, versao, decisoes, outros, resumo, detalhe, por_dia,
-                      comparacao, resumos, ultimo_dia=5, com_escala=False):
+                      comparacao, resumos, ultimo_dia=5, com_escala=False, falta_de_peca=""):
     """Excel da programação, na ordem em que o programador usa:
     o que decidir, a semana por técnico e por dia, e por último a comparação das versões.
     """
     jornada_txt = "das horas da escala de cada técnico" if com_escala else f"das {sum(cfg.JORNADA_DIA)} h"
     with pd.ExcelWriter(caminho, engine="openpyxl") as writer:
-        aba_para_decidir(writer, decisoes, outros, rotulo, inicio, versao, ultimo_dia)
+        aba_para_decidir(writer, decisoes, outros, rotulo, inicio, versao, ultimo_dia, falta_de_peca)
         aba_por_tecnico(writer, "Por técnico", resumo, detalhe)
         aba_por_dia(writer, "Por dia", por_dia)
         aba_comparacao(writer, comparacao, resumos, jornada_txt)
