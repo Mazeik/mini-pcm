@@ -296,7 +296,9 @@ def test_base_ficticia_tem_5_inspecoes_marcadas(rodar_rotina):
     assert "64 OS, 262.5 h" in saida and "46 de 46" in saida     # as duas da semana já estavam prometidas: nada muda
     # Conta à mão: PP-087 é mensal e foi feita em 12/11, então venceu em 12/12
     decidir = texto_da_aba(abas, "Para decidir")
-    assert "Inspeção legal (NRs) fora do prazo | 2" in decidir and "plano PP-087: venceu em 12/12/2026, há 2 dias" in decidir
+    # 31/12/2026: o John pediu as vencidas em assunto próprio. Antes, as duas eram "fora do prazo"
+    assert "Inspeção legal (NRs) vencida | 1" in decidir and "Inspeção legal (NRs) fora do prazo | 1" in decidir
+    assert "plano PP-087: venceu em 12/12/2026, há 2 dias" in decidir
 
 
 def test_rotina_inteira_com_caldeira_marcada(rodar_rotina):

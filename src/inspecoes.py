@@ -5,7 +5,8 @@ Quem diz quais planos são inspeção legal, e com que prazo, é o Profissional 
 coluna "inspeção legal (NRs)" (S ou N) de plano_preventiva.csv. Com ela, este arquivo responde:
   - quais inspeções estão vencidas, quais vencem em 30, 60 e 90 dias e de quais não se sabe o vencimento
     (aba "Inspeções legais (NRs)" do relatório);
-  - quais não terminam até o vencimento, e por quê (topo da aba "Para decidir").
+  - quais não terminam até o vencimento, e por quê (topo da aba "Para decidir");
+  - quais vencem logo depois da semana programada e ainda não têm OS (também em "Para decidir").
 
 A prioridade delas na programação fica em programacao.py (reservar_inspecoes).
 """
@@ -14,7 +15,7 @@ import numpy as np
 import pandas as pd
 
 from src import preventivas, programacao
-from src.configuracao import CRITICIDADE_PROVISORIA
+from src.configuracao import CRITICIDADE_PROVISORIA, DIAS_PRIORIDADE_LEGAL
 
 COLUNA = "inspecao_legal"   # nome interno da coluna, depois da leitura (limpeza.padronizar_inspecao_legal)
 NOME_DA_COLUNA = "inspeção legal (NRs)"
@@ -25,8 +26,10 @@ FAIXAS = [(30, "Vence em até 30 dias"), (60, "Vence em 31 a 60 dias"), (90, "Ve
 DEPOIS = "Vence em mais de 90 dias"
 SITUACOES = [VENCIDA, DESCONHECIDO, *[nome for _, nome in FAIXAS], DEPOIS]   # a ordem da aba
 
-FORA_DO_PRAZO = "Inspeção legal (NRs) fora do prazo"
+JA_VENCIDA = "Inspeção legal (NRs) vencida"            # venceu antes do dia da exportação
+FORA_DO_PRAZO = "Inspeção legal (NRs) fora do prazo"   # ainda não venceu, mas não termina até o vencimento
 SEM_VENCIMENTO = "Inspeção legal (NRs) com vencimento desconhecido"
+ABRIR_OS = programacao.ABRIR_INSPECAO
 UM_DIA = pd.Timedelta(days=1)
 
 
@@ -159,6 +162,9 @@ def itens_para_decidir(plano, os_, candidatas, por_dia, nao_programadas, tecnico
     Olha o plano, e não só a OS: a inspeção pode estar parada por falta de peça, prometida para depois do
     vencimento ou concluída sem data. Entram as que vencem até o fim da semana programada e as que já têm
     data prometida para depois do vencimento, mesmo que ele esteja longe.
+    A coluna na_programacao diz se o número é de uma OS candidata à semana. Se não é (sem peça, prometida para
+    fora ou concluída sem data), outra OS com o mesmo número pode estar na programação: não são a mesma.
+    A coluna linha_da_peca diz qual linha de os_ o item já cobra por falta de peça (src/pecas.py não repete).
     """
     hoje, fim_semana = pd.Timestamp(exportacao).normalize(), inicio_semana + 7 * UM_DIA
     vencimentos = preventivas.calcular_vencimentos(planos_legais(plano), os_)
@@ -186,18 +192,21 @@ def itens_para_decidir(plano, os_, candidatas, por_dia, nao_programadas, tecnico
         melhor = min(opcoes, key=lambda opcao: opcao[0], default=None)
 
         if pd.notna(prazo):
-            if melhor is not None and melhor[0] <= prazo:
+            # A já vencida aparece sempre, mesmo se a semana programada começou antes do vencimento
+            if melhor is not None and melhor[0] <= prazo and prazo >= hoje:
                 continue
             if prazo >= fim_semana and (melhor is None or len(opcoes) < len(do_plano)):
                 continue    # ainda há tempo, e nenhuma data combinada passa do vencimento
 
         # O que acontece com ela
+        linha_da_peca = np.nan
         if melhor is None and linha.id_plano in sem_fim:
             destino = f"OS {sem_fim[linha.id_plano]} concluída sem data de fim: pode já ter sido feita, informar a data"
         elif melhor is None and not da_semana.empty:
             destino = f"não coube na semana: {motivos.get(da_semana.iloc[0]['numero_os'], programacao.SEM_HORAS)}"
         elif melhor is None and not paradas.empty:
             destino = f"OS {paradas.iloc[0]['numero_os']} aguardando peça, fora da programação"
+            linha_da_peca = paradas.index[0]
         elif melhor is None:
             destino = "nenhuma OS programada"
         elif melhor[2] is None:
@@ -221,11 +230,14 @@ def itens_para_decidir(plano, os_, candidatas, por_dia, nao_programadas, tecnico
 
         # Os dados da OS, se há uma; senão, os do plano
         numero = melhor[1] if melhor else None
-        dela = [tabela[tabela["numero_os"].astype(str) == numero] if numero else tabela for tabela in (da_semana, do_plano)]
-        dados = next((tabela.iloc[0].to_dict() for tabela in dela if not tabela.empty), {})
+        na_programacao = not da_semana.empty and (melhor is None or melhor[2] is not None)
+        dela = da_semana if na_programacao else do_plano
+        if numero:
+            dela = dela[dela["numero_os"].astype(str) == numero]
+        dados = {} if dela.empty else dela.iloc[0].to_dict()
         aberta = dados.get("data_abertura", pd.NaT)
         itens.append({
-            "assunto": SEM_VENCIMENTO if pd.isna(prazo) else FORA_DO_PRAZO,
+            "assunto": SEM_VENCIMENTO if pd.isna(prazo) else JA_VENCIDA if prazo < hoje else FORA_DO_PRAZO,
             "numero_os": str(dados.get("numero_os", sem_fim.get(linha.id_plano, ""))), "tag": linha.tag, "tipo": "Preventiva",
             "prioridade": dados.get("prioridade", np.nan),
             "prioridade_efetiva": dados.get("prioridade_efetiva", dados.get("prioridade", np.nan)),
@@ -233,9 +245,41 @@ def itens_para_decidir(plano, os_, candidatas, por_dia, nao_programadas, tecnico
             "criticidade": criticidades.get(linha.tag, CRITICIDADE_PROVISORIA), "especialidade": linha.especialidade,
             "executantes": dados.get("executantes", np.nan), "horas_estimadas": linha.horas_estimadas,
             "detalhe": f"plano {linha.id_plano}: {detalhe}", "vencimento": prazo,
+            "id_plano": linha.id_plano, "na_programacao": na_programacao, "linha_da_peca": linha_da_peca,
         })
     tabela = pd.DataFrame(itens, columns=["assunto", "numero_os", "tag", "tipo", "prioridade", "prioridade_efetiva",
                                           "idade_dias", "criticidade", "especialidade", "executantes",
-                                          "horas_estimadas", "detalhe", "vencimento"])
-    return tabela.sort_values(["assunto", "vencimento"], key=lambda c: c.map({FORA_DO_PRAZO: 0, SEM_VENCIMENTO: 1})
+                                          "horas_estimadas", "detalhe", "vencimento", "id_plano", "na_programacao", "linha_da_peca"])
+    ordem = {JA_VENCIDA: 0, FORA_DO_PRAZO: 1, SEM_VENCIMENTO: 2}
+    return tabela.sort_values(["assunto", "vencimento"], key=lambda c: c.map(ordem)
                               if c.name == "assunto" else c, kind="stable").drop(columns="vencimento").reset_index(drop=True)
+
+
+def os_para_abrir(plano, os_, exportacao, equipamentos, ja_tratados=()):
+    """Inspeções que vencem em até DIAS_PRIORIDADE_LEGAL dias e não têm OS aberta, no formato do 'Para decidir'.
+
+    ja_tratados: planos que a rotina já resolveu ou já mostra: as preventivas novas da semana (aparecem como
+    "Abrir preventiva no sistema") e as inspeções que estão no topo da lista.
+    """
+    hoje = pd.Timestamp(exportacao).normalize()
+    tabela = preventivas.calcular_vencimentos(planos_legais(plano), os_)
+    dias = (tabela["vencimento"] - hoje).dt.days
+    tabela = tabela[(dias <= DIAS_PRIORIDADE_LEGAL) & tabela["os_aberta"].isna()
+                    & ~tabela["id_plano"].isin(list(ja_tratados))].sort_values(["vencimento", "id_plano"])
+    sem_fim = preventivas.os_sem_data_fim_por_plano(os_, preventivas.ultima_execucao_por_plano(os_))
+    criticidades = equipamentos.drop_duplicates("tag").set_index("tag")["criticidade"]
+
+    def detalhe(linha):
+        texto = (f"plano {linha.id_plano}: vence em {linha.vencimento:%d/%m/%Y}, em {(linha.vencimento - hoje).days} dias, "
+                 "sem OS aberta: ")
+        if linha.id_plano in sem_fim:
+            return texto + f"conferir antes a OS {sem_fim[linha.id_plano]}, concluída sem data de fim"
+        return texto + "abrir OS"
+
+    return pd.DataFrame({
+        "assunto": ABRIR_OS, "numero_os": [sem_fim.get(codigo, "") for codigo in tabela["id_plano"]], "tag": tabela["tag"],
+        "tipo": "Preventiva", "prioridade": np.nan, "prioridade_efetiva": np.nan, "idade_dias": np.nan,
+        "criticidade": tabela["tag"].map(criticidades).fillna(CRITICIDADE_PROVISORIA),
+        "especialidade": tabela["especialidade"], "executantes": np.nan, "horas_estimadas": tabela["horas_estimadas"],
+        "detalhe": [detalhe(linha) for linha in tabela.itertuples()], "id_plano": tabela["id_plano"],
+    }).reset_index(drop=True)
