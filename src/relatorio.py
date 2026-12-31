@@ -387,8 +387,9 @@ def aba_inspecoes_legais(writer, resumo, tabela, aviso, exportacao):
     escrever_titulo(ws, 1, aba, tamanho=14)
     escrever_nota(ws, 2, f"Prazos contados a partir da exportação ({exportacao:%d/%m/%Y}). Vencimento = última execução + "
                          "periodicidade do plano. Dias para vencer negativo = já venceu.")
-    escrever_nota(ws, 3, "Quais planos são inspeção legal, e com que prazo, é definição do Profissional Habilitado: este "
-                         "controle só lê a coluna 'inspeção legal (NRs)' de plano_preventiva.csv.")
+    escrever_nota(ws, 3, "Quais planos são inspeção legal (NRs), e com que prazo, é definição do Profissional Habilitado: este "
+                         "controle só lê a coluna 'inspeção legal (NRs)' de plano_preventiva.csv. Na programação, têm "
+                         f"prioridade as vencidas, as de vencimento desconhecido e as que vencem em até {cfg.DIAS_PRIORIDADE_LEGAL} dias.")
     if aviso:
         escrever_nota(ws, 4, f"ATENÇÃO. {aviso}.")
     ate_90_dias = tabela[tabela["situacao"] != DEPOIS]
@@ -498,8 +499,8 @@ def aba_comparacao(writer, comparacao, resumos, jornada_txt):
     escrever_titulo(ws, 1, "Comparação das duas versões", tamanho=14)
     escrever_nota(ws, 2, "As OS prometidas entram iguais nas duas; elas só diferem no resto das horas. "
                          f"Capacidade programável: {cfg.FRACAO_PROGRAMAVEL:.0%} {jornada_txt}. Valor da OS = peso da prioridade x peso da criticidade.")
-    escrever_nota(ws, 3, "A otimização garante primeiro as OS de prioridade 1, depois as inspeções legais (NRs), as de "
-                         "prioridade 2 e só então o valor total.")
+    escrever_nota(ws, 3, "A otimização garante primeiro as OS de prioridade 1, depois as inspeções legais (NRs) "
+                         f"vencidas, de vencimento desconhecido ou que vencem em até {cfg.DIAS_PRIORIDADE_LEGAL} dias, as de prioridade 2 e só então o valor total.")
     formato_linha = {"Horas programadas": HORAS, "% do valor possível": PCT}
     for r in range(6, 6 + len(comparacao)):
         formato = formato_linha.get(ws.cell(row=r, column=1).value, INTEIRO)

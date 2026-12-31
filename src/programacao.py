@@ -31,7 +31,8 @@ arquivo, vale JORNADA_DIA para todos. Quem tem escala tem as colunas 'grade' (ho
 dia) e 'turnos_dia' na tabela de técnicos.
 
 Na otimização, emergência vem primeiro: primeiro o máximo das OS de prioridade 1,
-depois das de prioridade 2 e só então o valor total.
+depois das de prioridade 2 e só então o valor total. Entre a 1 e a 2 entram as inspeções legais (NRs)
+vencidas, de vencimento desconhecido ou que vencem em até DIAS_PRIORIDADE_LEGAL dias (31/12/2026).
 
 Envelhecimento (decisão de 2026-12-20): a cada 4 semanas na fila, a OS sobe um
 nível de prioridade, até no máximo P2. Sem isso, uma OS de prioridade 4 nunca
@@ -47,8 +48,8 @@ import pandas as pd
 import pulp
 
 from src import calendario, indicadores, ressalvas
-from src.configuracao import (CRITICIDADE_PROVISORIA, DIAS_POR_NIVEL, FRACAO_PROGRAMAVEL, JORNADA_DIA,
-                              PESO_CRITICIDADE, PESO_PRIORIDADE, PRIORIDADE_MAXIMA_POR_IDADE, SEGUNDOS_DA_OTIMIZACAO)
+from src.configuracao import (CRITICIDADE_PROVISORIA, DIAS_POR_NIVEL, DIAS_PRIORIDADE_LEGAL, FRACAO_PROGRAMAVEL,
+                              JORNADA_DIA, PESO_CRITICIDADE, PESO_PRIORIDADE, PRIORIDADE_MAXIMA_POR_IDADE, SEGUNDOS_DA_OTIMIZACAO)
 
 STATUS_PROGRAMAVEIS = ["Aberta", "Programada", "Em execução"]
 
@@ -60,10 +61,11 @@ SABADO, DOMINGO = 5, 6
 FOLGA = 1e-9  # tolerância para comparar horas com casas decimais
 TOLERANCIA_DO_SOLVER = 1e-5  # arredondamento normal na resposta do otimizador
 
-EMERGENCIA, LEGAL_DA_SEMANA, LEGAL_FUTURA, OUTRAS = range(4)   # ordem de entrada (ver completar_colunas)
+EMERGENCIA, LEGAL_DA_SEMANA, LEGAL_PROXIMA, OUTRAS = range(4)   # ordem de entrada (ver completar_colunas)
 
 SEM_HORAS = "sem horas livres na especialidade"
 DIVIDIR = "maior que a semana de um técnico: dividir em etapas"
+SEM_EQUIPE_NA_SEMANA = "ninguém da especialidade trabalha nesta semana (folga ou férias)"
 SEM_ESTIMATIVA = "sem horas estimadas"
 SEM_DUPLA_NO_TURNO = "sem técnicos do mesmo turno com horas livres para a dupla"
 SEM_DIA_COMUM = "a escala não dá dias em comum suficientes para a dupla"
@@ -147,11 +149,14 @@ def completar_colunas(candidatas):
         candidatas["prazo_legal"] = np.nan        # dia da semana (0 a 6) em que a inspeção vence
     candidatas["legal_da_semana"] = (candidatas["legal_da_semana"].eq(True) if "legal_da_semana" in candidatas.columns
                                      else candidatas["inspecao_legal"])
+    # A inspeção que ainda está longe de vencer (DIAS_PRIORIDADE_LEGAL) disputa vaga como uma OS comum
+    com_prioridade = (candidatas["legal_com_prioridade"].eq(True) if "legal_com_prioridade" in candidatas.columns
+                      else candidatas["inspecao_legal"])
     # Quem entra primeiro: 0 = emergência, 1 = inspeção legal que vence até o fim da semana (ou já vencida, ou
-    # sem vencimento conhecido), 2 = inspeção legal com prazo mais longe, 3 = todas as outras
+    # sem vencimento conhecido), 2 = inspeção legal que vence logo depois, 3 = todas as outras
     candidatas["ordem_de_entrada"] = np.select(
         [candidatas["prioridade"] == 1, candidatas["inspecao_legal"] & candidatas["legal_da_semana"],
-         candidatas["inspecao_legal"]], [EMERGENCIA, LEGAL_DA_SEMANA, LEGAL_FUTURA], OUTRAS)
+         candidatas["inspecao_legal"] & com_prioridade], [EMERGENCIA, LEGAL_DA_SEMANA, LEGAL_PROXIMA], OUTRAS)
     candidatas["prioridade_efetiva"] = [prioridade_com_idade(p, i) for p, i in
                                         zip(candidatas["prioridade"], candidatas["idade_dias"])]
     candidatas["valor"] = (candidatas["prioridade_efetiva"].map(PESO_PRIORIDADE)
@@ -220,6 +225,9 @@ def montar_candidatas(os_, novas, equipamentos, momento, exportacao=None, com_do
                                      index=candidatas.index, dtype="object"))
     dias = (vence - momento).dt.days
     candidatas["legal_da_semana"] = candidatas["inspecao_legal"] & ~(dias > DOMINGO)   # vazio = desconhecido
+    da_exportacao = (vence - (momento if exportacao is None else pd.Timestamp(exportacao).normalize())).dt.days
+    candidatas["legal_com_prioridade"] = (candidatas["legal_da_semana"]
+                                          | candidatas["inspecao_legal"] & (da_exportacao <= DIAS_PRIORIDADE_LEGAL))
     candidatas["prazo_legal"] = dias.where(dias.between(0, DOMINGO))
     candidatas = completar_colunas(candidatas)
     candidatas["dia_fixo"], candidatas["aviso_data"] = dia_prometido(candidatas, momento, com_domingo)
@@ -268,10 +276,13 @@ def dias_com_equipe(tecnicos, inicio_semana, jornada=JORNADA_DIA):
 
 
 def ordenar_por_regra(candidatas):
-    """Emergência, inspeção legal (NRs) e, no resto, prioridade com idade (1 primeiro), criticidade (A
-    primeiro) e idade (mais antiga primeiro)."""
-    return candidatas.sort_values(["ordem_de_entrada", "prioridade_efetiva", "criticidade", "idade_dias", "numero_os"],
-                                  ascending=[True, True, True, False, True])
+    """Prioridade com idade (1 primeiro), criticidade (A primeiro) e idade (mais antiga primeiro).
+
+    A inspeção legal não muda esta ordem: entre as OS já prometidas ela não passa na frente de ninguém.
+    Nas outras, quem vem antes é a ordem_de_entrada (programar_por_regra e encaixar_na_ordem).
+    """
+    return candidatas.sort_values(["prioridade_efetiva", "criticidade", "idade_dias", "numero_os"],
+                                  ascending=[True, True, False, True])
 
 
 def motivo_impossivel(os_, tecnicos):
@@ -284,6 +295,8 @@ def motivo_impossivel(os_, tecnicos):
         return "nenhum técnico da especialidade"
     if os_.executantes > len(da_especialidade):
         return f"precisa de {os_.executantes} técnicos e a especialidade só tem {len(da_especialidade)}"
+    if not da_especialidade["capacidade_h"].max() > FOLGA:
+        return SEM_EQUIPE_NA_SEMANA
     if os_.horas_por_tecnico > da_especialidade["capacidade_h"].max() + FOLGA:
         return DIVIDIR
     if tem_escala(tecnicos) and not any(equipes_da_escala(os_, tecnicos)):
@@ -540,12 +553,14 @@ def equipes_com_horas_em_comum(os_, tecnicos, grades):
 def reservar_inspecoes(candidatas, fixas_alocadas, tecnicos, grades, jornada, segundos):
     """Reserva técnico e dia das emergências (P1) e, depois delas, das inspeções legais (NRs).
 
-    Só faz algo nas especialidades com inspeção legal solta: sem nenhuma, a programação é a de sempre. As
+    Só faz algo nas especialidades com inspeção legal solta e com prioridade: sem nenhuma, a programação é a
+    de sempre. As
     P1 entram junto porque vêm antes, e o dia delas decide o que sobra até o vencimento de cada inspeção.
     Devolve (lista de {numero_os, id_tecnico, dias}, especialidades em que o tempo acabou).
     """
     soltas = candidatas[candidatas["dia_fixo"].isna()]
-    especialidades = list(dict.fromkeys(soltas.loc[soltas["inspecao_legal"], "especialidade"]))
+    tem_prioridade = soltas["ordem_de_entrada"].isin([LEGAL_DA_SEMANA, LEGAL_PROXIMA])
+    especialidades = list(dict.fromkeys(soltas.loc[tem_prioridade, "especialidade"]))
     if not especialidades:
         return [], []
     # As horas livres são as que sobram depois de pôr as prometidas nos dias, como em distribuir_por_dia
@@ -561,18 +576,91 @@ def reservar_inspecoes(candidatas, fixas_alocadas, tecnicos, grades, jornada, se
     reservadas, sem_prova = [], []
     for especialidade in especialidades:
         da_vez = soltas[(soltas["especialidade"] == especialidade) & (soltas["ordem_de_entrada"] < OUTRAS)]
-        linhas, provada = escolher_dias_das_inspecoes(da_vez, tecnicos, livres, segundos / len(especialidades))
+        limite = time.monotonic() + segundos / len(especialidades)
+        linhas, provada = escolher_dias_das_inspecoes(da_vez, tecnicos, livres, limite - time.monotonic())
         dentro = {linha["numero_os"] for linha in linhas}
         p1_fora = [os_.numero_os for os_ in da_vez[da_vez["prioridade"] == 1].itertuples()
                    if os_.numero_os not in dentro and not motivo_impossivel(os_, tecnicos)]
         if p1_fora and not tem_escala(tecnicos):
-            # Sem escala, a dupla P1 sem horário comum ainda pode sair em dias separados. A inspeção não pode
-            # tomar as horas dela: a especialidade segue o caminho normal, com a P1 antes da inspeção
-            continue
-        reservadas += linhas
+            # Sem escala, a dupla P1 sem horário comum ainda pode sair em dias separados, e a inspeção não pode
+            # tomar as horas dela: escolhe primeiro todas as P1, e depois as inspeções no que sobrou
+            sobra = {t: list(grade) for t, grade in livres.items()}
+            linhas = reservar_emergencias_sem_escala(da_vez[da_vez["prioridade"] == 1], tecnicos, sobra,
+                                                     (limite - time.monotonic()) / 2)
+            da_vez = da_vez[da_vez["prioridade"] != 1]
+            das_inspecoes, provada = escolher_dias_das_inspecoes(da_vez, tecnicos, sobra, limite - time.monotonic())
+        else:
+            sobra, das_inspecoes = livres, linhas
+            linhas = []
+        if not provada:
+            das_inspecoes = completar_reserva(das_inspecoes, da_vez, tecnicos, sobra)
+        reservadas += linhas + das_inspecoes
         if not provada:
             sem_prova.append(especialidade)
     return reservadas, sem_prova
+
+
+def reservar_emergencias_sem_escala(emergencias, tecnicos, grades, segundos):
+    """Sem escala: escolhe as P1 como na otimização e ocupa as grades com os dias de cada uma.
+
+    A dupla fica nos mesmos dias se houver horário comum; se não, cada técnico faz a sua parte quando pode.
+    """
+    escolhidas, _ = escolher_os(emergencias, tecnicos, grades, set(), segundos)
+    equipes = defaultdict(list)
+    for linha in escolhidas:
+        equipes[linha["numero_os"]].append(linha["id_tecnico"])
+    linhas = []
+    for os_ in ordenar_por_regra(emergencias).itertuples():
+        equipe = equipes.get(os_.numero_os, [])
+        juntos = encaixar_juntos(grades, equipe, os_.horas_por_tecnico) if equipe else None
+        linhas += [{"numero_os": os_.numero_os, "id_tecnico": t,
+                    "dias": tuple(juntos or encaixar(grades[t], os_.horas_por_tecnico))} for t in equipe]
+    return linhas
+
+
+def completar_reserva(linhas, soltas, tecnicos, grades):
+    """Quando o tempo do otimizador acaba, encaixa uma a uma as inspeções que ele deixou de fora ou atrasou.
+
+    Ficam a P1 e a inspeção que já está no prazo. As outras saem e tentam de novo, nesta ordem: P1; inspeção
+    da semana, no prazo; inspeção da semana, mesmo com atraso; inspeção que vence depois. Assim nenhuma passa
+    do vencimento havendo vaga que só uma OS comum ocuparia.
+    """
+    livres = {t: list(grade) for t, grade in grades.items()}
+    ordem = {os_.numero_os: os_ for os_ in ordenar_por_regra(soltas).itertuples() if not motivo_impossivel(os_, tecnicos)}
+
+    def ultimo_dia(os_):
+        com_prazo = os_.ordem_de_entrada == LEGAL_DA_SEMANA and pd.notna(os_.prazo_legal)
+        return int(os_.prazo_legal) if com_prazo else DOMINGO
+
+    ficam = [linha for linha in linhas if ordem[linha["numero_os"]].ordem_de_entrada in (EMERGENCIA, LEGAL_DA_SEMANA)
+             and max(dia for dia, _ in linha["dias"]) <= ultimo_dia(ordem[linha["numero_os"]])]
+    ocupar(livres, ficam)
+    dentro = {linha["numero_os"] for linha in ficam}
+
+    def tentar(os_, ate):
+        opcoes = []
+        for equipe, comum in equipes_com_horas_em_comum(os_, tecnicos, livres).items():
+            ate_o_prazo = comum[:ate + 1]
+            alvo = os_.dia_alvo if pd.notna(os_.dia_alvo) and os_.dia_alvo <= ate else 0
+            dias = encaixar_ate_o_dia(ate_o_prazo, os_.horas_por_tecnico, int(alvo))
+            if dias:
+                opcoes.append((sum(abs(dia - alvo) * h for dia, h in dias), equipe, tuple(dias)))
+        if opcoes:
+            _, equipe, dias = min(opcoes)
+            novas = [{"numero_os": os_.numero_os, "id_tecnico": t, "dias": dias} for t in equipe]
+            ocupar(livres, novas)
+            ficam.extend(novas)
+            dentro.add(os_.numero_os)
+
+    da_semana = [os_ for os_ in ordem.values() if os_.ordem_de_entrada == LEGAL_DA_SEMANA]
+    vez = [(os_, DOMINGO) for os_ in ordem.values() if os_.ordem_de_entrada == EMERGENCIA]
+    vez += [(os_, ultimo_dia(os_)) for os_ in sorted(da_semana, key=ultimo_dia)]
+    vez += [(os_, DOMINGO) for os_ in da_semana]
+    vez += [(os_, DOMINGO) for os_ in ordem.values() if os_.ordem_de_entrada == LEGAL_PROXIMA]
+    for os_, ate in vez:
+        if os_.numero_os not in dentro:
+            tentar(os_, ate)
+    return ficam
 
 
 def escolher_dias_das_inspecoes(soltas, tecnicos, grades, segundos):
@@ -580,7 +668,7 @@ def escolher_dias_das_inspecoes(soltas, tecnicos, grades, segundos):
 
       1. o máximo de valor em P1;                 2. as P1 o mais cedo possível;
       3. inspeções da semana no prazo;            4. inspeções da semana, mesmo com atraso;
-      5. inspeções que vencem depois da semana;   6. cada inspeção o mais perto do dia em que deve ser feita.
+      5. inspeções com prioridade que vencem depois;   6. cada inspeção o mais perto do dia em que deve ser feita.
 
     Variáveis:
       z[i, e, no_prazo] = 1 se a equipe e faz a OS i. Com no_prazo, só valem os dias até o vencimento;
@@ -636,7 +724,7 @@ def escolher_dias_das_inspecoes(soltas, tecnicos, grades, segundos):
     p1 = [par for par in z if entrada[par[0]] == EMERGENCIA]
     da_semana = [par for par in z if entrada[par[0]] == LEGAL_DA_SEMANA]
     cumprem = [par for par in da_semana if par[2] or pd.isna(ordem[par[0]].prazo_legal)]
-    futuras = [par for par in z if entrada[par[0]] == LEGAL_FUTURA]
+    futuras = [par for par in z if entrada[par[0]] == LEGAL_PROXIMA]
     niveis = [(p1, valor(p1)),
               (p1, perto_do_dia([chave for chave in h if entrada[chave[0]] == EMERGENCIA])),
               (cumprem, valor(cumprem)), (da_semana, valor(da_semana)), (futuras, valor(futuras)),
@@ -688,7 +776,7 @@ def programar_por_regra(candidatas, tecnicos, jornada=JORNADA_DIA, reservadas=No
     turnos = turno_de_cada(tecnicos)
 
     soltas = candidatas[candidatas["dia_fixo"].isna() & ~candidatas["numero_os"].isin(ja_entraram)]
-    for os_ in ordenar_por_regra(soltas).itertuples():
+    for os_ in ordenar_por_regra(soltas).sort_values("ordem_de_entrada", kind="stable").itertuples():
         motivo = motivo_impossivel(os_, tecnicos)
         if motivo:
             nao_programadas.append({"numero_os": os_.numero_os, "motivo": motivo})
@@ -804,7 +892,7 @@ def melhor_das_duas(escolhidas, fixas, especialidade, candidatas, tecnicos, jorn
         dentro = da_especialidade[da_especialidade["numero_os"].isin(numeros)]
         return [round(dentro.loc[nivel, "valor"].sum(), 6)
                 for nivel in [dentro["prioridade"] == 1, dentro["ordem_de_entrada"] == LEGAL_DA_SEMANA,
-                              dentro["ordem_de_entrada"] == LEGAL_FUTURA, dentro["prioridade"] == 2,
+                              dentro["ordem_de_entrada"] == LEGAL_PROXIMA, dentro["prioridade"] == 2,
                               dentro["prioridade"] > 0]]
 
     if nota(pela_regra["numero_os"]) <= nota([linha["numero_os"] for linha in fixas + escolhidas]):
@@ -947,7 +1035,8 @@ def escolher_os(soltas, tecnicos, grades, proibidas, segundos):
     provada = True
     entrada = dict(zip(soltas["numero_os"], soltas["ordem_de_entrada"]))
     niveis = [[par for par in z if prioridade[par[0]] == 1],
-              [par for par in z if entrada[par[0]] == LEGAL_DA_SEMANA], [par for par in z if entrada[par[0]] == LEGAL_FUTURA],
+              [par for par in z if entrada[par[0]] == LEGAL_DA_SEMANA],
+              [par for par in z if entrada[par[0]] == LEGAL_PROXIMA],
               [par for par in z if prioridade[par[0]] == 2], list(z)]
     niveis = [nivel for nivel in niveis if nivel]
     for i, do_nivel in enumerate(niveis):
@@ -1119,22 +1208,23 @@ def encaixar_na_ordem(detalhe, tecnicos, jornada, ordem, calcular_duplas=False):
         detalhe["dia_alvo"] = np.nan
     if "ordem_de_entrada" not in detalhe.columns:
         detalhe["ordem_de_entrada"] = np.where(detalhe["nivel"] == 1, EMERGENCIA, OUTRAS)
-    # A inspeção legal que não tem dia reservado entra entre as P1 e as P2
-    detalhe["nivel"] = detalhe["nivel"].mask(detalhe["ordem_de_entrada"].isin([LEGAL_DA_SEMANA, LEGAL_FUTURA]), 1.5)
+    # A inspeção legal com prioridade que não tem dia reservado entra entre as P1 e as P2
+    for ordem_legal, nivel in [(LEGAL_DA_SEMANA, 1.4), (LEGAL_PROXIMA, 1.5)]:
+        detalhe["nivel"] = detalhe["nivel"].mask(detalhe["ordem_de_entrada"] == ordem_legal, nivel)
     if "dias" not in detalhe.columns:
         detalhe["dias"] = None
-    colunas = ["horas_por_tecnico", "dia_fixo", "dia_alvo", "tag", "descricao", "nivel", "dias"]
+    colunas = ["horas_por_tecnico", "dia_fixo", "dia_alvo", "tag", "descricao", "nivel"]
     if com_escala:
         colunas += ["ordem_de_entrada", "especialidade", "executantes", "prioridade_efetiva", "criticidade", "idade_dias"]
     por_os = (detalhe.groupby("numero_os", sort=False)
-              .agg(tecnicos=("id_tecnico", list), **{c: (c, "first") for c in colunas})
+              .agg(tecnicos=("id_tecnico", list), dias=("dias", list), **{c: (c, "first") for c in colunas})
               .reset_index())
     if com_escala:   # a mesma ordem de alocar_fixas: o que coube lá cabe aqui
         por_os = ordenar_por_regra(por_os)
     fixas = por_os[por_os["dia_fixo"].notna()].sort_values("dia_fixo", kind="stable")
     # Urgência primeiro. Dentro do mesmo nível, duplas antes das OS de uma pessoa: precisam
     # de horário comum, e as individuais preenchem os buracos que sobram em qualquer dia
-    reservada = por_os["dias"].map(lambda dias: isinstance(dias, tuple)).astype(bool)
+    reservada = por_os["dias"].map(lambda dias: isinstance(dias[0], tuple)).astype(bool)
     soltas = por_os[por_os["dia_fixo"].isna() & ~reservada].copy()
     soltas["dupla"] = soltas["tecnicos"].map(len) > 1
     soltas["emergencia"] = soltas["nivel"] == 1
@@ -1142,10 +1232,10 @@ def encaixar_na_ordem(detalhe, tecnicos, jornada, ordem, calcular_duplas=False):
 
     encaixes, sem_dia, dias_calculados = [], set(), None
     for os_ in list(fixas.itertuples()) + list(por_os[reservada].itertuples()) + list(soltas.itertuples()):
-        if isinstance(os_.dias, tuple):   # emergência ou inspeção com o dia já escolhido (reservar_inspecoes)
-            for t in os_.tecnicos:
-                ocupar(grades, [{"id_tecnico": t, "dias": os_.dias}])
-            encaixes.append((os_, {t: list(os_.dias) for t in os_.tecnicos}))
+        if isinstance(os_.dias[0], tuple):   # emergência ou inspeção com o dia já escolhido (reservar_inspecoes)
+            dias_de_cada = dict(zip(os_.tecnicos, os_.dias))
+            ocupar(grades, [{"id_tecnico": t, "dias": dias} for t, dias in dias_de_cada.items()])
+            encaixes.append((os_, {t: list(dias) for t, dias in dias_de_cada.items()}))
             continue
         prometida = pd.notna(os_.dia_fixo)
         if calcular_duplas and not prometida and dias_calculados is None:   # as prometidas já entraram
@@ -1479,6 +1569,8 @@ def para_decidir(candidatas, nao_programadas, avisos, paradas=None, conferir=Non
     # Urgentes de verdade (prioridade 1 e 2 ORIGINAL) que ficaram de fora vêm em destaque,
     # seja qual for o motivo (ele continua no detalhe).
     # OS que só chegou a P2 pelo envelhecimento não é urgência.
+    prometidas = candidatas.loc[candidatas["dia_fixo"].notna(), "numero_os"]
+    fora.loc[fora["numero_os"].isin(prometidas) & (fora["detalhe"] == SEM_EQUIPE_NA_SEMANA), "assunto"] = "Data prometida não cabe"
     urgentes = candidatas.loc[candidatas["prioridade"] <= 2, "numero_os"]
     fora.loc[fora["numero_os"].isin(urgentes), "assunto"] = "Urgente fora da semana"
 

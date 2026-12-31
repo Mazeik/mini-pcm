@@ -116,8 +116,11 @@ def resumo_dos_vencimentos(tabela):
 # O que o programador precisa decidir
 # ---------------------------------------------------------------------------
 
-def motivo_do_atraso(os_, prazo, tecnicos, jornada, inicio_semana):
-    """Por que a inspeção programada não termina até o vencimento."""
+def motivo_do_atraso(os_, prazo, tecnicos, jornada, inicio_semana, livres):
+    """Por que a inspeção programada não termina até o vencimento.
+
+    livres: horas que sobram de cada técnico depois das OS que vêm antes dela (horas_sem_as_comuns).
+    """
     if prazo < inicio_semana:
         return "o prazo acaba antes desta semana"
     ultimo = (prazo - inicio_semana).days
@@ -133,7 +136,20 @@ def motivo_do_atraso(os_, prazo, tecnicos, jornada, inicio_semana):
     if horas + programacao.FOLGA < os_.horas_por_tecnico:
         return (f"precisa de {os_.horas_por_tecnico:g} h de cada técnico, e a escala só dá {horas:g} h até o "
                 "vencimento").replace(".", ",")
+    equipes = programacao.equipes_com_horas_em_comum(os_, tecnicos, livres)
+    if pd.isna(os_.dia_fixo) and any(sum(comum[:ultimo + 1]) + programacao.FOLGA >= os_.horas_por_tecnico
+                                     for comum in equipes.values()):
+        return "ainda há horas até o vencimento, ocupadas por OS comuns: trocar de lugar com uma delas"
     return "as horas até o vencimento já estão com OS prometidas, emergências ou outras inspeções"
+
+
+def horas_sem_as_comuns(candidatas, por_dia, tecnicos, jornada, inicio_semana):
+    """Grade de cada técnico menos as OS prometidas, as emergências e as inspeções com prioridade."""
+    livres = programacao.grades_da_semana(tecnicos, jornada)
+    antes = candidatas[candidatas["dia_fixo"].notna() | (candidatas["ordem_de_entrada"] < programacao.OUTRAS)]
+    for linha in por_dia[por_dia["numero_os"].isin(antes["numero_os"])].itertuples():
+        livres[linha.id_tecnico][(linha.data - inicio_semana).days] -= linha.horas
+    return livres
 
 
 def itens_para_decidir(plano, os_, candidatas, por_dia, nao_programadas, tecnicos, jornada, inicio_semana, exportacao,
@@ -149,6 +165,7 @@ def itens_para_decidir(plano, os_, candidatas, por_dia, nao_programadas, tecnico
     abertas = os_abertas_dos_planos(os_, vencimentos["id_plano"])
     sem_fim = preventivas.os_sem_data_fim_por_plano(os_, preventivas.ultima_execucao_por_plano(os_))
     termina = por_dia.groupby("numero_os")["data"].max()
+    livres = horas_sem_as_comuns(candidatas, por_dia, tecnicos, jornada, inicio_semana)
     motivos = dict(zip(nao_programadas["numero_os"], nao_programadas["motivo"]))
     criticidades = equipamentos.drop_duplicates("tag").set_index("tag")["criticidade"]
 
@@ -199,7 +216,8 @@ def itens_para_decidir(plano, os_, candidatas, por_dia, nao_programadas, tecnico
             if melhor is not None and melhor[2] is None:
                 detalhe += ", depois do vencimento"
             elif melhor is not None and dias <= 0:
-                detalhe += f", depois do vencimento: {motivo_do_atraso(melhor[2], prazo, tecnicos, jornada, inicio_semana)}"
+                detalhe += ", depois do vencimento: " + motivo_do_atraso(
+                    melhor[2], prazo, tecnicos, jornada, inicio_semana, livres)
 
         # Os dados da OS, se há uma; senão, os do plano
         numero = melhor[1] if melhor else None

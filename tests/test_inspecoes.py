@@ -3,6 +3,8 @@
 Semana dos testes: segunda 03/02/2025 a domingo 09/02/2025, com a exportação na própria segunda.
 """
 
+import re
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -314,3 +316,117 @@ def test_criterio_2_sem_escala_a_dupla_p1_sem_horario_comum_continua_na_frente(v
                                    {**LEGAL, "numero_os": "L", "horas_estimadas": 10})
     alocadas, _ = versao(candidatas, capacidade)
     assert set(alocadas["numero_os"]) == {"F1", "F2", "P1"}
+
+
+# --- Correções da verificação do PR 6, 31/12/2026 ----------------------------------------------------------------------
+
+@pytest.mark.parametrize("versao", VERSOES)
+def test_erro_1_marcar_a_prometida_nao_tira_emergencia_nem_prometida(versao):
+    # Segunda: T01 tem 10 h e T02, 8 h. Prometidas de 2 h (a inspeção) e de 8 h; a P1 em dupla pede 2 h de cada um.
+    capacidade = pela_escala(montar_tecnicos({}, {}), T01=[10, 0, 0, 0, 0, 0, 0], T02=[8, 0, 0, 0, 0, 0, 0])
+    prometida = {"status": "Programada", "data_programada": dia(0)}
+    comum = {"tipo": "Corretiva", "id_plano": None}
+    os_ = montar_os(feita(3), {**prometida, "horas_estimadas": 2, "prioridade": 4}, {**prometida, **comum, "horas_estimadas": 8},
+                    {**comum, "status": "Aberta", "horas_estimadas": 4, "executantes": 2, "prioridade": 1})
+    com, sem = (rodar(montar_plano({"inspecao_legal": marca}), os_, capacidade, versao)[0] for marca in "SN")
+    assert set(com["numero_os"]) == {"101", "102", "103"}
+    pd.testing.assert_frame_equal(com, sem)
+
+    # Só cabe uma das duas prometidas para segunda: continua sendo a P2, e não a inspeção P4
+    os_ = montar_os(feita(6), {**prometida, "horas_estimadas": 8, "prioridade": 4},
+                    {**prometida, **comum, "horas_estimadas": 8, "prioridade": 2})
+    por_dia, decidir, _ = rodar(montar_plano({}), os_, pela_escala(montar_tecnicos({}), T01=[8, 0, 0, 0, 0, 0, 0]), versao)
+    assert set(por_dia["numero_os"]) == {"102"}
+    assert "não coube na semana" in decidir.iloc[0]["detalhe"]                 # a inspeção aparece no topo
+
+
+@pytest.mark.parametrize("versao", VERSOES)
+def test_erro_2_sem_escala_a_p1_que_nao_cabe_nao_atrasa_a_inspecao(versao):
+    capacidade = prog.capacidade_dos_tecnicos(montar_tecnicos({"horas_semana": 44}, {"horas_semana": 44}), 1.0)
+    candidatas = montar_candidatas(
+        {"numero_os": "F1", "dia_fixo": 0, "horas_estimadas": 11}, {"numero_os": "F2", "dia_fixo": 1, "horas_estimadas": 19},
+        {**LEGAL, "numero_os": "L", "horas_estimadas": 2, "prazo_legal": 0}, {"numero_os": "X", "horas_estimadas": 4},
+        {"numero_os": "E", "prioridade": 1, "horas_estimadas": 70, "executantes": 2})     # 35 h de cada: não cabe
+    alocadas, _ = versao(candidatas, capacidade)
+    por_dia = prog.distribuir_por_dia(prog.detalhar(alocadas, candidatas, capacidade), capacidade, SEGUNDA)
+    assert list(por_dia.loc[por_dia["numero_os"] == "L", "dia"]) == ["Seg"]
+
+
+@pytest.mark.parametrize("solucoes", [0, 1, 2])
+def test_erro_2_quando_o_tempo_acaba_a_inspecao_continua_no_prazo(monkeypatch, solucoes):
+    # O otimizador só responde os primeiros níveis da reserva. T01 trabalha na segunda; T02, na terça.
+    capacidade = pela_escala(montar_tecnicos({}, {}), T01=[12, 0, 0, 0, 0, 0, 0], T02=[0, 12, 0, 0, 0, 0, 0])
+    candidatas = montar_candidatas({"numero_os": "E", "prioridade": 1, "horas_estimadas": 2},
+                                   {**LEGAL, "numero_os": "L", "horas_estimadas": 4, "prazo_legal": 0},
+                                   {**LEGAL, "numero_os": "D", "horas_estimadas": 7, "legal_da_semana": False},
+                                   {"numero_os": "X", "prioridade": 2, "horas_estimadas": 8})
+    resolver, chamadas = prog.resolver, []
+
+    def sem_tempo(modelo, *resto):
+        if modelo.name == "inspecoes_legais":
+            chamadas.append(1)
+            if len(chamadas) > solucoes:
+                return False
+        return resolver(modelo, *resto)
+    monkeypatch.setattr(prog, "resolver", sem_tempo)
+    por_dia, _, _ = programar(candidatas, capacidade)
+    assert dict(zip(por_dia["numero_os"], por_dia["dia"])) == {"E": "Seg", "L": "Seg", "D": "Ter"}
+
+
+def test_erro_2_motivo_diz_quando_a_vaga_esta_com_uma_os_comum():
+    capacidade = pela_escala(montar_tecnicos({}), T01=[8, 8, 0, 0, 0, 0, 0])
+    candidatas = montar_candidatas({**LEGAL, "numero_os": "L", "horas_estimadas": 6, "prazo_legal": 0},
+                                   {"numero_os": "X", "horas_estimadas": 6})
+    por_dia = pd.DataFrame({"id_tecnico": ["T01", "T01"], "numero_os": ["X", "L"], "data": [dia(0), dia(1)], "horas": [6.0, 6.0]})
+
+    def motivo(tabela):
+        livres = inspecoes.horas_sem_as_comuns(tabela, por_dia, capacidade, prog.JORNADA_DIA, SEGUNDA)
+        return inspecoes.motivo_do_atraso(next(tabela.itertuples()), dia(0), capacidade, prog.JORNADA_DIA, SEGUNDA, livres)
+    assert "ocupadas por OS comuns" in motivo(candidatas)
+    emergencia = prog.completar_colunas(candidatas.assign(prioridade=[3, 1]))
+    assert "já estão com OS prometidas, emergências" in motivo(emergencia)
+
+
+def test_erro_3_texto_do_usuario_sempre_com_nrs(rodar_rotina):
+    abas, saida = rodar_rotina()
+    textos = [saida, *(texto_da_aba(abas, aba) for aba in ["Resumo", "Inspeções legais (NRs)", "Para decidir", "Comparação"])]
+    for texto in textos:
+        nomes = re.findall(r"inspe(?:ção legal|ções legais)(.{0,6})", texto, flags=re.IGNORECASE)
+        assert all(depois.startswith(" (NRs)") for depois in nomes), nomes
+
+
+def test_erro_4_especialidade_de_folga_a_semana_toda():
+    equipe = pela_escala(montar_tecnicos({}, {"especialidade": "elétrica"}), T01=[0] * 7, T02=DIA_SIM_DIA_NAO)
+    _, decidir, _ = rodar(montar_plano({}), montar_os(feita(2)), equipe)
+    assert "ninguém da especialidade trabalha nesta semana" in decidir.iloc[0]["detalhe"]
+    assert "Dividir em etapas" not in set(decidir["assunto"])
+    # A OS comum prometida, com a mesma folga
+    comum = montar_os({"status": "Programada", "data_programada": dia(1), "tipo": "Corretiva", "id_plano": None})
+    _, decidir, _ = rodar(montar_plano({"inspecao_legal": "N", "tag": "B-101"}), comum, equipe)
+    assert ("Data prometida não cabe", "100") in set(zip(decidir["assunto"], decidir["numero_os"]))
+    # Sem escala, férias = 0 h
+    ferias = prog.capacidade_dos_tecnicos(montar_tecnicos({"horas_semana": 0}))
+    assert prog.motivo_impossivel(next(montar_candidatas({}).itertuples()), ferias) == prog.SEM_EQUIPE_NA_SEMANA
+
+
+@pytest.mark.parametrize("versao", VERSOES)
+@pytest.mark.parametrize("vence, entra", [(-3, "101"), (4, "101"), (21, "101"), (22, "102"), (300, "102"), (None, "101")])
+def test_prioridade_so_ate_21_dias_vencida_ou_desconhecida(versao, vence, entra):
+    # Só cabe uma: a inspeção P4 (101) ou a corretiva P2 (102)
+    historico = {"tipo": "Corretiva", "id_plano": None, "data_fim": dia(-5)} if vence is None else feita(vence)
+    os_ = montar_os(historico, {"status": "Aberta", "horas_estimadas": 8, "prioridade": 4},
+                    {"status": "Aberta", "horas_estimadas": 8, "prioridade": 2, "tipo": "Corretiva", "id_plano": None})
+    if vence == 300:
+        os_["data_fim"] = os_["data_fim"] - pd.Timedelta(days=335 - 300 + 30)
+    plano = montar_plano({"periodicidade_dias": 365 if vence == 300 else 30})
+    por_dia, _, _ = rodar(plano, os_, pela_escala(montar_tecnicos({}), T01=[8, 0, 0, 0, 0, 0, 0]), versao)
+    assert set(por_dia["numero_os"]) == {entra}
+
+
+def test_prioridade_conta_do_dia_da_exportacao():
+    # Exportada na quinta anterior (4 dias antes): vence 18 dias depois da segunda = 22 dias depois da exportação
+    os_ = montar_os(feita(18), {"status": "Aberta"})
+    capacidade = pela_escala(montar_tecnicos({}), T01=DIA_SIM_DIA_NAO)
+    for exportacao, prioridade in [(SEGUNDA, True), (dia(-4), False)]:
+        candidatas = rodar(montar_plano({}), os_, capacidade, exportacao=exportacao)[2]
+        assert list(candidatas["ordem_de_entrada"] < prog.OUTRAS) == [prioridade]

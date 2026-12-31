@@ -48,6 +48,7 @@ PESO_PRIORIDADE = {1: 8, 2: 4, 3: 2, 4: 1}
 PESO_CRITICIDADE = {"A": 3, "B": 2, "C": 1}
 DIAS_POR_NIVEL = 28                  # envelhecimento: sobe 1 nível de prioridade
 PRIORIDADE_MAXIMA_POR_IDADE = 2      # P1 é só emergência
+DIAS_PRIORIDADE_LEGAL = 21           # inspeção legal (NRs) só passa na frente se vence nesse prazo
 CRITICIDADE_PROVISORIA = "B"         # para TAG fora do cadastro
 
 # --- Limites -----------------------------------------------------------------
