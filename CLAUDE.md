@@ -68,7 +68,8 @@ mini-pcm/
 │   ├── ressalvas.py        # campos vazios ou contraditórios que mexem nos indicadores
 │   ├── travas.py           # travas de entrada: param a rotina se os dados forem impossíveis ou suspeitos
 │   ├── indicadores.py      # fase 1
-│   ├── relatorio.py        # fase 1
+│   ├── relatorio.py        # fase 1: o que cada aba das planilhas mostra
+│   ├── visual.py           # cores, tabelas, faixas de aviso e gráficos das planilhas
 │   ├── preventivas.py      # fase 2
 │   ├── inspecoes.py        # inspeções legais (NRs): vencimentos e itens para decidir
 │   ├── pecas.py            # OS aguardando peça: lista para cobrar e total do Resumo
@@ -196,22 +197,23 @@ Definições usadas no projeto. Se alguma for alterada, registrar aqui.
 ### 6.3 Relatório (`src/relatorio.py`)
 Excel em `saidas/relatorio_pcm_AAAA-SS.xlsx`, com as abas:
 
-1. **Resumo**: indicadores da semana e das últimas 12 semanas.
-2. **Equipamentos**: ranking dos piores por disponibilidade, com MTBF, MTTR e nº de falhas.
+1. **Resumo**: avisos no topo, indicadores da semana e das últimas 12 semanas.
+2. **O que mais quebra** (Fase 4): falhas repetidas por equipamento e componente.
 3. **Backlog**: OS abertas por especialidade e prioridade, com idade em dias.
 4. **Preventivas** (Fase 2): atrasadas e vencendo, com horas por especialidade.
 5. **Inspeções legais (NRs)**: vencidas, vencimento desconhecido e as que vencem em 30, 60 e 90 dias.
-6. **Qualidade dos dados**: só os problemas **novos da semana**, que precisam de correção na origem.
-7. **Qualidade (histórico)**: todos os problemas, como referência.
-8. **Log**: transformações aplicadas.
+6. **Corrigir dados**: só os problemas **novos da semana**, que precisam de correção na origem.
+7. **12 semanas**: os indicadores semana a semana, para consulta.
+8. **Dados (histórico)**: todos os problemas, como referência.
+9. **Log**: transformações aplicadas.
 
-Visual sóbrio: sem cores fortes, sem emojis, sem degradês. Cabeçalho simples, números alinhados à direita, uma cor de destaque no máximo. Gráficos de linha para tendência e de barras para ranking.
+Visual sóbrio: sem cores fortes, sem emojis, sem degradês. Cabeçalho simples, números alinhados à direita, uma cor de destaque, mais vermelho e amarelo claros só para aviso. Poucas colunas à vista; o resto fica recolhido na mesma aba. Semana escrita como data, nunca como "2026-39". Gráficos de linha para tendência e de barras para ranking.
 
 **Histórico de manutenções** (`src/historico.py`), em arquivo separado, `saidas/historico_AAAA-SS.xlsx`, com as abas:
 
-1. **Ficha por equipamento**: falhas, horas paradas, MTBF, MTTR (os mesmos da aba Equipamentos), custo de material e principal causa.
-2. **Linha do tempo**: todas as OS de cada equipamento, em ordem de data, com filtro por TAG.
-3. **Causas e custo**: causas por horas paradas, equipamentos por custo e de que situação de OS vem o custo.
+1. **Equipamentos**: falhas, horas paradas, disponibilidade, MTBF, MTTR, custo de material e principal causa.
+2. **Causas e custo**: causas por horas paradas, equipamentos por custo e de que situação de OS vem o custo.
+3. **Linha do tempo**: todas as OS de cada equipamento, em ordem de data, com filtro por TAG.
 
 ### 6.4 Automação
 Documentar no README como agendar a execução semanal pelo **Agendador de Tarefas do Windows**.
@@ -436,3 +438,4 @@ Anotar aqui toda decisão de regra de negócio tomada durante o projeto (data, d
 | 2026-12-31 | **Passo 4, repetição:** a inspeção legal (NRs) que está no topo de "Para decidir" não aparece de novo com o mesmo motivo em "Data prometida não cabe", "Urgente fora da semana", "Dividir em etapas", "Estimar horas da OS" ou "Sem técnicos suficientes". Com motivo diferente, continua nos dois lugares. A comparação só vale entre OS da programação, onde o número é único: outra OS com o mesmo número de uma inspeção não some da lista (corrigido em 31/12/2026). | A verificação do passo 3 achou a inspeção prometida duas vezes na lista. |
 | 2026-12-31 | **Referência do passo 4:** 563 testes; os mesmos 64 OS, 262,5 h, valor 330 e 46 de 46. "Para decidir" passa de 65 para 74 itens: as 9 OS aguardando peça (158,0 h). | Nenhuma inspeção da base de exemplo vence em até 21 dias sem OS: a mais próxima vence em 24. |
 | 2027-01-01 | **Execução interrompida:** a rotina registra o começo em `execucoes.log` e já cria o `ATENCAO_A_ROTINA_PAROU.txt`, que some quando os arquivos ficam prontos. Se a anterior começou e não terminou, a seguinte avisa no terminal e no registro. O README agenda com `pythonw.exe`, sem janela. Aprovado pelo John; criar o alerta já no começo é do Claude. | Fechar a janela da tarefa agendada matava a rotina sem registro e sem alerta, e as planilhas antigas pareciam novas. |
+| 2027-01-01 | **Visual das três planilhas simplificado:** poucas colunas à vista (o resto recolhido na mesma aba), semana como data, avisos numa faixa no topo, descrição em letra normal com o original recolhido. Saem o % acumulado do custo, a linha de % preventiva do gráfico, as contagens zeradas e a aba Equipamentos do relatório (o histórico ganha a disponibilidade). Nenhum cálculo muda. Nas decisões anteriores, leia: "Qualidade dos dados" = **Corrigir dados**; "Qualidade (histórico)" = **Dados (histórico)**; "Equipamentos" e "Ficha por equipamento" = **Equipamentos**, no histórico; "Por técnico" e "Por dia" = **Quem faz o quê** e **Horas da equipe**. Aprovado pelo John. | Ele achou as planilhas pesadas, com informação demais, e não entendeu "2026-39" no gráfico. |

@@ -48,7 +48,8 @@ Na segunda-feira, o programador abre **um arquivo** (`programacao_AAAA-SS.xlsx`)
 - **Programação semanal** ([src/programacao.py](src/programacao.py)): põe primeiro as OS já prometidas, no dia prometido, e preenche o resto das horas com uma otimização (`pulp`) que garante antes as emergências, com limite de 60 s e aviso quando não dá tempo de provar que é a melhor ([tempos com 10, 20 e 40 técnicos](docs/planta-24h.md#equipe-maior-tempo-da-programação)). Uma regra simples roda junto, só para comparação.
 - **Escala dos técnicos** ([src/escala.py](src/escala.py)): `dados/brutos/escala.csv` diz as horas de cada técnico em cada dia, e a programação só usa cada um nos dias e nas horas dele, inclusive à noite e no domingo. A dupla trabalha nos dias e no turno em comum. Escala com técnico desconhecido, horas inválidas ou dia repetido para a rotina; dia que falta vira folga, com aviso. Sem o arquivo, vale uma jornada igual para todos, com aviso. Como preencher: [docs/planta-24h.md](docs/planta-24h.md).
 - **Classificador de texto** ([src/classificador.py](src/classificador.py)): transforma a descrição livre de cada corretiva em componente + problema + ação, por regras (abreviações, sinônimos e erros de digitação), e lista as falhas repetidas.
-- **Relatório** ([src/relatorio.py](src/relatorio.py)): Excel com 9 abas (Resumo, Equipamentos, O que mais quebra, Backlog, Preventivas, Inspeções legais (NRs), Qualidade dos dados da semana, Qualidade histórico e Log), com gráficos de tendência e ranking.
+- **Relatório** ([src/relatorio.py](src/relatorio.py)): Excel com 9 abas (Resumo, O que mais quebra, Backlog, Preventivas, Inspeções legais (NRs), Corrigir dados, 12 semanas, Dados (histórico) e Log), com gráficos de tendência. O ranking dos equipamentos fica no histórico.
+- **Visual das planilhas** ([src/visual.py](src/visual.py)): só as colunas do dia a dia ficam à vista; as outras estão na mesma aba, no botão **+** do Excel. Os avisos ficam numa faixa no topo.
 - **Histórico de manutenções** ([src/historico.py](src/historico.py)): Excel separado com a ficha de cada equipamento (falhas, horas paradas, MTBF, MTTR, custo de material e principal causa), a linha do tempo de todas as OS, com filtro por TAG, e as causas e os custos em ordem. Usa os mesmos números do relatório e para se o total de OS, de custo ou de horas não fechar com a base.
 - **Execução sem susto** ([src/arquivos.py](src/arquivos.py)): os arquivos são trocados só depois que todos ficaram prontos, e a versão anterior da semana, com as anotações do programador, vai para `saidas/anteriores/`. Se um relatório estiver aberto no Excel, o novo é salvo com a hora no nome. Cada execução fica em `saidas/execucoes.log`; se a rotina parar, aparece o arquivo `saidas/ATENCAO_A_ROTINA_PAROU.txt` com o motivo. Ele já é criado no começo e some quando tudo fica pronto: se alguém fechar a janela ou desligar o computador no meio, ele continua lá, e a execução seguinte avisa que a anterior não terminou.
 - **Adaptação** ([src/configuracao.py](src/configuracao.py)): nomes de colunas e valores de outro sistema, feriados e a opção de mostrar só o código dos técnicos ficam na configuração. O passo a passo está em [docs/implantacao.md](docs/implantacao.md).
@@ -102,7 +103,7 @@ O gerador guarda num gabarito os parâmetros que usou. Isso permite duas confer�
 | caldeira | 6 | 2.903 | 3.000 | −3% |
 | torre de resfriamento | 6 | 2.906 | 4.000 | −27% |
 
-**Lição:** com menos de 10 falhas, o MTBF pode errar mais de 60%, e mesmo com 10 a 30 falhas um erro de 20% a 30% é normal (num processo de falhas aleatórias, o erro típico é de cerca de 1 ÷ √falhas). Por isso, a aba Equipamentos mostra a coluna **"Base do MTBF"**, com "poucas falhas" quando há menos de 10.
+**Lição:** com menos de 10 falhas, o MTBF pode errar mais de 60%, e mesmo com 10 a 30 falhas um erro de 20% a 30% é normal (num processo de falhas aleatórias, o erro típico é de cerca de 1 ÷ √falhas). Por isso, a aba Equipamentos do histórico tem a coluna **"Base do MTBF"** (no botão +), com "poucas falhas" quando há menos de 10, e avisa "(poucas falhas)" ao lado da causa.
 
 **Limpeza.** A limpeza encontrou exatamente os defeitos inseridos de propósito:
 
@@ -143,7 +144,7 @@ Semana 2026-51 ([saidas/programacao_2026-51.xlsx](saidas/programacao_2026-51.xls
 | Abrir preventiva nova no sistema | 2 |
 | Fica para a próxima semana (prioridade original 3 ou 4) | 14 |
 | Analisar falha repetida (relatório, aba O que mais quebra) | 18 |
-| Corrigir dados no sistema de origem (relatório, aba Qualidade dos dados) | 10 |
+| Corrigir dados no sistema de origem (relatório, aba Corrigir dados) | 10 |
 
 **Regra simples x otimização.** Depois das OS prometidas, o resto das horas é preenchido de duas formas. A otimização é a versão entregue; a regra simples aparece só na aba Comparação.
 
@@ -310,7 +311,7 @@ Pela interface: abra o **Agendador de Tarefas** > **Criar Tarefa Básica** > gat
 
 "Tempo parado em operação" conta só a parte da parada que caiu dentro do horário da planta. Na planta 24 h é a parada inteira. Numa planta que fecha às 22h, um reparo que atravessa a noite só tira produção até as 22h e depois da abertura, e o MTTR fica menor que a duração no relógio.
 
-A falha conta no período em que a parada **começa**, e o tempo parado conta em **todos** os períodos que a parada atravessa. Por isso, numa janela curta, a disponibilidade não é exatamente MTBF ÷ (MTBF + MTTR). Uma falha concluída sem tempo parado registrado (vazio ou zero) conta como falha, mas fica fora do tempo parado e do MTTR, e aparece na aba Qualidade. Falha em TAG fora do cadastro não entra nos indicadores; o Resumo mostra quantas são. Quando o Resumo trouxer uma linha "ATENÇÃO, dados a conferir", o indicador citado foi calculado com os dados como vieram: corrija na origem antes de confiar nele. A falta dessa linha não garante que os dados estejam certos: ela só cobre os casos listados em [src/ressalvas.py](src/ressalvas.py).
+A falha conta no período em que a parada **começa**, e o tempo parado conta em **todos** os períodos que a parada atravessa. Por isso, numa janela curta, a disponibilidade não é exatamente MTBF ÷ (MTBF + MTTR). Uma falha concluída sem tempo parado registrado (vazio ou zero) conta como falha, mas fica fora do tempo parado e do MTTR, e aparece na aba Dados (histórico). Falha em TAG fora do cadastro não entra nos indicadores; o Resumo mostra quantas são. Quando o Resumo trouxer uma linha "ATENÇÃO, dados a conferir", o indicador citado foi calculado com os dados como vieram: corrija na origem antes de confiar nele. A falta dessa linha não garante que os dados estejam certos: ela só cobre os casos listados em [src/ressalvas.py](src/ressalvas.py).
 
 - **Vencimento da preventiva**: dia da última execução concluída + periodicidade do plano. Atrasada = venceu antes da segunda-feira da semana; Vencendo = vence de segunda a domingo. Preventiva que vence no domingo fica no domingo, se alguém da especialidade trabalha nesse dia; senão, vai para o último dia com equipe antes dele. Se o plano já tem uma OS concluída sem data de fim, ele fica na lista com um aviso, mas não vai para o CSV: a preventiva pode já ter sido feita.
 
