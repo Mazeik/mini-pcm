@@ -24,6 +24,7 @@ da semana seguinte (decisão D6).
 """
 
 import argparse
+import sys
 import traceback
 from datetime import datetime
 from pathlib import Path
@@ -31,7 +32,7 @@ from pathlib import Path
 import pandas as pd
 
 from src import calendario, classificador, escala, historico, indicadores, inspecoes, limpeza, pecas, preventivas, programacao, relatorio, ressalvas, travas
-from src.arquivos import entregar, proteger_formulas, registrar_execucao
+from src.arquivos import entregar, proteger_formulas, registrar_execucao, registrar_inicio
 from src.configuracao import JORNADA_DIA, MOSTRAR_NOMES
 
 RAIZ = Path(__file__).resolve().parent
@@ -61,8 +62,8 @@ def ler_argumentos():
     return leitor.parse_args()
 
 
-def main():
-    argumentos = ler_argumentos()
+def main(argumentos=None):
+    argumentos = argumentos or ler_argumentos()
     TRATADOS.mkdir(parents=True, exist_ok=True)
     SAIDAS.mkdir(parents=True, exist_ok=True)
 
@@ -371,9 +372,16 @@ def main():
 
 
 def executar():
-    """Roda a rotina e registra o resultado em saidas/execucoes.log."""
+    """Roda a rotina e registra o começo e o resultado em saidas/execucoes.log."""
     try:
-        resumo = main()
+        argumentos = ler_argumentos()   # antes do registro: comando errado ou --help não é uma execução
+    except SystemExit as saida:
+        if saida.code and sys.stderr is None:   # pythonw.exe: sem janela, ninguém veria a mensagem
+            registrar_execucao(SAIDAS, "PAROU", f"opção inválida no comando: {' '.join(sys.argv[1:])}")
+        raise
+    registrar_inicio(SAIDAS)
+    try:
+        resumo = main(argumentos)
     except limpeza.ErroDeDados as erro:   # o programador resolve: dado a corrigir ou conferir
         registrar_execucao(SAIDAS, "PAROU", str(erro))
         raise SystemExit(f"ERRO nos dados: {erro}")
