@@ -64,7 +64,7 @@ A ferramenta roda ao lado do processo atual, que continua valendo. Toda semana, 
 Agende como no README, sem `--mesmo-assim`, com um usuário comum (não administrador). Toda segunda:
 
 1. Atualize as horas de cada técnico em `tecnicos.csv` (férias = 0) e confira se `escala.csv` tem a semana que será programada.
-2. Abra a pasta `saidas/`. Se existir **`ATENCAO_A_ROTINA_PAROU.txt`**, os arquivos são de uma execução anterior: leia o motivo.
+2. Abra a pasta `saidas/`. Se existir **`ATENCAO_A_ROTINA_PAROU.txt`**, os arquivos podem ser de uma execução anterior: leia o motivo.
 3. Confira a data do arquivo e comece pela aba "Para decidir".
 
 | Situação | O que fazer |
@@ -72,6 +72,7 @@ Agende como no README, sem `--mesmo-assim`, com um usuário comum (não administ
 | Valor impossível | corrigir no sistema de origem e exportar de novo |
 | Dado suspeito | conferir; se estiver certo, rodar com `--mesmo-assim` |
 | "FALHA no programa" | nenhum relatório foi trocado; o detalhe está em `saidas/execucoes.log` |
+| "a execução anterior não terminou" | a janela foi fechada, o computador foi desligado ou a rotina ainda está rodando; se não estiver, rodar de novo e conferir a data dos arquivos |
 | Rodei de novo e perdi anotações | a versão anterior está em `saidas/anteriores/` |
 | A ferramenta ficou indisponível | voltar ao processo manual, que precisa continuar documentado |
 
