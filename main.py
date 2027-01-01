@@ -233,7 +233,7 @@ def main(argumentos=None):
         da_exportacao.append({"assunto": "Marcar inspeções legais (NRs) nos planos", "quantidade": sem_marcacao,
                               "onde_ver": aviso_legais})
     if exportacao_curta:
-        da_exportacao.append({"assunto": "Conferir preventivas sem histórico", "quantidade": exportacao_curta["sem_execucao"],
+        da_exportacao.append({"assunto": relatorio.SEM_HISTORICO, "quantidade": exportacao_curta["sem_execucao"],
                               "onde_ver": "relatório da semana, aba Preventivas: a exportação tem só "
                                           f"{exportacao_curta['dias']} dias"})
     sem_hora = int(tratada["falha_sem_hora"].sum())

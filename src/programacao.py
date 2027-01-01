@@ -95,7 +95,9 @@ def dia_prometido(candidatas, inicio_semana, com_domingo=False):
     """
     dias = (candidatas["data_programada"].dt.normalize() - inicio_semana.normalize()).dt.days
     prometida = (candidatas["status"] == "Programada") & dias.notna() & (dias <= 6)
-    data_txt = candidatas["data_programada"].dt.strftime("%d/%m")
+    # A promessa de outro ano mostra o ano: "17/10" pareceria recente
+    data_txt = candidatas["data_programada"].dt.strftime("%d/%m").where(
+        candidatas["data_programada"].dt.year == inicio_semana.year, candidatas["data_programada"].dt.strftime("%d/%m/%Y"))
 
     dia_fixo = dias.where(prometida).clip(lower=0, upper=DOMINGO if com_domingo else SABADO)
     aviso = pd.Series("", index=candidatas.index)

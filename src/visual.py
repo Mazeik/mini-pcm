@@ -43,7 +43,8 @@ DINHEIRO = "#,##0"
 CENTAVOS = "#,##0.00"
 DATA = "dd/mm/yyyy"
 DATA_HORA = "dd/mm/yyyy hh:mm"
-DIA = "[$-416]ddd dd/mm"      # seg 14/12 ([$-416] = em português)
+DIA = "[$-416]ddd dd/mm"      # seg 14/12 ([$-416] = em português). Só para datas da semana que está no título
+DIA_E_ANO = "[$-416]ddd dd/mm/yyyy"
 # Numa coluna muito larga, o número à direita ficaria longe do resto da tabela
 UMA_CASA_ESQUERDA = "#,##0.0;-#,##0.0"
 PCT_ESQUERDA = "0.0%;-0.0%"
@@ -65,13 +66,39 @@ VAZIA = Coluna(None, lambda linha: None, None)
 # Textos
 # ---------------------------------------------------------------------------
 
+# Palavra curta (até 3 letras) só vai para minúscula se estiver aqui: fora da lista pode ser sigla ou TAG (CLP, NR, TQ)
+CURTAS = set("""a o e é à as os ao aos às um uma de do da dos das no na nos nas em com sem por sob pra que se ou nem
+    não nao foi ser ver tem há ha já ja só so ok mau mal bom mais seu sua ele até ate pé pe pó pás fio gás gas uso fim vez dia
+    ar cor som rua mec mot bba elé ele cab rol sub lub""".split())
+# Siglas compridas que têm vogal; sem vogal (SPDT, MTBF), a palavra fica em maiúsculas de qualquer jeito
+SIGLAS = {"abnt", "ansi", "asme", "astm", "cipa", "epis", "hart", "ihms", "loto", "nema", "pcmso", "scada", "spda", "ssma"}
+DE_VERDADE = {"de", "com", "por"}        # antes de um número de 3 ou 4 algarismos, as outras curtas são TAG (EM 501)
+
+
+def letra_normal(achado):
+    """Uma palavra do texto em maiúsculas, em letra normal; a que pode ser sigla ou TAG fica como está."""
+    palavra, antes, depois = achado[0], achado.string[:achado.start()], achado.string[achado.end():]
+    minuscula = palavra.lower()
+    if depois.startswith("/") and minuscula in ("c", "p", "s"):       # "C/ FOLGA"
+        return minuscula
+    if len(palavra) <= 2 and re.search(r"[^\W\d_]{3}\.$", antes):     # o plural de uma abreviação: "VALV.S", "SENS.ES"
+        return minuscula
+    if len(palavra) <= 3:
+        seria_tag = minuscula not in DE_VERDADE and re.match(r" \d{3,4}[A-Z]?\b", depois)
+        return minuscula if minuscula in CURTAS and not seria_tag else palavra
+    return palavra if minuscula in SIGLAS or not re.search(r"[aeiouáéíóúâêôãõà]", minuscula) else minuscula
+
+
 def texto_normal(texto):
-    """'TROCADO MOTOR B-101' -> 'Trocado motor B-101'. Só mexe no texto todo em maiúsculas e preserva
-    as palavras com número (a TAG). O original fica sempre numa coluna recolhida."""
+    """'TROCADO MOTOR B-101' -> 'Trocado motor B-101'. Só mexe no texto todo em maiúsculas.
+
+    Preserva as palavras com número (B-101, NR-13) e as que podem ser sigla ou TAG (CLP, NR 13, B 101). Na dúvida,
+    a palavra curta fica em maiúsculas. O original fica sempre numa coluna recolhida.
+    """
     if not isinstance(texto, str) or texto != texto.upper():
         return texto
-    palavras = re.sub(r"\S+", lambda p: p[0] if re.search(r"\d", p[0]) else p[0].lower(), texto)
-    return palavras[:1].upper() + palavras[1:]
+    normal = re.sub(r"\S*\d\S*|[^\W\d_]+", lambda p: p[0] if re.search(r"\d", p[0]) else letra_normal(p), texto)
+    return normal[:1].upper() + normal[1:]
 
 
 def numero_ou_texto(valor):
