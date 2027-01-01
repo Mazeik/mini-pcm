@@ -63,7 +63,7 @@ Três rodadas de `python main.py --foto 2026-12-14`, mudando uma coisa por vez:
 
 **Conta à mão da semana 2026-50:** 29 equipamentos x 168 h = 4.872 h. Duas falhas, 5,85 h paradas. MTBF = (4.872 − 5,85) ÷ 2 = 2.433,1 h. Disponibilidade = 4.866,15 ÷ 4.872 = 99,88%. São os números do relatório.
 
-**Domingo.** Das 6 OS prometidas para domingo, 20/12, 2 ficam no domingo. As outras 4 são de elétrica e lubrificação, que folgam nesse dia: vão para o sábado e aparecem em "Para decidir" com o motivo.
+**Domingo.** Das 6 OS prometidas para domingo, 20/12, 2 ficam no domingo. As outras 4 são de elétrica e lubrificação, que folgam nesse dia: vão para o sábado e aparecem na aba "Uma a uma" com o motivo.
 
 ## Equipe maior: tempo da programação
 

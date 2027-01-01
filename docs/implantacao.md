@@ -42,7 +42,7 @@ Tudo isso se ajusta em `src/configuracao.py`, junto com turnos, feriados, pesos,
 
 - [ ] Rode com `--foto` numa semana que você já fechou à mão.
 - [ ] Compare falhas, backlog e preventivas vencidas com os seus números. Explique cada diferença antes de seguir.
-- [ ] Confira à mão 20 descrições na aba "O que mais quebra" e acrescente as palavras que faltam em `src/classificador.py`.
+- [ ] Confira à mão 20 descrições na aba "Onde agir primeiro" e acrescente as palavras que faltam em `src/classificador.py`.
 
 ## 5. Piloto de 4 semanas
 
@@ -65,7 +65,7 @@ Agende como no README, sem `--mesmo-assim`, com um usuário comum (não administ
 
 1. Atualize as horas de cada técnico em `tecnicos.csv` (férias = 0) e confira se `escala.csv` tem a semana que será programada.
 2. Abra a pasta `saidas/`. Se existir **`ATENCAO_A_ROTINA_PAROU.txt`**, os arquivos podem ser de uma execução anterior: leia o motivo.
-3. Confira a data do arquivo e comece pela aba "Para decidir".
+3. Confira a data do arquivo e comece pela aba "Decidir".
 
 | Situação | O que fazer |
 |---|---|
