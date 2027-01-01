@@ -388,6 +388,7 @@ def comparar_com_gabarito(classificadas, gabarito):
 # ---------------------------------------------------------------------------
 
 # Falha repetida = mesmo equipamento e mesmo componente com 3 ou mais corretivas em 90 dias
+ACOES_DIFERENTES = "ações diferentes"
 
 
 def mais_comum(valores):
@@ -397,6 +398,12 @@ def mais_comum(valores):
         return SEM_INFORMACAO
     maior = contagem.max()
     return sorted(contagem[contagem == maior].index)[0]
+
+
+def acao_mais_comum(valores):
+    """A ação que mais aparece, ou ACOES_DIFERENTES se duas ou mais empatam: nenhuma delas foi 'a' tentativa."""
+    contagem = valores[valores != SEM_INFORMACAO].value_counts()
+    return ACOES_DIFERENTES if (contagem == contagem.max()).sum() > 1 else mais_comum(valores)
 
 
 def o_que_mais_quebra(classificadas, fim, dias=JANELA_REPETICAO_DIAS, minimo=MINIMO_REPETICOES):
@@ -414,7 +421,7 @@ def o_que_mais_quebra(classificadas, fim, dias=JANELA_REPETICAO_DIAS, minimo=MIN
         falhas=("parada_equipamento", lambda s: int((s == "S").sum())),
         tempo_parado_h=("tempo_parado_h", "sum"),
         problema=("problema", mais_comum),
-        acao=("acao", mais_comum),
+        acao=("acao", acao_mais_comum),
         ultima=("data_abertura", "max"),
     ).reset_index()
     tabela["repetida"] = (tabela["corretivas"] >= minimo).map({True: "Sim", False: "Não"})

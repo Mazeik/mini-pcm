@@ -14,7 +14,7 @@ import pandas as pd
 
 from src import configuracao as cfg
 from src import frases as f
-from src import inspecoes, ressalvas
+from src import inspecoes, pecas, ressalvas
 from src import programacao as prog
 
 UM_DIA = pd.Timedelta(days=1)
@@ -37,12 +37,14 @@ DATA_AJUSTADA = "Data prometida ajustada"
 PROXIMA_SEMANA = "Fica para a próxima semana"
 URGENTE = "Urgente fora da semana"
 
+ANTECIPAR, MAQUINA_PARADA = "Antecipar", "Máquina parada"
 DEIXAR = ("Deixar para a próxima semana", "Deixar para próxima semana")    # na aba Uma a uma e, mais curto, na Decidir
 SEGUIR = "Seguir assim nesta semana"
 CORRIGIR = "Corrigir no sistema"
 
 # Como falar de cada assunto. um/varios: o que está acontecendo ({n} = quantos, {exemplo} = o serviço e a máquina).
 # item: (recomendado, ou então) de cada linha da aba Uma a uma. Os da Decidir são iguais, se não houver 'na_decidir'
+# (o plural, para quando a decisão vale para mais de um)
 Assunto = namedtuple("Assunto", "titulo um varios item na_decidir", defaults=(None,))
 ASSUNTOS = {
     URGENTE: Assunto(
@@ -50,14 +52,17 @@ ASSUNTOS = {
         "{n} serviços urgentes (prioridade 1 ou 2) não couberam na semana.", ("Arrumar vaga nesta semana", DEIXAR[0])),
     "Data prometida não cabe": Assunto(
         "Data prometida que não cabe", "1 serviço com data prometida não cabe na semana: {exemplo}.",
-        "{n} serviços com data prometida não cabem na semana.", ("Combinar outra data", "Arrumar vaga nesta semana")),
+        "{n} serviços com data prometida não cabem na semana.", ("Combinar outra data", "Arrumar vaga nesta semana"),
+        ("Combinar outras datas", "Arrumar vaga nesta semana")),
     "Parada aberta com falha nova": Assunto(
         "Paradas antigas ainda abertas", "1 parada antiga continua aberta em máquina que já voltou a falhar: {exemplo}.",
         "{n} paradas antigas continuam abertas em máquinas que já voltaram a falhar.",
-        ("Encerrar a parada antiga", "Manter: ainda está parada")),
+        ("Encerrar a parada antiga", "Manter: ainda está parada"),
+        ("Encerrar as paradas antigas", "Manter: ainda estão paradas")),
     "Estimar horas da OS": Assunto(
         "Sem horas previstas", "1 serviço sem horas previstas, que a programação não consegue encaixar: {exemplo}.",
-        "{n} serviços sem horas previstas: a programação não consegue encaixar.", ("Estimar as horas da OS", DEIXAR[0])),
+        "{n} serviços sem horas previstas: a programação não consegue encaixar.", ("Estimar as horas da OS", DEIXAR[0]),
+        ("Estimar as horas das OS", DEIXAR[0])),
     "Conferir TAG no cadastro": Assunto(
         "TAG fora do cadastro", f"1 serviço em TAG fora do cadastro entrou com criticidade {cfg.CRITICIDADE_PROVISORIA} "
         "provisória.", f"{{n}} serviços em TAG fora do cadastro entraram com criticidade {cfg.CRITICIDADE_PROVISORIA} "
@@ -79,8 +84,8 @@ ASSUNTOS = {
         "{n} preventivas novas não ficaram no dia previsto.", ("Aceitar o novo dia", "Combinar outro dia"),
         ("Aceitar os novos dias", "Combinar outros dias")),
     PROXIMA_SEMANA: Assunto(
-        "Ficam para a próxima semana", "1 serviço não coube e fica para a próxima semana. Não é urgente.",
-        "{n} serviços não couberam e ficam para a próxima semana. Nenhum é urgente.",
+        "Ficam para a próxima semana", "1 serviço não coube e fica para a próxima semana.",
+        "{n} serviços não couberam e ficam para a próxima semana.",
         (DEIXAR[0], "Trocar por um serviço desta semana"), (DEIXAR[1], "Trocar por um desta semana")),
     # Estes têm frase própria, nas funções de baixo
     prog.AGUARDANDO_PECA: Assunto("Parados por falta de peça", "", "", ("Cobrar a compra", "Rever se ainda precisa")),
@@ -112,6 +117,15 @@ ORDEM = [inspecoes.JA_VENCIDA, inspecoes.FORA_DO_PRAZO, inspecoes.SEM_VENCIMENTO
          inspecoes.ABRIR_OS, *DA_EXPORTACAO, prog.AGUARDANDO_PECA, ABRIR_PREVENTIVA, *DADO_RUIM,
          "Sem técnicos suficientes na especialidade", "Dividir em etapas", DUPLA_TURNOS, "Dupla em dias diferentes",
          DATA_AJUSTADA, "Preventiva mudou de dia", PROXIMA_SEMANA, FALHA_REPETIDA, CORRIGIR_DADOS]
+
+# Assuntos de OS que não entraram na semana: se a máquina está parada, a decisão avisa
+DE_FORA = [URGENTE, NAO_CABE, PROXIMA_SEMANA, "Estimar horas da OS", "Dividir em etapas",
+           "Sem técnicos suficientes na especialidade"]
+# Assuntos sobre quando ou como fazer o serviço. A inspeção legal (NRs) que já tem decisão própria não recebe outra aqui:
+# a linha dela manda seguir aquela. Corrigir dados e cobrar peça são outra tarefa, e continuam
+SOBRE_A_PROGRAMACAO = [*DE_FORA, DUPLA_TURNOS, "Dupla em dias diferentes", DATA_AJUSTADA, "Preventiva mudou de dia",
+                       inspecoes.ABRIR_OS]
+ANTES_DO_VENCIMENTO = "Combinar outra data, antes do vencimento"
 
 # O motivo de a OS ter ficado de fora vale mais que o assunto: (trecho do detalhe, o que fazer). Vale o primeiro
 PELA_SITUACAO = [
@@ -153,7 +167,7 @@ class Semana:
 
     def __init__(self, decisoes, outros, candidatas, por_dia, tecnicos, grades, tratada, plano, equipamentos, preventivas, legais,
                  mais_quebra, inicio, exportacao):
-        self.decisoes, self.outros, self.por_dia, self.tratada = decisoes, outros, por_dia, tratada
+        self.decisoes, self.outros, self.por_dia, self.tratada = decisoes.copy(), outros, por_dia, tratada
         self.preventivas, self.legais = preventivas, legais
         self.inicio, self.hoje = inicio, pd.Timestamp(exportacao).normalize()
         self.dias = list(pd.date_range(inicio, periods=DIAS_DA_SEMANA))
@@ -164,6 +178,22 @@ class Semana:
         self.plano_da_os = dict(zip(candidatas["numero_os"], candidatas["id_plano"]))
         self.servicos_da_programacao = {linha["numero_os"]: self.servico(linha) for linha in candidatas.to_dict("records")}
         self.legais_por_plano = dict(zip(legais["id_plano"], legais["vencimento"]))
+
+        # A inspeção legal (NRs) sem OS não é uma preventiva comum: vai para a decisão dela
+        legal = self.decisoes["id_plano"].isin(self.legais_por_plano) & self.decisoes["tipo"].eq("Preventiva")
+        self.decisoes.loc[legal & (self.decisoes["assunto"] == ABRIR_PREVENTIVA), "assunto"] = inspecoes.ABRIR_OS
+        self.decisoes["legal"] = legal
+        # segue: o assunto em que a inspeção já tem decisão própria ("" na linha que decide)
+        proprias = self.decisoes[self.decisoes["assunto"].isin(DAS_INSPECOES)].drop_duplicates("id_plano")
+        decidida_em = dict(zip(proprias["id_plano"], proprias["assunto"]))
+        self.decisoes["segue"] = [
+            decidida_em[plano] if da_lei and plano in decidida_em and assunto in SOBRE_A_PROGRAMACAO and decidida_em[plano] != assunto
+            else "" for plano, da_lei, assunto in zip(self.decisoes["id_plano"], legal, self.decisoes["assunto"])]
+        paradas = tratada[pecas.equipamento_parado(tratada)]
+        self.paradas = set(zip(paradas["numero_os"].astype(str), paradas["tag"]))
+        self.decisoes["parada"] = [
+            assunto in DE_FORA and self.maquina_parada(str(numero), tag)
+            for assunto, numero, tag in zip(self.decisoes["assunto"], self.decisoes["numero_os"], self.decisoes["tag"])]
 
         self.tecnicos = tecnicos
         self.nomes = f.nomes_dos_tecnicos(tecnicos)
@@ -176,7 +206,11 @@ class Semana:
         self.escala = {(t, dia): horas for t, grade in grades.items()
                        for dia, horas in zip(self.dias, [*grade, *[0.0] * DIAS_DA_SEMANA])}
         self.livres = {chave: horas - usadas.get(chave, 0) for chave, horas in self.escala.items()}
-        self.vagas = {}        # {(técnico, dia): (horas, máquina)} das vagas já sugeridas
+        self.vagas = {}        # {(técnico, dia): (horas, [máquinas])} das vagas já sugeridas
+
+    def maquina_parada(self, numero, tag):
+        """A OS é de uma falha que ainda não terminou? O número repetido no sistema tem /1, /2 só na programação."""
+        return (numero, tag) in self.paradas or (numero.rsplit("/", 1)[0], tag) in self.paradas
 
     def maquina(self, tag):
         return f.nome_da_maquina(tag, self.maquinas)
@@ -206,6 +240,10 @@ class Semana:
         linha = self.tecnicos[self.tecnicos["id_tecnico"] == tecnico].iloc[0]
         return linha["turnos_dia"][self.dias.index(dia)] if "turnos_dia" in linha.index else linha["turno"]
 
+    def horas_sugeridas(self, tecnico, dia):
+        """Horas que já foram sugeridas para outras inspeções."""
+        return self.vagas.get((tecnico, dia), (0, []))[0]
+
     def procurar_vaga(self, especialidade, horas, executantes, prazo):
         """(dia, técnicos) do primeiro dia, até o prazo, em que a inspeção cabe inteira nas horas livres, ou None.
 
@@ -215,7 +253,7 @@ class Semana:
         for dia in self.dias:
             if not (self.hoje <= dia <= prazo):
                 continue
-            livres = {t: self.livres[t, dia] - self.vagas.get((t, dia), (0, ""))[0] for t in da_especialidade}
+            livres = {t: self.livres[t, dia] - self.horas_sugeridas(t, dia) for t in da_especialidade}
             com_espaco = sorted((t for t in livres if livres[t] + prog.FOLGA >= horas), key=livres.get, reverse=True)
             for primeiro in com_espaco:      # quem tem mais horas livres e, na dupla, os do mesmo turno que ele
                 equipe = [t for t in com_espaco if self.turno_no_dia(t, dia) == self.turno_no_dia(primeiro, dia)][:executantes]
@@ -230,7 +268,7 @@ def montar(semana):
     for linha in semana.decisoes.to_dict("records"):
         da_decisao, situacao, recomendado, ou_entao = textos_do_item(semana, linha)
         itens[linha["assunto"]].append({
-            "da_decisao": da_decisao,
+            "da_decisao": da_decisao, "segue": linha["segue"],
             "maquina": semana.maquina(linha["tag"]), "servico": semana.servico(linha), "situacao": situacao,
             "recomendado": recomendado, "ou_entao": ou_entao, "id_plano": linha.get("id_plano"), "tag": linha["tag"],
             "numero_os": "abrir OS" if str(linha["numero_os"]).startswith("NOVA-") else str(linha["numero_os"])})
@@ -240,23 +278,51 @@ def montar(semana):
     decisoes = []
     for assunto in dict.fromkeys(ORDEM):
         if assunto in itens:
+            if all(item["segue"] for item in itens[assunto]):      # tudo já se decide nas inspeções legais (NRs)
+                continue
             texto, recomendado, ou_entao = textos_da_decisao(semana, assunto, itens[assunto])
         elif assunto in da_lista:
             texto, recomendado, ou_entao = textos_dos_outros(semana, da_lista[assunto])
         else:
             continue
         decisoes.append({"assunto": assunto, "texto": texto, "recomendado": recomendado, "ou_entao": ou_entao,
-                         "itens": quantos.get(assunto, 0), "grave": assunto in GRAVES, "aviso": assunto in DADO_RUIM})
+                         "itens": quantos.get(assunto, 0), "grave": assunto in GRAVES,
+                         "aviso": assunto in DADO_RUIM or (assunto == PROXIMA_SEMANA and MAQUINA_PARADA in texto)})
     esquecidos = (set(itens) | set(da_lista)) - set(ORDEM)
     if esquecidos:       # assunto novo que ninguém ensinou a mostrar: melhor parar do que sumir com ele
         raise ValueError(f"Assuntos sem decisão: {sorted(esquecidos)}")
-    return {"decisoes": decisoes, "itens": itens,
-            "numero": {decisao["assunto"]: posicao for posicao, decisao in enumerate(decisoes, start=1)}}
+    numero = {decisao["assunto"]: posicao for posicao, decisao in enumerate(decisoes, start=1)}
+    for lista in itens.values():
+        for item in lista:
+            if item["segue"]:
+                item["recomendado"], item["ou_entao"] = f"Seguir a decisão {numero[item['segue']]}", "–"
+    return {"decisoes": decisoes, "itens": itens, "numero": numero}
+
+
+def que_decidem(itens):
+    """Os itens, menos os que seguem a decisão de uma inspeção legal (NRs): esses já foram contados lá."""
+    return [item for item in itens if not item["segue"]]
 
 
 # ---------------------------------------------------------------------------
 # Inspeções legais (NRs)
 # ---------------------------------------------------------------------------
+
+def sem_os(linha):
+    """A inspeção é nova: está na programação, mas a OS ainda precisa ser aberta no sistema?"""
+    return str(linha["numero_os"]).startswith("NOVA-")
+
+
+def quando_vence(semana, vence):
+    """'ence na quarta 16/12' (na semana programada) ou 'ence em 26/12', sem o V, que muda com a posição na frase."""
+    da_semana = semana.inicio <= vence < semana.inicio + DIAS_DA_SEMANA * UM_DIA
+    return f"ence {f.no_dia(vence)} {vence:%d/%m}" if da_semana else f"ence em {f.data_curta(vence, semana.inicio)}"
+
+
+def nao_pode_esperar(semana, vence):
+    """Deixar para a próxima semana é arriscado? Sim, se ela vence até o fim da próxima semana."""
+    return pd.notna(vence) and vence < semana.inicio + 2 * DIAS_DA_SEMANA * UM_DIA
+
 
 def consertos_em_aberto(semana, tag):
     """[(o que tem, quando será feito, é da máquina inteira?)] das corretivas em aberto na mesma máquina."""
@@ -328,14 +394,16 @@ def textos_da_vencida(semana, linha):
     """(frase da decisão, situação na aba Uma a uma, recomendado, ou então)."""
     vence = semana.vencimento_legal(linha["id_plano"])
     na_semana, frase, acao = destino_da_inspecao(semana, linha)
+    if sem_os(linha):
+        frase += ". Ainda não tem OS aberta"
     venceu = f"enceu em {f.data_curta(vence, semana.inicio)}. {frase}."
     consertos = consertos_em_aberto(semana, linha["tag"])
     nela = "nela" if f.feminino(semana.maquina(linha["tag"])) else "nele"
     lista = f" Consertos em aberto {nela}: " + ", ".join(f"{servico} ({quando})" for servico, quando, _ in consertos)
     if na_semana:
-        recomendado = f"Não usar até inspecionar e fazer {f.no_dia(semana.comeca[str(linha['numero_os'])])}"
-    else:
-        recomendado = f"Não usar até inspecionar e {acao}"
+        acao = f"fazer {f.no_dia(semana.comeca[str(linha['numero_os'])])}"
+    abrir = ", abrir a OS" if sem_os(linha) else ""
+    recomendado = f"Não usar até inspecionar{abrir} e {acao}"
     ou_entao = "Não usar e inspecionar depois dos consertos" if consertos else "Não usar e combinar outra data"
     maquina = f.com_artigo(f.nome_curto(linha["tag"], semana.maquinas), "d")
     return (f"Inspeção legal (NRs) {maquina} v{venceu}{frase_dos_consertos(semana, linha['tag'])}",
@@ -346,8 +414,7 @@ def textos_do_prazo(semana, linha):
     """Inspeção que ainda não venceu, mas não termina até o vencimento. Procura uma vaga antes dele."""
     vence, numero = semana.vencimento_legal(linha["id_plano"]), str(linha["numero_os"])
     na_semana, frase, acao = destino_da_inspecao(semana, linha)
-    da_semana = semana.inicio <= vence < semana.inicio + DIAS_DA_SEMANA * UM_DIA
-    texto = f"ence {f.no_dia(vence)} {vence:%d/%m}" if da_semana else f"ence em {f.data_curta(vence, semana.inicio)}"
+    texto = quando_vence(semana, vence)
     if na_semana:
         so_termina = semana.comeca[numero] <= vence
         fica = semana.termina[numero] if so_termina else semana.comeca[numero]
@@ -365,22 +432,29 @@ def textos_do_prazo(semana, linha):
         vaga = semana.procurar_vaga(linha["especialidade"], horas / executantes, executantes, vence)
     if vaga:
         dia, equipe = vaga
-        livre = min(semana.livres[t, dia] for t in equipe)
+        livre = min(semana.livres[t, dia] - semana.horas_sugeridas(t, dia) for t in equipe)
+        # As horas já sugeridas para outra inspeção saem da conta, e a frase diz isso
+        descontadas = any(semana.horas_sugeridas(t, dia) for t in equipe)
         for tecnico in equipe:
-            usadas = semana.vagas.get((tecnico, dia), (0, ""))[0]
-            semana.vagas[tecnico, dia] = (usadas + horas / executantes, f.nome_curto(linha["tag"], semana.maquinas))
+            usadas, maquinas = semana.vagas.get((tecnico, dia), (0, []))
+            semana.vagas[tecnico, dia] = (usadas + horas / executantes, [*maquinas, f.nome_curto(linha["tag"], semana.maquinas)])
         cabe = (f"{f.juntar(semana.nomes[t] for t in equipe)} {'têm' if len(equipe) > 1 else 'tem'} "
-                f"{f.numero(livre)} h livres {f.no_dia(dia)}")
-        recomendado = f"Antecipar para {f.dia_longo(dia)}"
+                f"{f.numero(livre)} h livres{' cada um' if len(equipe) > 1 else ''} {f.no_dia(dia)}"
+                f"{', já sem as horas das outras inspeções' if descontadas else ''}")
+        recomendado = f"{'Abrir a OS e antecipar' if sem_os(linha) else ANTECIPAR} para {f.dia_longo(dia)}"
     else:
         cabe = "não há vaga inteira antes do vencimento"
         recomendado = pela_situacao(linha["detalhe"], "Arrumar vaga antes do vencimento" if na_semana else f.maiuscula(acao))
+        if sem_os(linha) and recomendado[0].isupper():
+            recomendado = f"Abrir a OS e {recomendado[0].lower()}{recomendado[1:]}"
     maquina = f.com_artigo(f.nome_curto(linha["tag"], semana.maquinas), "d")
     marcada = f" {fica:%d/%m}" if na_semana else ""
     if falta_outra_coisa:
         return f"Inspeção legal (NRs) {maquina} v{texto}{mas}.", f"V{texto}{mas}{marcada}", recomendado, ou_entao
-    leva = f"Leva {f.horas_curtas(horas)} h, e {cabe}." if horas > 0 else "Está sem horas previstas."
-    return (f"Inspeção legal (NRs) {maquina} v{texto}{mas}. {leva}", f"V{texto}{mas}{marcada}. {f.maiuscula(cabe)}",
+    abrir = " Ainda não tem OS aberta." if sem_os(linha) else ""
+    cada_um = f" ({f.horas_curtas(round(horas / executantes, 2))} h para cada um)" if executantes > 1 else ""
+    leva = f"Leva {f.horas_curtas(horas)} h{cada_um}, e {cabe}." if horas > 0 else "Está sem horas previstas."
+    return (f"Inspeção legal (NRs) {maquina} v{texto}{mas}.{abrir} {leva}", f"V{texto}{mas}{marcada}.{abrir} {f.maiuscula(cabe)}",
             recomendado, ou_entao)
 
 
@@ -389,18 +463,22 @@ def textos_sem_vencimento(semana, linha):
     maquina = f.com_artigo(f.nome_curto(linha["tag"], semana.maquinas), "d")
     curta = " (a exportação não cobre a periodicidade)" if "não cobre a periodicidade" in linha["detalhe"] else ""
     falta = f"falta a data da última inspeção{curta}"
+    if sem_os(linha):
+        frase += ". Ainda não tem OS aberta"
     return (f"Não se sabe quando vence a inspeção legal (NRs) {maquina}: {falta}. {frase}.",
-            f"{f.maiuscula(falta)}. {frase}", "Conferir o último laudo", "Tratar como vencida e não usar")
+            f"{f.maiuscula(falta)}. {frase}", "Conferir o último laudo" + (" antes de abrir a OS" if sem_os(linha) else ""), "Tratar como vencida e não usar")
 
 
 def textos_sem_os(semana, linha):
-    """Inspeção que vence logo depois da semana e ainda não tem OS."""
-    vence = f.data_curta(semana.vencimento_legal(linha["id_plano"]), semana.inicio)
+    """Inspeção que vence na semana ou logo depois dela e ainda não tem OS."""
+    vence, numero = semana.vencimento_legal(linha["id_plano"]), str(linha["numero_os"])
+    texto, faz = quando_vence(semana, vence), f". {quem_faz(semana, numero)}" if numero in semana.comeca else ""
     maquina = f.com_artigo(f.nome_curto(linha["tag"], semana.maquinas), "d")
     recomendado = pela_situacao(linha["detalhe"], "Abrir a OS no sistema")
     feita = f". A OS {linha['numero_os']} foi concluída sem data de fim" if "concluída sem data de fim" in linha["detalhe"] else ""
-    return (f"Inspeção legal (NRs) {maquina} vence em {vence} e ainda não tem OS aberta{feita}.",
-            f"Vence em {vence} e ainda não tem OS aberta{feita}", recomendado, DEIXAR[1])
+    return (f"Inspeção legal (NRs) {maquina} v{texto} e ainda não tem OS aberta{feita}{faz}.",
+            f"V{texto} e ainda não tem OS aberta{feita}{faz}", recomendado,
+            ANTES_DO_VENCIMENTO if nao_pode_esperar(semana, vence) else DEIXAR[1])
 
 
 DAS_INSPECOES = {inspecoes.JA_VENCIDA: textos_da_vencida, inspecoes.FORA_DO_PRAZO: textos_do_prazo,
@@ -415,24 +493,32 @@ def decisao_das_inspecoes(semana, assunto, linhas, itens):
     com_data = [maquina if pd.isna(vence) else f"{maquina} ({f.data_curta(vence, semana.inicio)})"
                 for maquina, vence in zip(maquinas, vencimentos)]
     quais = f.juntar(com_data if n <= 4 else [*com_data[:3], f"mais {n - 3}"])
+    novas = sum(map(sem_os, linhas))
+    sem_abrir = f" {f.quantas(novas, 'ainda não tem', 'ainda não têm')} OS aberta." if novas else ""
+    abrir = f"abrir {'a OS' if novas == 1 else 'as OS'} que {'falta' if novas == 1 else 'faltam'}" if novas else ""
     if assunto == inspecoes.JA_VENCIDA:
         com_conserto = sum(bool(consertos_em_aberto(semana, tag)) for tag in {linha["tag"] for linha in linhas})
         atencao = f" Atenção: {f.quantas(com_conserto, 'máquina tem', 'máquinas têm')} conserto em aberto." if com_conserto else ""
-        return (f"{n} inspeções legais (NRs) já venceram: {quais}.{atencao}", "Não usar até inspecionar",
+        return (f"{n} inspeções legais (NRs) já venceram: {quais}.{sem_abrir}{atencao}",
+                "Não usar até inspecionar" + (f" e {abrir}" if novas else ""),
                 "Não usar e combinar outras datas")
     if assunto == inspecoes.FORA_DO_PRAZO:
-        com_vaga = sum(item["recomendado"].startswith("Antecipar para") for item in itens)
+        com_vaga = sum("ntecipar para" in item["recomendado"] for item in itens)
         todas = com_vaga == n
         vagas = "Todas têm vaga antes." if todas else f"{com_vaga or 'Nenhuma'} {'têm' if com_vaga > 1 else 'tem'} vaga antes."
-        return (f"{n} inspeções legais (NRs) vão passar do prazo: {quais}. {vagas}",
-                f"Antecipar as {n}" if todas else "Antecipar as que têm vaga" if com_vaga else "Arrumar vaga antes do vencimento",
+        recomendado = (f"Antecipar as {n}" if todas else "Antecipar as que têm vaga" if com_vaga
+                       else "Arrumar vaga antes do vencimento")
+        return (f"{n} inspeções legais (NRs) vão passar do prazo: {quais}. {vagas}{sem_abrir}",
+                recomendado + (f" e {abrir}" if novas else ""),
                 "Manter as datas")
     if assunto == inspecoes.SEM_VENCIMENTO:
-        return (f"Não se sabe quando vencem {n} inspeções legais (NRs): {quais}. Falta a data da última.",
+        return (f"Não se sabe quando vencem {n} inspeções legais (NRs): {quais}. Falta a data da última.{sem_abrir}",
                 "Conferir os últimos laudos", "Tratar como vencidas e não usar")
-    return (f"{n} inspeções legais (NRs) vencem logo e ainda não têm OS aberta: {quais}.",
+    so_da_semana = max(vencimentos) < semana.inicio + DIAS_DA_SEMANA * UM_DIA
+    return (f"{n} inspeções legais (NRs) {'vencem nesta semana' if so_da_semana else 'vencem logo'} e ainda não têm OS aberta: {quais}.",
             resumir_acoes([item["recomendado"] for item in itens]) if len({i["recomendado"] for i in itens}) > 1
-            else f"Abrir as {n} OS no sistema", DEIXAR[1])
+            else f"Abrir as {n} OS no sistema",
+            "Combinar outras datas, antes do vencimento" if nao_pode_esperar(semana, min(vencimentos)) else DEIXAR[1])
 
 
 # ---------------------------------------------------------------------------
@@ -448,6 +534,8 @@ def resumir_acoes(acoes):
 def textos_do_item(semana, linha):
     """(frase da aba Decidir, se for de uma OS só; frase da Uma a uma; recomendado; ou então) de uma linha."""
     assunto = linha["assunto"]
+    if assunto == inspecoes.ABRIR_OS and linha.get("segue"):      # o vencimento e o dia já estão na decisão dela
+        return None, "Inspeção legal (NRs). Ainda não tem OS aberta", "", ""
     if assunto in DAS_INSPECOES:
         return DAS_INSPECOES[assunto](semana, linha)
     recomendado, ou_entao = ASSUNTOS[assunto].item
@@ -458,7 +546,15 @@ def textos_do_item(semana, linha):
     texto = escrever[assunto](semana, linha) if assunto in escrever else linha["detalhe"]
     if assunto == ABRIR_PREVENTIVA and sem_historico(semana) and "Sem data" in texto:
         recomendado = "Conferir antes se já foi feita"
-    return None, f.maiuscula(com_nomes(semana, texto)), recomendado, ou_entao
+    texto = f.maiuscula(com_nomes(semana, texto))
+    if linha.get("parada"):
+        texto += f". {MAQUINA_PARADA}"
+    if linha.get("legal") and "(NRs)" not in texto:       # aqui ela não é a preventiva comum que pode esperar
+        vence = semana.vencimento_legal(linha["id_plano"])
+        texto += ". Inspeção legal (NRs)" + ("" if pd.isna(vence) else f", venc{'eu' if vence < semana.hoje else 'e'} em {f.data_curta(vence, semana.inicio)}")
+        if ou_entao == DEIXAR[0] and nao_pode_esperar(semana, vence):
+            ou_entao = ANTES_DO_VENCIMENTO
+    return None, texto, recomendado, ou_entao
 
 
 def com_nomes(semana, texto):
@@ -476,7 +572,7 @@ def situacao_sem_peca(semana, linha):
         achado = re.search(r"aberta em (\d\d/\d\d)", linha["detalhe"])
         aberto = f"Aberto em {achado[1]}" if achado else "Aberto sem data"
     legal = re.search(r"inspeção legal \(NRs\) do plano \S+, [^,:]+", linha["detalhe"])
-    return (aberto + ", esperando peça" + (". Máquina parada" if "equipamento parado" in linha["detalhe"] else "")
+    return (aberto + ", esperando peça" + (f". {MAQUINA_PARADA}" if "equipamento parado" in linha["detalhe"] else "")
             + (f". {f.maiuscula(legal[0])}" if legal else ""))
 
 
@@ -564,8 +660,46 @@ def situacao_de_fora(semana, linha):
 
 
 def textos_da_decisao(semana, assunto, itens):
-    """(o que está acontecendo, recomendado, ou então) de uma decisão sobre OS."""
+    """(o que está acontecendo, recomendado, ou então) de uma decisão sobre OS.
+
+    Só conta quem se decide nela; as inspeções legais (NRs) com decisão própria são lembradas no fim da frase.
+    """
     tabela = semana.decisoes[semana.decisoes["assunto"] == assunto]
+    seguem, tabela = int((tabela["segue"] != "").sum()), tabela[tabela["segue"] == ""]
+    frase, recomendado, ou_entao = textos_dos_que_decidem(semana, assunto, tabela, que_decidem(itens))
+    if assunto not in DAS_INSPECOES:
+        frase += lembrar_das_legais(semana, tabela[tabela["legal"]], ou_entao == DEIXAR[1])
+        if seguem:
+            frase += (" Outra inspeção legal (NRs) já se decide acima." if seguem == 1
+                      else f" Outras {seguem} inspeções legais (NRs) já se decidem acima.")
+    return frase, recomendado, ou_entao
+
+
+def lembrar_das_legais(semana, tabela, pode_deixar):
+    """' 1 é inspeção legal (NRs) e vence em 22/12.', quando há uma entre os serviços comuns. pode_deixar: a outra saída é adiar?"""
+    if tabela.empty:
+        return ""
+    n, vencimentos = len(tabela), tabela["id_plano"].map(semana.legais_por_plano)
+    frase = f" {n} {'é inspeção legal' if n == 1 else 'são inspeções legais'} (NRs)"
+    if vencimentos.notna().any():
+        primeira = vencimentos.min()
+        frase += f"{' e vence' if n == 1 else '; a primeira vence'} em {f.data_curta(primeira, semana.inicio)}"
+        if pode_deixar and nao_pode_esperar(semana, primeira):
+            frase += ": não adiar"
+    return frase + "."
+
+
+def aviso_das_paradas(tabela, assunto):
+    """' 1 com a máquina parada.': prioridade baixa não quer dizer que pode esperar. Sem nenhuma, nenhum é urgente."""
+    paradas = int(tabela["parada"].sum())
+    if paradas:
+        return f" {MAQUINA_PARADA}." if len(tabela) == 1 else f" {MAQUINA_PARADA} em {paradas} deles."
+    if assunto != PROXIMA_SEMANA:
+        return ""
+    return " Não é urgente." if len(tabela) == 1 else " Nenhum é urgente."
+
+
+def textos_dos_que_decidem(semana, assunto, tabela, itens):
     linhas = tabela.to_dict("records")
     if assunto in DAS_INSPECOES:
         if len(linhas) == 1:
@@ -579,7 +713,9 @@ def textos_da_decisao(semana, assunto, itens):
     exemplo = f"{itens[0]['servico'][:1].lower()}{itens[0]['servico'][1:]}, " + f.com_artigo(
         f.no_meio_da_frase(itens[0]["maquina"]), "n")
     frase = textos.um.format(exemplo=exemplo) if n == 1 else textos.varios.format(n=n)
-    recomendado, ou_entao = textos.na_decidir or textos.item
+    if assunto in DE_FORA:
+        frase += aviso_das_paradas(tabela, assunto)
+    recomendado, ou_entao = textos.na_decidir if textos.na_decidir and n > 1 else textos.item
     if assunto in SEGUEM_A_SITUACAO and assunto != PROXIMA_SEMANA:
         recomendado = resumir_acoes([item["recomendado"] for item in itens])
     return frase, recomendado, DEIXAR[1] if ou_entao == DEIXAR[0] else ou_entao

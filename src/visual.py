@@ -15,6 +15,7 @@ Aqui não há conta nem regra de manutenção: só como mostrar. O que cada aba 
 
 import math
 import re
+import unicodedata
 import zipfile
 from collections import namedtuple
 from copy import copy
@@ -278,13 +279,15 @@ def frase(ws, linha, texto, ultima, altura=20, **letra):
 
 
 def cabecalho(ws, linha, titulos, altura=22):
-    tema = tema_de(ws)
+    """altura: a mínima; um título comprido para a coluna ocupa mais linhas."""
+    tema, linhas = tema_de(ws), 1
     for coluna, titulo in enumerate(titulos, start=PRIMEIRA):
         celula = escrever(ws, linha, coluna, titulo, bold=True, color=tema.forte)
         celula.fill = PatternFill("solid", fgColor=tema.claro)
         celula.alignment = MEIO_QUEBRANDO
         celula.border = Border(bottom=Side(style="medium", color=tema.forte))
-    ws.row_dimensions[linha].height = altura
+        linhas = max(linhas, linhas_do_texto(titulo, ws.column_dimensions[get_column_letter(coluna)].width, True))
+    ws.row_dimensions[linha].height = max(altura, 15 * linhas + 4)
 
 
 def registro(ws, linha, valores, fortes=(), cinzas=(), altura=21, folga=6):
@@ -354,17 +357,42 @@ def barras_na_celula(ws, coluna, primeira, ultima):
             start_type="num", start_value=0, end_type="max", color=tema_de(ws).barra))
 
 
+# Largura de cada letra da Calibri 11, em pixels (a coluna tem 7 pixels para cada unidade de largura). As outras: 7,5
+PIXELS = {letra: pixels for letras, pixels in [(" 'iljI.,:;", 3.8), ("()-ftrJ", 5), ('sczL/"', 6.2), ("xvykgFSZ|", 6.9),
+                                               ("CBRVAD", 8.7), ("HGUNOQ", 9.7), ("mw%", 11.7), ("MW", 13)] for letra in letras}
+MARGEM_DA_COLUNA = 5          # pixels que o Excel deixa vazios dos dois lados do texto
+FOLGA_DA_LETRA = 1.05         # o Excel desenha a letra um pouco maior do que a medida; o negrito, mais ainda
+
+
+def largura_do_texto(texto, forte=False):
+    """Largura aproximada, em pixels, com folga: é melhor sobrar uma linha do que cortar o texto."""
+    sem_acento = (unicodedata.normalize("NFD", letra)[0] for letra in texto)
+    return sum(PIXELS.get(letra, 7.5) for letra in sem_acento) * FOLGA_DA_LETRA * (1.03 if forte else 1)
+
+
 def linhas_do_texto(texto, largura, forte=False):
-    """Quantas linhas o texto ocupa na coluna. Conta aproximada: a largura é medida em algarismos, a letra minúscula
-    ocupa menos e a maiúscula, mais."""
-    texto = str(texto)
-    espaco = len(texto) * 0.9 + sum(letra.isupper() for letra in texto) * 0.3
-    return max(1, math.ceil(espaco * (1.07 if forte else 1) / max(largura - 1, 1)))
+    """Quantas linhas o texto ocupa na coluna, quebrando entre as palavras, como o Excel."""
+    disponivel = max(largura * 7 - MARGEM_DA_COLUNA, 7)
+    linhas = 0
+    for paragrafo in str(texto).split("\n"):
+        linhas, usado = linhas + 1, 0
+        for palavra in paragrafo.split(" "):
+            tamanho = largura_do_texto(palavra, forte)
+            if usado and usado + tamanho > disponivel:
+                linhas, usado = linhas + 1, 0
+            if tamanho > disponivel:          # palavra maior que a coluna: o Excel a corta em pedaços
+                linhas += math.ceil(tamanho / disponivel) - 1
+                tamanho %= disponivel
+            usado += tamanho + largura_do_texto(" ", forte)
+    return linhas
 
 
-def altura_do_texto(texto, largura):
+RECUO = 1.5                   # o recuo de um nível (indent=1) das tabelas e das faixas, em unidades de largura
+
+
+def altura_do_texto(texto, largura, forte=False):
     """Altura da linha para o texto caber na largura da coluna sem ser cortado."""
-    return ALTURA_LINHA * linhas_do_texto(texto, largura)
+    return ALTURA_LINHA * linhas_do_texto(texto, largura - RECUO, forte)
 
 
 def largura_de(ws, primeira, ultima):
@@ -376,7 +404,7 @@ def juntar_e_quebrar(ws, linha, primeira, ultima):
     celula = ws.cell(row=linha, column=primeira)
     ws.merge_cells(start_row=linha, end_row=linha, start_column=primeira, end_column=ultima)
     celula.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True, indent=1)
-    altura = altura_do_texto(celula.value, largura_de(ws, primeira, ultima))
+    altura = altura_do_texto(celula.value, largura_de(ws, primeira, ultima), bool(celula.font.bold))
     ws.row_dimensions[linha].height = max(altura, ws.row_dimensions[linha].height or 0)
 
 
