@@ -163,11 +163,13 @@ def padronizar_especialidade(coluna):
     return coluna.map(lambda v: v if pd.isna(v) else grafias.get(normalizar_texto(v), str(v).strip().lower()))
 
 
-def ler_csv(caminho, colunas_data=None, obrigatorias=None, renomear=None):
+def ler_csv(caminho, colunas_data=None, obrigatorias=None, renomear=None, se_vazio=None):
     """Lê um CSV (UTF-8 ou ANSI), confere as colunas e converte as datas informadas.
 
     renomear: {nome da coluna no sistema da empresa: nome no projeto} (COLUNAS_DA_EMPRESA).
+    se_vazio: o que fazer se o arquivo estiver vazio (padrão: exportar de novo do sistema).
     """
+    arquivo = str(caminho).replace("\\", "/").split("/")[-1]
     renomear = renomear or {}
     # As datas são lidas como texto, com o nome do projeto ou o da empresa
     como_texto = {coluna: str for coluna in colunas_data or []}
@@ -178,11 +180,14 @@ def ler_csv(caminho, colunas_data=None, obrigatorias=None, renomear=None):
                                  **FORMATO_LEITURA)
             break
         except FileNotFoundError:
-            raise ErroDeDados(f"não achei o arquivo {caminho}.")
+            parar(f"não achei o arquivo {caminho}.",
+                  [f"exporte do sistema em CSV, salve nessa pasta com o nome exato {arquivo} e rode de novo"])
+        except pd.errors.EmptyDataError:   # 0 bytes ou só linhas em branco
+            parar(f"{arquivo}: o arquivo está vazio, sem nem o cabeçalho.",
+                  [se_vazio or f"exporte de novo do sistema em CSV, salve em {caminho} e rode de novo"])
         except UnicodeDecodeError:
             if codificacao == CODIFICACOES[-1]:
                 raise ErroDeDados(f"{caminho}: salve o arquivo como CSV em UTF-8 ou ANSI.")
-    arquivo = str(caminho).replace("\\", "/").split("/")[-1]
     tabela = tabela.rename(columns=renomear)
     repetidas = list(tabela.columns[tabela.columns.duplicated()])
     if repetidas:
@@ -213,6 +218,8 @@ def chave_do_plano(codigo):
 
 def validar_cadastro(equipamentos):
     """Padroniza a TAG e a criticidade ('a' -> 'A'). Para se houver valor desconhecido ou TAG vazia ou repetida."""
+    if equipamentos.empty:
+        parar("equipamentos.csv: o arquivo não tem nenhum equipamento.", ["confira a exportação"])
     equipamentos = equipamentos.copy()
     equipamentos["tag"] = padronizar_tag(equipamentos["tag"])
     equipamentos["criticidade"] = equipamentos["criticidade"].str.strip().str.upper()

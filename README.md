@@ -248,13 +248,21 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\python src\gerar_dados.py                    # gera os dados (só na primeira vez)
 .venv\Scripts\python main.py --foto 2026-12-14             # limpa, calcula e gera os relatórios
-.venv\Scripts\python main.py --programar 2026-12-28         # escolhe outra semana para programar
-.venv\Scripts\python main.py --programar atual              # a semana de hoje, em qualquer dia
-.venv\Scripts\python main.py --mesmo-assim                 # segue com dados suspeitos, depois de você conferir
+.venv\Scripts\python main.py --foto 2026-12-14 --programar 2026-12-28   # escolhe outra semana para programar
 .venv\Scripts\python -m pytest                             # roda os testes
 .venv\Scripts\python -m src.preditiva                      # Fase 5 (opcional): estudo na base AI4I 2020
 .venv\Scripts\python -m src.conferencia                    # confere os resultados com o gabarito do gerador
 .venv\Scripts\python -m src.graficos_readme --foto 2026-12-14   # refaz os gráficos deste README
+```
+
+Nos dados de exemplo, use sempre `--foto 2026-12-14`: eles foram "exportados" nesse dia, e sem ela o programa para com "Exportação velha?".
+
+Com a exportação do seu sistema, feita na hora, a data é a de hoje e a `--foto` não é necessária:
+
+```powershell
+.venv\Scripts\python main.py                              # relatório e programação
+.venv\Scripts\python main.py --programar atual            # programa a semana de hoje, em qualquer dia
+.venv\Scripts\python main.py --mesmo-assim                # segue com dados suspeitos, depois de você conferir
 ```
 
 **A data da foto.** `--foto` é a data em que os dados foram exportados do sistema. O relatório mostra a última semana completa (segunda a domingo) antes dela, e a programação é da semana que começa na segunda dessa data, se a exportação foi na segunda; de terça a domingo, é a da semana seguinte, e as OS prometidas que ainda não venceram ficam de fora. OS prometida para depois da semana programada também fica fora, com a data mantida, e o terminal diz quantas são. `--programar` escolhe outra semana, e `--programar atual` usa a semana da foto em qualquer dia. Sem `--foto`, vale a data de hoje: é o uso real, com a exportação feita na hora. Os dados de exemplo foram "exportados" na segunda 14/12/2026; se a exportação parecer antiga (nenhuma OS aberta nos 7 dias antes dela), o programa para.
@@ -265,11 +273,15 @@ O programador começa por `saidas/programacao_AAAA-SS.xlsx` (aba "Para decidir")
 
 ### Agendar a execução semanal (Agendador de Tarefas do Windows)
 
-Pelo PowerShell, trocando `C:\caminho\mini-pcm` pela pasta do projeto:
+A tarefa usa a data do dia em que roda, então só serve com uma exportação nova em `dados/brutos/` antes de cada execução. Com os dados de exemplo ela para com "Exportação velha?".
+
+Pelo Windows PowerShell (o azul, que já vem no Windows), trocando `C:\caminho\mini-pcm` pela pasta do projeto:
 
 ```powershell
-schtasks /Create /SC WEEKLY /D MON /ST 07:00 /TN "Mini-PCM relatorio semanal" /TR "\"C:\caminho\mini-pcm\.venv\Scripts\python.exe\" \"C:\caminho\mini-pcm\main.py\" --programar atual"
+schtasks /Create /SC WEEKLY /D MON /ST 07:00 /TN "Mini-PCM relatorio semanal" /TR '\"C:\caminho\mini-pcm\.venv\Scripts\python.exe\" \"C:\caminho\mini-pcm\main.py\" --programar atual'
 ```
+
+Copie com as aspas como estão: as simples por fora e `\"` em cada caminho. Elas são necessárias mesmo que a pasta não tenha espaço no nome.
 
 Isso roda o relatório toda segunda-feira às 7h, com a foto na própria segunda. Os caminhos do projeto são resolvidos a partir do `main.py`, então não é preciso definir a pasta de trabalho.
 

@@ -42,7 +42,8 @@ def ler(pasta):
     caminho = pasta / ARQUIVO
     if not caminho.exists():
         return None
-    escala = ler_csv(caminho, ["data"], COLUNAS, cfg.COLUNAS_DA_EMPRESA.get("escala"))
+    escala = ler_csv(caminho, ["data"], COLUNAS, cfg.COLUNAS_DA_EMPRESA.get("escala"),
+                     se_vazio="preencha a escala, ou tire o arquivo da pasta para usar a jornada de configuracao.py")
     escala["horas"] = converter_numeros(escala["horas"], ARQUIVO)
     if "turno" not in escala.columns:
         escala["turno"] = None

@@ -51,6 +51,8 @@ def conferir_tecnicos(tecnicos):
 
 
 def conferir_plano(plano):
+    if plano.empty:
+        parar("plano_preventiva.csv: o arquivo não tem nenhum plano.", ["confira a exportação"])
     problemas = problemas_de_codigo(plano, "id_plano")
     # 'PP-1' e 'pp1' seriam o mesmo plano para as OS
     chaves = plano["id_plano"].map(chave_do_plano)
@@ -185,7 +187,11 @@ def ler_numeros_anteriores(caminho):
     """Números de OS da última execução (o arquivo tratado). Lista vazia na primeira vez."""
     if not caminho.exists():
         return []
-    return pd.read_csv(caminho, sep=";", encoding="utf-8-sig", usecols=["numero_os"], dtype=str)["numero_os"].dropna()
+    try:
+        return pd.read_csv(caminho, sep=";", encoding="utf-8-sig", usecols=["numero_os"], dtype=str)["numero_os"].dropna()
+    except pd.errors.EmptyDataError:
+        parar(f"{caminho.name}: o arquivo está vazio. Ele é da última execução, e não da exportação.",
+              [f"apague {caminho} e rode de novo: só a comparação com a última execução deixa de ser feita desta vez"])
 
 
 def conferir_suspeitas(tratada, exportacao, numeros_anteriores, liberar=False):

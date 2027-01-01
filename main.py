@@ -11,7 +11,7 @@ Entrega ao programador:
 Como rodar, na pasta do projeto:
     python main.py                     # foto = segunda-feira desta semana (uso real, agendado)
     python main.py --foto 2026-12-14   # foto numa data escolhida (os dados sintéticos do repositório)
-    python main.py --programar 2026-12-28   # escolhe a semana a programar
+    python main.py --foto 2026-12-14 --programar 2026-12-28   # escolhe a semana a programar
     python main.py --programar atual        # a semana de hoje, em qualquer dia (tarefa agendada)
     python main.py --mesmo-assim            # segue com dados suspeitos, depois de você conferir
 
