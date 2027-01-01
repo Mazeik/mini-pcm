@@ -3,9 +3,9 @@ Mini-PCM: a rotina semanal do programador de PCM em um comando.
 
 Fluxo: ler -> limpar -> indicadores -> preventivas -> programação -> Excel.
 Entrega ao programador:
-  - saidas/programacao_AAAA-SS.xlsx: a semana montada e a aba "Para decidir";
-  - saidas/relatorio_pcm_AAAA-SS.xlsx: indicadores, backlog, preventivas e qualidade dos dados;
-  - saidas/historico_AAAA-SS.xlsx: ficha, linha do tempo, causas e custo de cada equipamento;
+  - saidas/programacao_AAAA-SS.xlsx: a semana montada e a aba "Decidir";
+  - saidas/relatorio_pcm_AAAA-SS.xlsx: como foi a semana, onde agir primeiro, preventivas e dados a corrigir;
+  - saidas/historico_AAAA-SS.xlsx: o que mais parou, por que e quanto custou, para planejar o mês;
   - saidas/preventivas_para_abrir_AAAA-SS.csv: OS de preventiva para abrir no sistema.
 
 Como rodar, na pasta do projeto:
@@ -31,9 +31,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from src import calendario, classificador, escala, historico, indicadores, inspecoes, limpeza, pecas, preventivas, programacao, relatorio, ressalvas, travas
+from src import calendario, classificador, decisoes as decisoes_da_semana, escala, historico, indicadores, inspecoes, limpeza, pecas, preventivas, programacao, relatorio, ressalvas, travas
 from src.arquivos import entregar, proteger_formulas, registrar_execucao, registrar_inicio
-from src.configuracao import JORNADA_DIA, MOSTRAR_NOMES
+from src.configuracao import JORNADA_DIA, MOSTRAR_NOMES, SEMANAS_COMPARADAS
 
 RAIZ = Path(__file__).resolve().parent
 BRUTOS = RAIZ / "dados" / "brutos"
@@ -105,8 +105,8 @@ def main(argumentos=None):
     inicio_semana = fim_semana - indicadores.UMA_SEMANA
     rotulo = indicadores.rotulo_semana(inicio_semana)
 
-    serie = indicadores.serie_semanal(tratada, equipamentos, capacidade, fim_semana, semanas=12)
-    periodo_12 = indicadores.indicadores_do_periodo(tratada, equipamentos, capacidade, fim_semana, semanas=12)
+    serie = indicadores.serie_semanal(tratada, equipamentos, capacidade, fim_semana, semanas=SEMANAS_COMPARADAS)
+    periodo_12 = indicadores.indicadores_do_periodo(tratada, equipamentos, capacidade, fim_semana, semanas=SEMANAS_COMPARADAS)
 
     # Falhas que os indicadores não contam por inteiro (sem duração ou com TAG fora do cadastro)
     falhas_ressalva = {
@@ -217,9 +217,9 @@ def main(argumentos=None):
                                         ordenadas=[abrir_legais, sem_peca])
     sem_executantes = int(candidatas["sem_executantes"].sum())
     outros = pd.DataFrame([
-        {"assunto": relatorio.FALHA_REPETIDA, "quantidade": repetidas,
-         "onde_ver": "relatório da semana, aba O que mais quebra"},
-        {"assunto": relatorio.CORRIGIR_DADOS, "quantidade": len(problemas_semana),
+        {"assunto": decisoes_da_semana.FALHA_REPETIDA, "quantidade": repetidas,
+         "onde_ver": "relatório da semana, aba Onde agir primeiro"},
+        {"assunto": decisoes_da_semana.CORRIGIR_DADOS, "quantidade": len(problemas_semana),
          "onde_ver": "relatório da semana, aba Corrigir dados"},
     ])
     if sem_executantes:
@@ -233,7 +233,7 @@ def main(argumentos=None):
         da_exportacao.append({"assunto": "Marcar inspeções legais (NRs) nos planos", "quantidade": sem_marcacao,
                               "onde_ver": aviso_legais})
     if exportacao_curta:
-        da_exportacao.append({"assunto": relatorio.SEM_HISTORICO, "quantidade": exportacao_curta["sem_execucao"],
+        da_exportacao.append({"assunto": decisoes_da_semana.SEM_HISTORICO, "quantidade": exportacao_curta["sem_execucao"],
                               "onde_ver": "relatório da semana, aba Preventivas: a exportação tem só "
                                           f"{exportacao_curta['dias']} dias"})
     sem_hora = int(tratada["falha_sem_hora"].sum())
@@ -268,39 +268,37 @@ def main(argumentos=None):
         outros = pd.concat([pd.DataFrame(da_exportacao), outros], ignore_index=True)
     comparacao_prog = programacao.comparar_versoes(candidatas, resultados)
 
+    # As decisões da semana, com o recomendado e a outra saída. A Programação e o Relatório usam as mesmas
+    agenda = decisoes_da_semana.Semana(
+        decisoes, outros, candidatas, por_dia, capacidade_tec, programacao.grades_da_semana(capacidade_tec, jornada), tratada,
+        plano, equipamentos, prev_lista, legais, mais_quebra, inicio_programada, exportacao)
+    decididas = decisoes_da_semana.montar(agenda)
+
     def gravar_programacao(caminho):
-        relatorio.gerar_programacao(caminho, inicio_programada, VERSAO_RECOMENDADA, decisoes,
-                                    outros, resumos[VERSAO_RECOMENDADA], detalhe, por_dia,
-                                    comparacao_prog, resumos, falta_de_peca=resumo_pecas, ultimo_dia=6 if com_domingo else 5,
-                                    com_escala=escala_semana is not None)
+        relatorio.gerar_programacao(caminho, agenda, decididas, comparacao_prog, resumos, VERSAO_RECOMENDADA,
+                                    ultimo_dia=6 if com_domingo else 5, com_escala=escala_semana is not None)
 
     # 6. Relatório da semana
     def gravar_relatorio(caminho):
         relatorio.gerar_relatorio(
             caminho,
-            semana={"rotulo": rotulo, "inicio": inicio_semana, "fim": fim_semana,
-                    "programada": inicio_programada, "exportacao": pd.Timestamp(exportacao),
-                    "ressalvas": falhas_ressalva, "avisos_dados": avisos_dados,
-                    "observacoes": observacoes, "falta_de_peca": resumo_pecas,
-                    "aviso_preventivas": exportacao_curta["texto"] if exportacao_curta else ""},
+            semana={"inicio": inicio_semana, "fim": fim_semana, "ressalvas": falhas_ressalva, "avisos_dados": avisos_dados,
+                    "observacoes": observacoes, "historico_desde": preventivas.inicio_da_exportacao(tratada),
+                    "aviso_preventivas": exportacao_curta["texto"] if exportacao_curta else "",
+                    "arquivo_para_abrir": f"preventivas_para_abrir_{rotulo_proxima}.csv"},
+            agenda=agenda,
+            decididas=decididas,
             serie=serie,
             periodo_12=periodo_12,
             backlog_resumo=backlog_resumo,
             backlog_lista=backlog_lista,
-            preventivas_horas=prev_horas,
-            preventivas_lista=prev_lista,
             problemas=problemas,
             problemas_semana=problemas_semana,
-            log=log,
-            diagnostico=diagnostico,
-            totais=totais,
-            inspecoes_legais=(legais_resumo, legais, aviso_legais),
-            mais_quebra=(mais_quebra, sem_componente, classificador.JANELA_REPETICAO_DIAS,
-                         classificador.MINIMO_REPETICOES),
+            sem_componente=sem_componente,
         )
 
     def gravar_historico(caminho):
-        relatorio.gerar_historico(caminho, dados_historico, len(removidas))
+        relatorio.gerar_historico(caminho, dados_historico)
 
     # 7. Gravar tudo de uma vez: se um arquivo falhar, nenhum é trocado
     def gravar_csv(tabela):
@@ -310,13 +308,14 @@ def main(argumentos=None):
                  SAIDAS / f"programacao_{rotulo_proxima}.xlsx",
                  SAIDAS / f"relatorio_pcm_{rotulo}.xlsx",
                  SAIDAS / f"historico_{rotulo}.xlsx"]
-    caminho_prev, caminho_prog, caminho_rel, caminho_hist, _, _ = entregar([
+    caminho_prev, caminho_prog, caminho_rel, caminho_hist, *_ = entregar([
         (gravar_csv(prev_abrir), da_semana[0]),
         (gravar_programacao, da_semana[1]),
         (gravar_relatorio, da_semana[2]),
         (gravar_historico, da_semana[3]),
         (gravar_csv(tratada), TRATADOS / "ordens_servico_tratadas.csv"),
         (gravar_csv(log), TRATADOS / "log_limpeza.csv"),
+        (gravar_csv(diagnostico), TRATADOS / "diagnostico_entrada.csv"),     # vazios de cada coluna da exportação
     ], guardar=da_semana)
 
     # 8. Resumo para o programador
@@ -325,12 +324,13 @@ def main(argumentos=None):
     print(f"Programação pronta ({VERSAO_RECOMENDADA}): {len(programadas)} OS, "
           f"{programadas['horas_estimadas'].sum():.1f} h, sem violar restrições.")
     total = len(decisoes) + repetidas + len(problemas_semana)
-    print(f"Itens para decidir: {total} ({len(decisoes)} com lista na aba 'Para decidir' de {caminho_prog.name}, "
+    print(f"Itens para decidir: {total} ({len(decisoes)} na aba 'Uma a uma' de {caminho_prog.name}, "
           f"{repetidas} falhas repetidas e {len(problemas_semana)} problemas de dados).")
     for assunto, quantidade in decisoes["assunto"].value_counts(sort=False).items():
         print(f"  - {assunto}: {quantidade}")
-    print(f"  - Analisar falha repetida: {repetidas} (aba 'O que mais quebra' do relatório)")
-    print(f"  - Corrigir dados no sistema de origem: {len(problemas_semana)} (aba 'Corrigir dados')")
+    print(f"  - Analisar falha repetida: {repetidas} (aba 'Onde agir primeiro' do relatório)")
+    print(f"  - Corrigir dados no sistema de origem: {len(problemas_semana)} (aba 'Corrigir dados' do relatório)")
+    print(f"Comece pela aba 'Decidir': {len(decididas['decisoes'])} decisões, cada uma com um recomendado.")
     if sem_executantes:
         print(f"AVISO: {sem_executantes} OS sem o número de executantes: contadas como de 1 técnico.")
     a_conferir = (prev_lista["observacao"].str.startswith(preventivas.SEM_DATA_FIM)
@@ -355,8 +355,10 @@ def main(argumentos=None):
                                                      for linha in contagem.itertuples())
               + " (aba 'Inspeções legais (NRs)' do relatório).")
     if resumo_pecas:
-        print(f"Falta de peça: {resumo_pecas} (aba 'Para decidir').")
+        print(f"Falta de peça: {resumo_pecas} (aba 'Decidir').")
     print(f"Preventivas para abrir: {len(prev_abrir)} ({caminho_prev.name}).")
+    print("Horas de preventiva na semana: " + "; ".join(
+        f"{linha.especialidade} {linha.horas_necessarias:.1f} h ({linha.ocupacao:.0%} da equipe)" for linha in prev_horas.itertuples()) + ".")
     print(f"Indicadores da semana {rotulo}: {caminho_rel.name}.")
     custo_total = dados_historico["custo_status"].iloc[-1]
     print(f"Histórico de manutenções: {caminho_hist.name} ({custo_total['total_os']} OS, custo de material de "

@@ -631,7 +631,7 @@ def detalhar(linhas, coluna):
     if coluna in ("tag_corrigida", "tag_desconhecida"):
         return "digitada como '" + linhas["tag_original"] + "'"
     if coluna == "datas_invertidas":
-        return "início e fim estavam trocados (corrigido)"
+        return "início e fim estavam trocados (acertado só neste relatório; falta corrigir no sistema)"
     if coluna == "horas_absurdas":
         return (linhas["horas_reais"].map("{:g}".format) + " h reais x "
                 + linhas["horas_estimadas"].map("{:g}".format) + " h estimadas")

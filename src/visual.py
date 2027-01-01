@@ -1,37 +1,51 @@
 """
-O visual das três planilhas: cores, letras, tabelas, faixas de aviso e gráficos.
+O visual das três planilhas: cores, letras, tabelas, avisos, escolhas e links.
 
 As regras, para qualquer aba nova:
-  - poucas colunas à vista; as outras ficam recolhidas na mesma aba (botão + do Excel);
-  - número à direita, texto à esquerda, e o cabeçalho alinhado com a coluna;
-  - aviso numa faixa logo abaixo do título, e só quando há o que avisar;
+  - cada planilha tem a sua cor (o tema): azul na Programação, verde no Relatório, roxo no Histórico;
+  - aba do dia a dia: o que está acontecendo, o recomendado, a outra saída e a escolha, lado a lado e sem rolar a tela;
+  - o que não é urgente fica recolhido na mesma aba (botão + do Excel), e a aba de consulta tem a orelha cinza;
   - semana escrita como data, nunca como "2026-39".
+
+Fórmula do Excel, só na escolha do técnico e nos contadores, e sempre por formula(): ela guarda também o resultado,
+para a planilha abrir pronta no Modo Protegido. O resto é valor. Sem macro.
 
 Aqui não há conta nem regra de manutenção: só como mostrar. O que cada aba mostra está em relatorio.py.
 """
 
 import math
 import re
+import zipfile
 from collections import namedtuple
 from copy import copy
+from pathlib import Path
+from xml.sax.saxutils import escape
 
 import pandas as pd
+from openpyxl import Workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
-from openpyxl.chart import BarChart, LineChart, Reference
-from openpyxl.chart.label import DataLabelList
-from openpyxl.chart.shapes import GraphicalProperties
-from openpyxl.chart.text import RichText
-from openpyxl.drawing.line import LineProperties
-from openpyxl.drawing.text import CharacterProperties, Paragraph, ParagraphProperties
+from openpyxl.formatting.rule import DataBarRule, FormulaRule
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.datavalidation import DataValidation
+from openpyxl.worksheet.hyperlink import Hyperlink
+from openpyxl.worksheet.properties import PageSetupProperties
 
 LETRA = "Calibri"
-AZUL, PRETO, CINZA, CINZA_REPETIDO, VERMELHO = "1F4E79", "262626", "737373", "7F7F7F", "B3261E"
+PRETO, CINZA, CINZA_REPETIDO, VERMELHO = "262626", "737373", "7F7F7F", "9C1C1C"
+CINZA_ESCURO = "404040"
+
+# Cada planilha tem um nome e uma cor, para ninguém confundir as três. forte: faixa do título e letras; claro: o fundo
+# do cabeçalho; barra: as barras dentro das células
+Tema = namedtuple("Tema", "nome forte claro barra")
+PROGRAMACAO = Tema("PROGRAMAÇÃO", "1F4E79", "DDE8F3", "8DB9E2")
+RELATORIO = Tema("RELATÓRIO", "2E6B4F", "DFEFE6", "A9D3BD")
+HISTORICO = Tema("HISTÓRICO", "5B3A82", "E9E1F3", "C9B6E4")
+
 FUNDO_GRAVE = PatternFill("solid", fgColor="FBE9E7")
 FUNDO_AVISO = PatternFill("solid", fgColor="FFF6DD")
 LINHA_FINA = Border(bottom=Side(style="hair", color="D9D9D9"))
-LINHA_CABECALHO = Border(bottom=Side(style="medium", color=AZUL))
+LINHA_SIMPLES = Border(bottom=Side(style="hair", color="C9C9C9"))
 LINHA_GRUPO = Border(top=Side(style="thin", color="A6A6A6"), bottom=Side(style="hair", color="D9D9D9"))
 
 # Formatos de número. O terceiro trecho é o do zero: um traço pesa menos que "0,0"
@@ -49,6 +63,10 @@ DIA_E_ANO = "[$-416]ddd dd/mm/yyyy"
 UMA_CASA_ESQUERDA = "#,##0.0;-#,##0.0"
 PCT_ESQUERDA = "0.0%;-0.0%"
 A_DIREITA = {HORAS, INTEIRO, UMA_CASA, PCT, CENTAVOS}
+
+MEIO = Alignment(vertical="center")
+MEIO_QUEBRANDO = Alignment(vertical="center", wrap_text=True)
+ESQUERDA_QUEBRANDO = Alignment(horizontal="left", vertical="center", wrap_text=True)
 
 ALTURA_LINHA = 18
 PRIMEIRA = 2                  # as tabelas começam na coluna B; a A é só margem
@@ -128,11 +146,77 @@ def valor_para_celula(valor):
 
 
 # ---------------------------------------------------------------------------
+# A planilha: tema, fórmulas e gravação
+# ---------------------------------------------------------------------------
+
+def novo_livro(tema=PROGRAMACAO):
+    livro = Workbook()
+    livro.remove(livro.active)
+    livro.tema = tema
+    livro.resultados = {}        # {(aba, célula): resultado da fórmula}
+    return livro
+
+
+def tema_de(ws):
+    return ws.parent.tema
+
+
+def formula(ws, linha, coluna, texto, resultado, **letra):
+    """Escreve uma fórmula e guarda o resultado dela, já calculado aqui (ver gravar)."""
+    celula = escrever(ws, linha, coluna, None, **letra)
+    celula.value = texto
+    ws.parent.resultados[ws.title, celula.coordinate] = resultado
+    return celula
+
+
+def ordenar_abas(livro, nomes):
+    """A primeira é a que aparece ao abrir."""
+    livro._sheets = [livro[nome] for nome in nomes]
+    livro.active = 0
+    for ws in livro:
+        ws.sheet_view.tabSelected = ws.title == nomes[0]
+
+
+CELULA_COM_FORMULA = re.compile(r'<c r="([A-Z]+\d+)"((?: s="\d+")?)><f>(.*?)</f><v\s*(?:/>|></v>)</c>', re.DOTALL)
+
+
+def gravar(livro, caminho):
+    """Grava o Excel com o resultado de cada fórmula dentro dele.
+
+    O openpyxl grava a fórmula sem o resultado. O Excel calcula ao abrir, mas não no Modo Protegido (arquivo que veio
+    por e-mail ou da internet): a aba apareceria vazia. Por isso, o resultado é escrito no arquivo, que é um zip de XML.
+    """
+    livro.calculation.fullCalcOnLoad = True
+    livro.save(caminho)
+    if not livro.resultados:
+        return
+    partes = {f"xl/worksheets/sheet{numero}.xml": ws.title for numero, ws in enumerate(livro.worksheets, start=1)}
+    pronto = Path(f"{caminho}.pronto")
+    with zipfile.ZipFile(caminho) as origem, zipfile.ZipFile(pronto, "w", zipfile.ZIP_DEFLATED) as destino:
+        for parte in origem.infolist():
+            conteudo = origem.read(parte)
+            if parte.filename in partes:
+                conteudo = por_resultados(conteudo.decode("utf-8"), partes[parte.filename], livro.resultados).encode("utf-8")
+            destino.writestr(parte, conteudo)
+    pronto.replace(caminho)
+
+
+def por_resultados(xml, aba, resultados):
+    def completar(achado):
+        celula, estilo, texto = achado.groups()
+        valor = resultados.get((aba, celula))
+        if valor is None or isinstance(valor, str):
+            return f'<c r="{celula}"{estilo} t="str"><f>{texto}</f><v>{escape(valor_para_celula(valor or ""))}</v></c>'
+        return f'<c r="{celula}"{estilo}><f>{texto}</f><v>{valor}</v></c>'
+    return CELULA_COM_FORMULA.sub(completar, xml)
+
+
+# ---------------------------------------------------------------------------
 # Partes da aba
 # ---------------------------------------------------------------------------
 
 def escrever(ws, linha, coluna, valor, **letra):
-    """Escreve um valor. Texto que começa com '=' continua texto: o projeto não grava fórmulas."""
+    """Escreve um valor. Texto que começa com '=' continua texto: fórmula, só por formula()."""
     celula = ws.cell(row=linha, column=coluna, value=valor_para_celula(valor))
     if celula.data_type in ("f", "e"):
         celula.data_type = "s"
@@ -141,18 +225,36 @@ def escrever(ws, linha, coluna, valor, **letra):
     return celula
 
 
-def nova_aba(livro, nome, titulo, subtitulo="", consulta=False):
-    """Aba com título. consulta=True: orelha cinza, para as que não são do dia a dia."""
+def pintar(ws, linha, primeira, ultima, cor):
+    for coluna in range(primeira, ultima + 1):
+        ws.cell(row=linha, column=coluna).fill = PatternFill("solid", fgColor=cor) if isinstance(cor, str) else cor
+
+
+def nova_aba(livro, nome, titulo, subtitulo="", larguras=(), consulta=False):
+    """Aba com a faixa do título na cor da planilha. consulta=True: orelha cinza, para as que não são do dia a dia.
+
+    larguras: as das colunas, a partir da B. As abas de tabela (Coluna) usam definir_larguras no lugar.
+    """
     ws = livro.create_sheet(nome)
+    tema = tema_de(ws)
     ws.sheet_view.showGridLines = False
-    ws.sheet_properties.tabColor = "BFBFBF" if consulta else AZUL
+    ws.sheet_properties.tabColor = "BFBFBF" if consulta else tema.forte
     ws.sheet_properties.outlinePr.summaryRight = False    # o + fica antes do que está recolhido
     ws.sheet_properties.outlinePr.summaryBelow = False
     ws.column_dimensions["A"].width = 2
-    escrever(ws, 1, PRIMEIRA, titulo, size=16, bold=True, color=AZUL)
-    ws.row_dimensions[1].height = 28
-    if subtitulo:
+    for coluna, largura in enumerate(larguras, start=PRIMEIRA):
+        ws.column_dimensions[get_column_letter(coluna)].width = largura
+    pintar(ws, 1, 1, (len(larguras) or 7) + 1, tema.forte)
+    escrever(ws, 1, PRIMEIRA, f"{tema.nome}  |  {titulo}", size=16, bold=True, color="FFFFFF").alignment = MEIO
+    ws.row_dimensions[1].height = 32
+    if subtitulo and larguras:
+        frase(ws, 2, subtitulo, len(larguras) + 1, altura=27)
+    elif subtitulo:
         nota(ws, 2, subtitulo)
+    # Na impressão, a aba inteira cabe na largura de uma folha A4 deitada
+    ws.page_setup.orientation, ws.page_setup.paperSize = "landscape", 9
+    ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
+    ws.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)
     return ws
 
 
@@ -160,19 +262,114 @@ def nota(ws, linha, texto):
     escrever(ws, linha, PRIMEIRA, texto, color=CINZA)
 
 
+def rodape(ws, linha, texto):
+    escrever(ws, linha, PRIMEIRA, texto, size=10, italic=True, color=CINZA_REPETIDO).alignment = MEIO
+
+
 def secao(ws, linha, texto):
-    escrever(ws, linha, PRIMEIRA, texto, size=12, bold=True, color=AZUL)
-    ws.row_dimensions[linha].height = 22
+    escrever(ws, linha, PRIMEIRA, texto, size=13, bold=True, color=tema_de(ws).forte).alignment = MEIO
+    ws.row_dimensions[linha].height = 24
+
+
+def frase(ws, linha, texto, ultima, altura=20, **letra):
+    """Um texto que ocupa a largura da aba (da coluna B até a 'ultima') e quebra de linha se precisar."""
+    letra = {"size": 12, "color": CINZA_ESCURO, **letra}
+    celula = escrever(ws, linha, PRIMEIRA, texto, **letra)
+    ws.merge_cells(start_row=linha, end_row=linha, start_column=PRIMEIRA, end_column=ultima)
+    celula.alignment = MEIO_QUEBRANDO
+    linhas = linhas_do_texto(texto, largura_de(ws, PRIMEIRA, ultima) * 11 / letra["size"], letra.get("bold"))
+    ws.row_dimensions[linha].height = max(altura, linhas * letra["size"] * 1.45 + 4)
+    return celula
+
+
+def cabecalho(ws, linha, titulos, altura=22):
+    tema = tema_de(ws)
+    for coluna, titulo in enumerate(titulos, start=PRIMEIRA):
+        celula = escrever(ws, linha, coluna, titulo, bold=True, color=tema.forte)
+        celula.fill = PatternFill("solid", fgColor=tema.claro)
+        celula.alignment = MEIO_QUEBRANDO
+        celula.border = Border(bottom=Side(style="medium", color=tema.forte))
+    ws.row_dimensions[linha].height = altura
+
+
+def registro(ws, linha, valores, fortes=(), cinzas=(), altura=21, folga=6):
+    """Uma linha de texto, a partir da coluna B, com a altura que o texto pede.
+
+    fortes e cinzas: posições (0 = coluna B) em negrito e em cinza. altura: a mínima.
+    """
+    linhas = 1
+    for posicao, valor in enumerate(valores):
+        forte = posicao in fortes
+        celula = escrever(ws, linha, PRIMEIRA + posicao, valor, bold=forte, color=CINZA_REPETIDO if posicao in cinzas else PRETO)
+        celula.alignment, celula.border = ESQUERDA_QUEBRANDO, LINHA_SIMPLES
+        if isinstance(valor, str):
+            linhas = max(linhas, linhas_do_texto(valor, ws.column_dimensions[get_column_letter(PRIMEIRA + posicao)].width, forte))
+    ws.row_dimensions[linha].height = max(altura, 15 * linhas + folga)
+
+
+def centralizar(celula):
+    celula.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+
+
+def ir_para(celula, aba, destino="A1", **letra):
+    """Link para outra aba da mesma planilha."""
+    celula.hyperlink = Hyperlink(ref=celula.coordinate, location=f"'{aba}'!{destino}")
+    celula.font = Font(name=LETRA, **{"size": 11, "underline": "single", "color": tema_de(celula.parent).forte, **letra})
+
+
+ESCOLHER = "Escolher"
+LIMITE_DA_LISTA = 255      # o Excel não aceita uma lista escrita na própria célula com mais letras do que isso
+
+
+def escolha(ws, linha, coluna, opcoes, inicial=ESCOLHER):
+    """Célula com a lista de opções. Aceita outro texto; quando alguém escolhe, ela fica na cor da planilha."""
+    opcoes = [opcao.replace(",", ";").replace('"', "'") for opcao in opcoes]      # a vírgula separa as opções
+    if len(",".join([*opcoes, inicial])) > LIMITE_DA_LISTA:
+        opcoes = ["Recomendado", "Ou então"]
+    lista = '"' + ",".join([*opcoes, inicial]) + '"'
+    regra = next((regra for regra in ws.data_validations.dataValidation if regra.formula1 == lista), None)
+    if regra is None:
+        regra = DataValidation(type="list", formula1=lista, allow_blank=True, showErrorMessage=False)
+        ws.add_data_validation(regra)
+    cor = tema_de(ws).forte
+    celula = escrever(ws, linha, coluna, inicial, color=cor)
+    regra.add(celula)
+    lado = Side(style="thin", color=cor)
+    celula.border = Border(lado, lado, lado, lado)
+    centralizar(celula)
+    escolhida = f'AND({celula.coordinate}<>"{inicial}",{celula.coordinate}<>"")'
+    ws.conditional_formatting.add(celula.coordinate, FormulaRule(
+        formula=[escolhida], fill=PatternFill("solid", bgColor=cor), font=Font(color="FFFFFF", bold=True)))
+
+
+def contador(ws, linha, coluna, primeira, ultima):
+    """'Decididas: 0 de 9', que muda conforme as escolhas das linhas 'primeira' a 'ultima' da mesma coluna."""
+    letra, total = get_column_letter(coluna), ultima - primeira + 1
+    faixa = f"{letra}{primeira}:{letra}{ultima}"
+    centralizar(formula(ws, linha, coluna,
+                        f'="Decididas: "&SUMPRODUCT((LEN({faixa})>0)*({faixa}<>"{ESCOLHER}"))&" de {total}"',
+                        f"Decididas: 0 de {total}", size=12, bold=True, color=tema_de(ws).forte))
+
+
+def barras_na_celula(ws, coluna, primeira, ultima):
+    """Uma barra dentro de cada célula, do tamanho do número."""
+    if ultima >= primeira:
+        letra = get_column_letter(coluna)
+        ws.conditional_formatting.add(f"{letra}{primeira}:{letra}{ultima}", DataBarRule(
+            start_type="num", start_value=0, end_type="max", color=tema_de(ws).barra))
+
+
+def linhas_do_texto(texto, largura, forte=False):
+    """Quantas linhas o texto ocupa na coluna. Conta aproximada: a largura é medida em algarismos, a letra minúscula
+    ocupa menos e a maiúscula, mais."""
+    texto = str(texto)
+    espaco = len(texto) * 0.9 + sum(letra.isupper() for letra in texto) * 0.3
+    return max(1, math.ceil(espaco * (1.07 if forte else 1) / max(largura - 1, 1)))
 
 
 def altura_do_texto(texto, largura):
-    """Altura da linha para o texto caber na largura da coluna sem ser cortado.
-
-    Conta aproximada: a largura é medida em algarismos, a letra minúscula ocupa menos e a maiúscula, mais.
-    """
-    texto = str(texto)
-    espaco = len(texto) * 0.9 + sum(letra.isupper() for letra in texto) * 0.3
-    return ALTURA_LINHA * max(1, math.ceil(espaco / max(largura - 1, 1)))
+    """Altura da linha para o texto caber na largura da coluna sem ser cortado."""
+    return ALTURA_LINHA * linhas_do_texto(texto, largura)
 
 
 def largura_de(ws, primeira, ultima):
@@ -218,8 +415,8 @@ def escrever_tabela(ws, linha, colunas, dados, agrupar=None, filtro=False, conge
     """
     linhas = dados.to_dict("records") if isinstance(dados, pd.DataFrame) else dados
     for posicao, coluna in enumerate(colunas, start=PRIMEIRA):
-        celula = escrever(ws, linha, posicao, coluna.titulo, bold=True, color=AZUL)
-        celula.border = LINHA_CABECALHO
+        celula = escrever(ws, linha, posicao, coluna.titulo, bold=True, color=tema_de(ws).forte)
+        celula.border = Border(bottom=Side(style="medium", color=tema_de(ws).forte))
         celula.alignment = alinhamento(coluna)
     ws.row_dimensions[linha].height = 22
 
@@ -268,71 +465,3 @@ def recolher_linhas(ws, primeira, ultima):
     for linha in range(primeira, ultima + 1):
         ws.row_dimensions[linha].outlineLevel = 1
         ws.row_dimensions[linha].hidden = True
-
-
-def em_vermelho(celula):
-    celula.font = Font(name=LETRA, size=11, bold=True, color=VERMELHO)
-
-
-# ---------------------------------------------------------------------------
-# Gráficos: uma série por gráfico, na cor de destaque, sem legenda
-# ---------------------------------------------------------------------------
-
-def preparar_grafico(grafico, titulo, altura, largura):
-    grafico.title = titulo
-    grafico.title.overlay = False
-    letra = CharacterProperties(sz=1200, b=True, solidFill=AZUL)
-    paragrafo = grafico.title.tx.rich.p[0]
-    paragrafo.pPr = ParagraphProperties(defRPr=letra)
-    for trecho in paragrafo.r:
-        trecho.rPr = letra
-    grafico.height, grafico.width = altura, largura
-    grafico.legend = None
-    grafico.roundedCorners = False
-
-
-def letra_do_eixo(eixo):
-    eixo.delete = False
-    eixo.txPr = RichText(p=[Paragraph(pPr=ParagraphProperties(
-        defRPr=CharacterProperties(sz=900, solidFill="595959")), endParaRPr=CharacterProperties())])
-
-
-def grafico_linha(ws, posicao, titulo, fonte, coluna, cabecalho, ultima, formato, minimo=None, maximo=None, largura=12):
-    """Evolução no tempo. fonte: a aba com os números; as datas estão na primeira coluna dela."""
-    grafico = LineChart()
-    preparar_grafico(grafico, titulo, 6.5, largura)
-    grafico.add_data(Reference(fonte, min_col=coluna, min_row=cabecalho, max_row=ultima), titles_from_data=True)
-    grafico.set_categories(Reference(fonte, min_col=PRIMEIRA, min_row=cabecalho + 1, max_row=ultima))
-    serie = grafico.series[0]
-    serie.graphicalProperties.line.solidFill = AZUL
-    serie.graphicalProperties.line.width = 25000
-    serie.smooth = False
-    letra_do_eixo(grafico.x_axis)
-    letra_do_eixo(grafico.y_axis)
-    grafico.y_axis.number_format = formato
-    grafico.y_axis.scaling.min, grafico.y_axis.scaling.max = minimo, maximo
-    grafico.y_axis.majorGridlines.spPr = GraphicalProperties(ln=LineProperties(solidFill="E5E5E5"))
-    ws.add_chart(grafico, posicao)
-
-
-def grafico_barras(ws, posicao, titulo, coluna, cabecalho, ultima, formato, altura=8.5):
-    """Ranking em barras, com o valor escrito em cada uma. Os nomes estão na primeira coluna da tabela."""
-    if ultima <= cabecalho:
-        return      # tabela vazia: nada para desenhar
-    grafico = BarChart()
-    grafico.type = "bar"
-    preparar_grafico(grafico, titulo, altura, 15)
-    grafico.gapWidth = 60
-    grafico.add_data(Reference(ws, min_col=coluna, min_row=cabecalho, max_row=ultima), titles_from_data=True)
-    grafico.set_categories(Reference(ws, min_col=PRIMEIRA, min_row=cabecalho + 1, max_row=ultima))
-    grafico.series[0].graphicalProperties.solidFill = AZUL
-    grafico.dataLabels = DataLabelList()
-    grafico.dataLabels.showVal = True
-    grafico.dataLabels.numFmt = formato
-    for outro in ["showSerName", "showCatName", "showLegendKey", "showPercent"]:
-        setattr(grafico.dataLabels, outro, False)
-    grafico.x_axis.scaling.orientation = "maxMin"   # o maior fica em cima
-    letra_do_eixo(grafico.x_axis)
-    grafico.y_axis.delete = True                    # o valor já está na barra
-    grafico.y_axis.majorGridlines = None
-    ws.add_chart(grafico, posicao)

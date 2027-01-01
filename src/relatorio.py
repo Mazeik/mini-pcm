@@ -1,322 +1,332 @@
 """
-Relatórios em Excel do Mini-PCM, feitos para o programador de PCM.
+Relatórios em Excel do Mini-PCM, feitos para o programador de PCM escolher, e não analisar.
 
-Programação (Fase 3): Para decidir, Quem faz o quê, Horas da equipe e Comparação.
-Relatório semanal (Fases 1, 2 e 4): Resumo, O que mais quebra, Backlog, Preventivas, Inspeções legais (NRs),
-Corrigir dados, 12 semanas, Dados (histórico) e Log.
-Histórico de manutenções: Equipamentos, Causas e custo e Linha do tempo.
+Programação (azul), para montar a semana: Decidir, Quem faz o quê, Horas da equipe e Uma a uma. Ficam ocultas a
+Comparação e dados_tecnicos (os dados da escolha do técnico).
+Relatório semanal (verde), para ver como foi a semana: Resumo, Onde agir primeiro, Preventivas, Inspeções legais (NRs)
+e Corrigir dados. Só para consulta: Serviço em aberto, 12 semanas e Dados (histórico).
+Histórico de manutenções (roxo), para planejar o mês: Equipamentos, Causas e custo e Linha do tempo.
 
-Este arquivo diz o que cada aba mostra; cores, tabelas e gráficos estão em visual.py. À vista ficam poucas
-colunas: o resto continua na mesma aba, recolhido no botão + do Excel.
+Este arquivo diz o que cada aba mostra. Os textos das decisões vêm de decisoes.py, os nomes das máquinas e dos
+serviços, de frases.py, e as cores e tabelas, de visual.py.
 """
 
-import re
+from collections import namedtuple
 
 import pandas as pd
-from openpyxl import Workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.datavalidation import DataValidation
 
+from src import calendario, inspecoes
 from src import configuracao as cfg
-from src import inspecoes, ressalvas
+from src import decisoes as d
+from src import frases as f
+from src import historico as hist
 from src import programacao as prog
 from src import visual as v
+from src.frases import quantas
 from src.visual import Coluna
 
-DIAS = prog.NOMES_DIAS
-
-# Assuntos de "Para decidir" que têm a lista no relatório semanal, e não na própria aba
-FALHA_REPETIDA = "Analisar falha repetida"
-CORRIGIR_DADOS = "Corrigir dados no sistema de origem"
-SEM_HISTORICO = "Conferir preventivas sem histórico"
-
-
-def novo_livro():
-    livro = Workbook()
-    livro.remove(livro.active)
-    return livro
+UM_DIA = pd.Timedelta(days=1)
+SO_AQUI = ("Sua escolha fica só nesta planilha: o programa ainda não lê de volta. Se quiser outra saída, escreva na "
+           "própria célula.")
+ABA_DAS_INSPECOES = "Inspeções legais (NRs)"
+ABRIR = "(clique no + à esquerda da linha para abrir)"
+VERDE_CLARO, AZUL_CLARO, CINZA_CLARO, AMARELO_FORTE = "CFE6D9", "BFD7EE", "E7E7E7", "FFE9A8"
 
 
 def numero_br(valor, casas=0):
-    """1234.5 -> '1.234,50': o Python escreve milhar com vírgula, então os dois são trocados."""
-    return f"{valor:,.{casas}f}".translate(str.maketrans(",.", ".,"))
+    """1234.5 -> '1.234,50'."""
+    return f.numero(valor, casas)
 
 
-def tudo_vazio(tabela, coluna):
-    """A coluna de observação só ocupa espaço à vista quando há alguma."""
-    return tabela[coluna].fillna("").eq("").all()
-
-
-def quantas(quantidade, singular, plural):
-    return f"{quantidade} {singular if quantidade == 1 else plural}"
+def na_programacao(numero):
+    """Onde o programador decide: sempre na planilha de Programação, para não decidir em dois lugares."""
+    return f"Decida na planilha de Programação, aba Decidir, decisão {numero}"
 
 
 # ---------------------------------------------------------------------------
-# Programação: Para decidir
+# Programação: Decidir
 # ---------------------------------------------------------------------------
 
-VER_LISTA = "Ver a situação na lista abaixo"
+def aba_decidir(livro, decididas, comparacao, versao, periodo, posicoes):
+    """Uma linha por assunto: o que está acontecendo, o recomendado, a outra saída e a escolha.
 
-# O que fazer em cada assunto da lista. Os que não estão aqui já dizem o que fazer no próprio nome
-O_QUE_FAZER = {
-    inspecoes.JA_VENCIDA: "Fazer o quanto antes",
-    inspecoes.FORA_DO_PRAZO: "Combinar outra data, antes do vencimento",
-    inspecoes.SEM_VENCIMENTO: "Conferir o último laudo",
-    inspecoes.ABRIR_OS: "Abrir a OS no sistema",
-    "Urgente fora da semana": "Arrumar vaga nesta semana: é prioridade 1 ou 2",
-    "Data prometida não cabe": "Combinar outra data com quem pediu",
-    "Parada aberta com falha nova": "Encerrar a parada antiga, se o equipamento já voltou",
-    prog.AGUARDANDO_PECA: "Cobrar a compra",
-    "Dupla em turnos diferentes": "Combinar o horário dos dois",
-    "Dupla em dias diferentes": "Ajustar o dia de um dos dois",
-    "Data prometida ajustada": "Validar a nova data",
-    "Preventiva mudou de dia": "Validar o novo dia",
-    "Abrir preventiva no sistema": "Abrir no sistema (arquivo preventivas_para_abrir)",
-    "Fica para a próxima semana": "Aceitar ou trocar por outra OS",
-    FALHA_REPETIDA: "Procurar a causa",
-    CORRIGIR_DADOS: "Corrigir no sistema",
-}
-
-# A frase do assunto não serve para toda OS: nestes assuntos, a situação de cada uma vale mais
-SEGUEM_A_SITUACAO = [inspecoes.JA_VENCIDA, inspecoes.FORA_DO_PRAZO, inspecoes.ABRIR_OS, "Urgente fora da semana",
-                     "Fica para a próxima semana"]
-PELA_SITUACAO = [      # (trecho do detalhe, o que fazer): vale o primeiro que aparecer
-    ("concluída sem data de fim", "Conferir antes a OS concluída sem data de fim"),
-    ("aguardando peça", "Cobrar a compra da peça"),
-    (prog.DIVIDIR, "Dividir em etapas"),
-    (prog.SEM_ESTIMATIVA, "Estimar as horas da OS"),
-    ("trocar de lugar com uma delas", "Trocar de lugar com uma OS comum"),
-    # Falta gente ou escala: arrumar vaga, trocar por outra OS ou adiantar não resolve
-    *[(trecho, VER_LISTA) for trecho in [
-        "nenhum técnico da especialidade", "precisa de ", prog.SEM_EQUIPE_NA_SEMANA, prog.SEM_DIA_COMUM,
-        "ninguém da especialidade trabalha até", "a escala não tem dupla", "o prazo acaba antes desta semana"]],
-]
-
-
-def o_que_fazer(assunto, detalhes):
-    """A frase do assunto, ou a que a situação de cada OS pede: 'Dividir em etapas (2); Arrumar vaga nesta semana (1)'."""
-    padrao = O_QUE_FAZER.get(assunto, VER_LISTA)
-    if assunto not in SEGUEM_A_SITUACAO:
-        return padrao
-    acoes = pd.Series([next((acao for trecho, acao in PELA_SITUACAO if trecho in detalhe), padrao) for detalhe in detalhes])
-    contagem = acoes.value_counts()
-    return contagem.index[0] if len(contagem) == 1 else "; ".join(f"{acao} ({n})" for acao, n in contagem.items())
-
-
-# Vão na faixa vermelha, no topo: risco legal ou serviço urgente que ficou de fora
-GRAVES = [inspecoes.JA_VENCIDA, inspecoes.FORA_DO_PRAZO, inspecoes.SEM_VENCIMENTO, inspecoes.ABRIR_OS,
-          "Urgente fora da semana"]
-# Vão na faixa amarela: dado ruim que pode mudar a programação
-DADO_RUIM = ["Parada aberta com falha nova", *dict.fromkeys(ressalvas.PARA_DECIDIR.values()), "Estimar horas da OS",
-             "Conferir TAG no cadastro", "Número de OS repetido"]
-
-MOTIVOS_CURTOS = {prog.SEM_DUPLA_NO_TURNO: "Falta dupla livre no mesmo turno",
-                  prog.SEM_HORAS: "Especialidade sem horas livres"}
-
-
-def nomes_curtos(carga):
-    """{código: primeiro nome}; quem tem o primeiro nome repetido fica com o nome inteiro."""
-    nomes = carga.set_index("id_tecnico")["nome"].astype(str)
-    primeiros = nomes.str.split().str[0].fillna(nomes)
-    return nomes.where(primeiros.duplicated(keep=False), primeiros).to_dict()
-
-
-def aviso_de_data_curto(trecho):
-    """'começa em 16/12, depois do dia prometido (15/12): dia já cheio' -> 'Adiada de 15/12 para 16/12: dia já cheio'."""
-    if achou := re.fullmatch(r"data prometida \((.+?)\) já passou: colocada na segunda", trecho):
-        return f"Era para {achou[1]}, já passou: ficou na segunda"
-    if achou := re.fullmatch(r"começa em (\S+), depois do dia prometido \((\S+)\)(.*)", trecho):
-        return f"Adiada de {achou[2]} para {achou[1]}{achou[3]}"
-    if achou := re.fullmatch(r"adiantada para (\S+) para terminar na semana \(prometida (\S+)\)(.*)", trecho):
-        return f"Adiantada de {achou[2]} para {achou[1]}{achou[3]}"
-    return trecho
-
-
-def situacao_curta(linha, nomes, ano):
-    """O detalhe da OS em poucas palavras, sem repetir o assunto. O texto completo fica na coluna recolhida.
-
-    Um texto que esta função não conhece aparece inteiro: nunca some.
-    """
-    assunto, texto = linha["assunto"], linha["detalhe"]
-    if texto in MOTIVOS_CURTOS:
-        texto = MOTIVOS_CURTOS[texto]
-    elif assunto == prog.AGUARDANDO_PECA:
-        texto = texto.removesuffix(": fora da programação até a peça chegar, cobrar a compra")
-        if linha["idade_dias"] > 1:
-            texto = re.sub(r"^(aberta em \S{10})", rf"\1, há {linha['idade_dias']:.0f} dias", texto)
-    elif assunto == "Dupla em turnos diferentes":
-        texto = texto.removesuffix(": combinar o horário")
-        for codigo, nome in nomes.items():     # só o código antes de " no ", para não trocar outro número
-            texto = re.sub(rf"(^| e ){re.escape(str(codigo))} no ", lambda achou: f"{achou[1]}{nome} no ", texto)
-    elif assunto == "Data prometida ajustada":
-        texto = "; ".join(aviso_de_data_curto(trecho) for trecho in texto.split("; "))
-    elif assunto == "Abrir preventiva no sistema":
-        texto = texto.removesuffix(" (CSV de OS a abrir)")
-    elif assunto in GRAVES:
-        texto = re.sub(r"^plano \S+: ", "", texto)
-        texto = re.sub(r"^(vence em \S+); programada, termina em (.+?), depois do vencimento",
-                       r"\1, mas só termina em \2", texto)
-        texto = re.sub(r": a data prometida \(\S+\) já é depois do vencimento, combinar outra$", "", texto)
-    # O ano da semana não precisa aparecer; os outros, sim. Só em data: a OS 15376/2026 fica inteira
-    texto = re.sub(rf"(?<![\d/])(\d\d/\d\d)/{ano}(?!\d)", r"\1", texto)
-    return texto[:1].upper() + texto[1:]
-
-
-def contar_assuntos(tabela, assuntos):
-    """'Conferir data programada: 2; Estimar horas da OS: 1', só dos que existem."""
-    contagem = tabela.groupby("assunto", sort=False)["quantidade"].sum()
-    return "; ".join(f"{assunto}: {contagem[assunto]}" if contagem[assunto] else assunto
-                     for assunto in assuntos if assunto in contagem.index)
-
-
-def aba_para_decidir(livro, decisoes, outros, inicio, fim, comparacao, versao, carga, falta_de_peca=""):
-    """Primeira aba: só o que a ferramenta não resolve e depende do programador.
-
-    falta_de_peca: quantas OS e horas estão paradas por falta de peça (pecas.resumo).
+    posicoes: {assunto: linha em que ele começa na aba Uma a uma}.
     """
     numeros = comparacao.set_index("Indicador")[versao]
-    ws = v.nova_aba(livro, "Para decidir", f"O que depende de você na semana de {v.periodo(inicio, fim)}",
-                    f"A semana já está montada: {numeros['OS programadas']} OS, "
-                    f"{numero_br(numeros['Horas programadas'], 1)} h, {numeros['OS prometidas mantidas']} datas "
-                    f"prometidas mantidas. {v.MAIS_COLUNAS}")
-    nomes = nomes_curtos(carga)
-    colunas = [
-        Coluna("Assunto", "assunto", 38),
-        Coluna("OS", lambda linha: v.numero_ou_texto(linha["numero_os"]), 11),
-        Coluna("TAG", "tag", 11),
-        Coluna("Situação", lambda linha: situacao_curta(linha, nomes, inicio.year), 58),
-        Coluna("Horas", "horas_estimadas", 10, v.HORAS),
-        Coluna("Especialidade", "especialidade", 17),
-        Coluna("Tipo", "tipo", 13, recolhida=True),
-        Coluna("Prioridade", "prioridade", 12, v.INTEIRO, True),
-        Coluna("Prioridade com idade", "prioridade_efetiva", 21, v.INTEIRO, True),
-        Coluna("Idade (dias)", "idade_dias", 13, v.INTEIRO, True),
-        Coluna("Criticidade", "criticidade", 13, recolhida=True),
-        Coluna("Técnicos na OS", "executantes", 16, v.INTEIRO, True),
-        Coluna("Texto completo", "detalhe", 90, recolhida=True),
-    ]
-    v.definir_larguras(ws, colunas)
+    lista = decididas["decisoes"]
+    pronta = (f"A semana já está montada: {quantas(numeros['OS programadas'], 'serviço', 'serviços')}, "
+              f"{f.numero(numeros['Horas programadas'])} h. ")
+    if not numeros["OS programadas"]:
+        pronta = "Nenhum serviço para programar nesta semana. "
+    if len(lista) > 1:
+        falta = f"Faltam estas {len(lista)} decisões, da mais urgente para a menos urgente."
+    else:
+        falta = "Falta só esta decisão." if lista else "Nada para decidir."
+    ws = v.nova_aba(livro, "Decidir", f"o que decidir, semana de {periodo}", pronta + falta, [4, 74, 28, 26, 25, 12])
+    ws.unmerge_cells("B2:G2")
+    ws.merge_cells("B2:E2")           # o contador fica ao lado
+    for linha, altura in [(1, 26), (2, 20), (3, 4)]:    # baixas, para as decisões caberem na tela
+        ws.row_dimensions[linha].height = altura
+    if not lista:
+        return
+    v.cabecalho(ws, 4, ["", "O que está acontecendo", "Recomendado", "Ou então", "Sua escolha", "Detalhe"])
+    for linha, decisao in enumerate(lista, start=5):
+        v.registro(ws, linha, [linha - 4, decisao["texto"], decisao["recomendado"], decisao["ou_entao"], None, None],
+                   fortes=(0, 2), altura=22, folga=1)
+        v.escolha(ws, linha, 6, [decisao["recomendado"], decisao["ou_entao"]])
+        detalhe = v.escrever(ws, linha, 7, "no Relatório" if decisao["assunto"] in (d.FALHA_REPETIDA, d.CORRIGIR_DADOS) else None,
+                             color=v.CINZA_REPETIDO)
+        if decisao["assunto"] in posicoes:
+            detalhe.value = f"ver os {decisao['itens']}" if decisao["itens"] > 1 else "ver"
+            v.ir_para(detalhe, "Uma a uma", f"B{posicoes[decisao['assunto']]}")
+        v.centralizar(detalhe)
+        if decisao["grave"] or decisao["aviso"]:
+            v.pintar(ws, linha, 2, 3, v.FUNDO_GRAVE if decisao["grave"] else v.FUNDO_AVISO)
+    v.contador(ws, 2, 6, 5, 4 + len(lista))
+    v.rodape(ws, 5 + len(lista), SO_AQUI)
+    ws.freeze_panes = "A5"
 
-    resumo = decisoes.groupby("assunto", sort=False).size().rename("quantidade").reset_index()
-    # O relatório já avisa da falta de peça com todos os detalhes; aqui bastam a quantidade e as horas
-    pecas_curto = re.sub(r" em \S+; a mais antiga foi aberta em [\d/]+", "", falta_de_peca)
-    resumo["fazer"] = [f"{O_QUE_FAZER[assunto]}: {pecas_curto}" if assunto == prog.AGUARDANDO_PECA and falta_de_peca
-                       else o_que_fazer(assunto, decisoes.loc[decisoes["assunto"] == assunto, "detalhe"])
-                       for assunto in resumo["assunto"]]
-    if SEM_HISTORICO in set(outros.loc[outros["quantidade"] > 0, "assunto"]):    # algumas das que estão para abrir podem já ter sido feitas
-        resumo.loc[resumo["assunto"] == "Abrir preventiva no sistema", "fazer"] += "; conferir antes as sem histórico"
-    outros = outros.assign(fazer=[f"{O_QUE_FAZER[assunto]}: {onde}" if assunto in O_QUE_FAZER else onde
-                                  for assunto, onde in zip(outros["assunto"], outros["onde_ver"])])
-    resumo = pd.concat([resumo, outros], ignore_index=True)
 
-    # Da exportação inteira (escala, marcação das NRs, exportação curta...), e não de uma OS
-    da_exportacao = [a for a in outros["assunto"] if a not in (FALHA_REPETIDA, CORRIGIR_DADOS)]
-    avisos = []
-    if graves := contar_assuntos(resumo, GRAVES):
-        avisos.append((f"ATENÇÃO. {graves}.", True))
-    if ruins := contar_assuntos(resumo, da_exportacao + DADO_RUIM):
-        avisos.append((f"ATENÇÃO, pode mudar a programação. {ruins}.", False))
-    linha = v.faixas(ws, 3, avisos, 7) + 1
+IGUAL = "Igual à aba Decidir"
 
-    ultima = v.escrever_tabela(ws, linha, [Coluna("Assunto", "assunto", 38), Coluna("Quantos", "quantidade", 11, v.INTEIRO),
-                                           Coluna("O que fazer", "fazer", None), v.VAZIA, v.VAZIA, v.VAZIA], resumo)
-    for r in range(linha + 1, ultima + 1):
-        v.juntar_e_quebrar(ws, r, 4, 7)
-    v.escrever(ws, ultima + 1, 2, "Total", bold=True).alignment = v.alinhamento(colunas[0])
-    v.escrever(ws, ultima + 1, 3, int(resumo["quantidade"].sum()), bold=True).alignment = v.Alignment(
-        horizontal="right", indent=1)
-    v.secao(ws, ultima + 3, "Lista, do mais urgente para o menos")
-    v.escrever_tabela(ws, ultima + 4, colunas, decisoes, agrupar="assunto", filtro=True)
+
+def aba_uma_a_uma(livro, decididas):
+    """Os itens de cada decisão, para tratar um deles de um jeito diferente. Devolve {assunto: primeira linha}."""
+    ws = v.nova_aba(livro, "Uma a uma", "uma a uma, se quiser decidir item por item", larguras=[24, 34, 40, 25, 25, 27, 11, 10])
+    v.frase(ws, 2, "ATENÇÃO: primeiro escolha na aba Decidir. O que você escolher lá já vale para todos os itens daqui. Só mexa "
+            "nesta aba para tratar um item de um jeito diferente.", 7, altura=58, size=18, bold=True, color="7A4B00")
+    v.pintar(ws, 2, 2, 7, AMARELO_FORTE)
+    voltar = v.escrever(ws, 3, 2, "Voltar para a aba Decidir")
+    v.ir_para(voltar, "Decidir", size=13, bold=True)
+    voltar.alignment = v.MEIO
+    v.escrever(ws, 3, 4, f'Cada item começa com "{IGUAL}". Se mudar um, só ele muda.', size=12,
+               color=v.CINZA_ESCURO).alignment = v.MEIO
+    ws.row_dimensions[3].height = 26
+    ws.freeze_panes = "A4"
+    linha, posicoes = 5, {}
+    for assunto, itens in decididas["itens"].items():
+        posicoes[assunto] = linha
+        v.secao(ws, linha, f"{d.ASSUNTOS[assunto].titulo if assunto in d.ASSUNTOS else assunto} ({len(itens)})")
+        v.cabecalho(ws, linha + 1, ["Equipamento", "Serviço", "O que está acontecendo", "Recomendado", "Ou então",
+                                    "Sua escolha", "OS", "TAG"])
+        linha += 2
+        for item in itens:
+            v.registro(ws, linha, [item["maquina"], item["servico"], item["situacao"], item["recomendado"], item["ou_entao"],
+                                   None, v.numero_ou_texto(item["numero_os"]), item["tag"]], fortes=(0,), cinzas=(6, 7))
+            if len(itens) > 1:
+                v.escolha(ws, linha, 7, [item["recomendado"], item["ou_entao"]], IGUAL)
+            else:       # um item só: a decisão é a mesma, e escolher em dois lugares confunde
+                numero = decididas["numero"][assunto]
+                celula = v.escrever(ws, linha, 7, f"Aba Decidir, decisão {numero}")
+                v.ir_para(celula, "Decidir", f"F{4 + numero}")
+                celula.alignment = v.MEIO
+            linha += 1
+        linha += 1
+    v.rodape(ws, linha, SO_AQUI if decididas["itens"] else "Nenhum item para decidir.")
+    return posicoes
 
 
 # ---------------------------------------------------------------------------
 # Programação: a equipe
 # ---------------------------------------------------------------------------
 
-def observacao_da_os(linha):
-    """O que o técnico ou o programador precisa saber da OS, numa linha só."""
+DADOS = "dados_tecnicos"
+PRIMEIRA_LINHA = 7       # da lista em Quem faz o quê
+
+
+def servicos_de_cada_um(agenda):
+    """Uma linha por técnico, dia e serviço, na ordem dos técnicos no cadastro."""
+    ordem = {codigo: posicao for posicao, codigo in enumerate(agenda.nomes)}
+    tabela = agenda.por_dia.assign(ordem=agenda.por_dia["id_tecnico"].map(ordem)).sort_values(["ordem", "data"], kind="stable")
+    total = tabela.groupby(["id_tecnico", "data"])["horas"].sum()
+    dias_escritos, ja_comecou, linhas = set(), set(), []
+    for linha in tabela.to_dict("records"):
+        quem, numero, dia = linha["id_tecnico"], linha["numero_os"], linha["data"]
+        continua = (quem, numero) in ja_comecou
+        linhas.append({
+            "tecnico": agenda.nomes[quem], "dia": f.dia_curto(dia), "maquina": agenda.maquina(linha["tag"]),
+            "servico": agenda.servico_da_os(numero) + (" (continuação)" if continua else ""), "horas": round(linha["horas"], 2),
+            "total": None if (quem, dia) in dias_escritos else round(total[quem, dia], 1),
+            "com_quem": f.juntar(agenda.nomes[outro] for outro in agenda.quem[numero] if outro != quem) or "–",
+            "os": "abrir OS" if str(numero).startswith("NOVA-") else v.numero_ou_texto(numero), "tag": linha["tag"],
+            "novo": 0 if continua else 1})
+        ja_comecou.add((quem, numero))
+        dias_escritos.add((quem, dia))
+    return linhas
+
+
+def aba_dos_dados(livro, linhas, agenda):
+    """Aba oculta com todas as linhas. A coluna A numera as do técnico escolhido; a K é 1 na primeira vez do serviço."""
+    ws = livro.create_sheet(DADOS)
+    ws.sheet_state = "hidden"
+    titulos = [0, "Técnico", "Dia", "Equipamento", "Serviço", "Horas", "Total do dia", "Com quem", "OS", "TAG",
+               "Primeira vez", "Lista"]
+    for coluna, titulo in enumerate(titulos, start=1):
+        v.escrever(ws, 1, coluna, titulo)
+    escolhido = "'Quem faz o quê'!$D$4"
+    for r, linha in enumerate(linhas, start=2):
+        v.formula(ws, r, 1, f'=IF(OR({escolhido}="{f.TODOS}",B{r}={escolhido}),MAX(A$1:A{r - 1})+1,"")', r - 1)
+        for coluna, valor in enumerate(linha.values(), start=2):
+            v.escrever(ws, r, coluna, valor)
+    for r, nome in enumerate([f.TODOS, *agenda.nomes.values()], start=2):
+        v.escrever(ws, r, 12, nome)
+
+
+def aba_quem_faz(livro, agenda, periodo):
+    """A lista de serviços do técnico escolhido na célula D4, ou de 'Todos'. Sem macro: fórmulas que leem a aba oculta."""
+    linhas = servicos_de_cada_um(agenda)
+    ws = v.nova_aba(livro, "Quem faz o quê", f"quem faz o quê, semana de {periodo}", "Clique no nome no quadro azul, depois na "
+                    f'setinha ao lado, e escolha. "{f.TODOS}" mostra a equipe inteira.', [18, 13, 29, 46, 8, 11, 20, 11, 10])
+    forte, claro = v.tema_de(ws).forte, v.tema_de(ws).claro
+    ultima = len(linhas) + 1                  # última linha da aba de dados
+
+    ws.merge_cells("B4:C4")
+    v.escrever(ws, 4, 2, "Escolha o técnico:", size=14, bold=True, color=forte).alignment = v.Alignment(
+        horizontal="right", vertical="center")
+    nome = v.escrever(ws, 4, 4, f.TODOS, size=14, bold=True, color="FFFFFF")
+    nome.fill, nome.number_format = PatternFill("solid", fgColor=forte), "@"      # texto: um código '007' não vira 7
+    v.centralizar(nome)
+    lista = DataValidation(type="list", formula1=f"{DADOS}!$L$2:$L${len(agenda.nomes) + 2}", allow_blank=False)
+    ws.add_data_validation(lista)
+    lista.add(nome)
+    todos = (f"{quantas(len(agenda.quem), 'serviço', 'serviços')}  |  {f.numero(agenda.por_dia['horas'].sum())} h")
+    ws.row_dimensions[4].height = 30
+    if not linhas:
+        v.escrever(ws, 4, 5, "Nenhum serviço programado nesta semana.", size=14, bold=True)
+        return aba_dos_dados(livro, linhas, agenda)
+
+    def dos_dados(letra):
+        return f"{DADOS}!${letra}$2:${letra}${ultima}"
+    conta = f"SUMPRODUCT(({dos_dados('B')}=$D$4)*{dos_dados('K')})"
+    horas = f"SUMPRODUCT(({dos_dados('B')}=$D$4)*{dos_dados('F')})"
+    v.formula(ws, 4, 5, f'=IF($D$4="{f.TODOS}","{todos}",{conta}&IF({conta}=1," serviço"," serviços")&"  |  "'
+              f'&SUBSTITUTE(FIXED({horas},1,TRUE),".",",")&" h")', todos, size=14, bold=True,
+              color=v.CINZA_ESCURO).alignment = v.Alignment(vertical="center", indent=1)
+
+    v.cabecalho(ws, 6, ["Técnico", "Dia", "Equipamento", "Serviço", "Horas", "Total do dia", "Com quem", "OS", "TAG"])
+    # O nome só aparece em "Todos": com um técnico escolhido, ele já está no quadro azul
+    titulo = v.formula(ws, 6, 2, f'=IF($D$4="{f.TODOS}","Técnico","")', "Técnico", bold=True, color=forte)
+    titulo.fill, titulo.border = PatternFill(), Border()
+    traco = Side(style="thin", color=forte)
+    ws.conditional_formatting.add("B6", FormulaRule(formula=[f'$D$4="{f.TODOS}"'], fill=PatternFill("solid", bgColor=claro),
+                                                    border=Border(bottom=traco)))
+    campos = ["tecnico", "dia", "maquina", "servico", "horas", "total", "com_quem", "os", "tag"]
+    for r, linha in enumerate(linhas, start=PRIMEIRA_LINHA):
+        for coluna, campo in enumerate(campos, start=2):
+            buscar = (f"INDEX({dos_dados(get_column_letter(coluna))},"
+                      f"MATCH(ROW()-{PRIMEIRA_LINHA - 1},{dos_dados('A')},0))")
+            texto = f'IFERROR({buscar},"")'
+            valor = linha[campo] if linha[campo] is not None else 0
+            celula = v.formula(ws, r, coluna, f'=IF($D$4="{f.TODOS}",{texto},"")' if campo == "tecnico" else f"={texto}", valor,
+                               bold=campo == "dia", color=v.CINZA_REPETIDO if campo in ("total", "os", "tag") else v.PRETO)
+            celula.alignment = v.Alignment(horizontal="left", vertical="center")
+            celula.number_format = {"horas": "0.0", "total": '0.0" h";;'}.get(campo, "General")
+        ws.row_dimensions[r].height = 19
+    # Um traço quando muda o dia ou o técnico
+    fim = PRIMEIRA_LINHA + len(linhas) - 1
+    mudou = "OR($C7<>$C6,$B7<>$B6)"
+    ws.conditional_formatting.add(f"B7:B{fim}", FormulaRule(formula=[f'AND($D$4="{f.TODOS}",$C7<>"",{mudou})'],
+                                                            border=Border(top=traco)))
+    ws.conditional_formatting.add(f"C7:J{fim}", FormulaRule(formula=[f'AND($C7<>"",{mudou})'], border=Border(top=traco)))
+    ws.freeze_panes = f"A{PRIMEIRA_LINHA}"
+    aba_dos_dados(livro, linhas, agenda)
+
+
+def horas_livres(agenda, dias):
+    """{técnico: horas livres na semana}, só dos dias em que dá para encaixar alguma coisa."""
+    return {t: sum(agenda.livres[t, dia] for dia in dias if agenda.livres[t, dia] >= cfg.HORAS_LIVRES_DO_DIA)
+            for t in agenda.nomes}
+
+
+def onde_ha_horas(agenda, tecnico, dias):
+    """'seg 14/12: 5,6 h (3,6 h se antecipar a caldeira)     dom 20/12: 6,3 h'."""
     partes = []
-    if linha["inspecao_legal"]:
-        partes.append("inspeção legal (NRs)")
-    if pd.notna(linha["data_prometida"]) and linha["comeca"] != linha["data_prometida"]:
-        partes.append(f"prometida para {linha['data_prometida']:%d/%m}")
-    if linha["executantes"] > 1:
-        partes.append("dupla" if linha["executantes"] == 2 else f"{linha['executantes']:.0f} técnicos")
-    texto = ", ".join(partes)
-    return texto[:1].upper() + texto[1:]
+    for dia in dias:
+        livre = agenda.livres[tecnico, dia]
+        if livre >= cfg.HORAS_LIVRES_DO_DIA:
+            horas, maquina = agenda.vagas.get((tecnico, dia), (0, ""))
+            antecipar = f" ({f.numero(livre - horas)} h se antecipar {f.com_artigo(maquina)})" if horas else ""
+            partes.append(f"{f.dia_curto(dia)}: {f.numero(livre)} h{antecipar}")
+    return "     ".join(partes)
 
 
-def aba_quem_faz(livro, por_dia, detalhe, periodo):
-    """Uma linha por técnico, dia e OS. Junta a programação por dia com os dados da OS."""
-    dados_da_os = ["id_tecnico", "numero_os", "especialidade", "tipo", "prioridade", "prioridade_efetiva", "criticidade",
-                   "idade_dias", "executantes", "horas_estimadas", "horas_por_tecnico", "valor", "inspecao_legal"]
-    if "inspecao_legal" not in detalhe.columns:      # nenhuma na semana
-        detalhe = detalhe.assign(inspecao_legal=False)
-    tabela = por_dia.merge(detalhe[dados_da_os], on=["id_tecnico", "numero_os"], how="left", validate="many_to_one")
-    tabela["comeca"] = tabela.groupby("numero_os")["data"].transform("min")
-    ws = v.nova_aba(livro, "Quem faz o quê", f"Quem faz o quê, de {periodo}",
-                    f"Use o filtro para ver só um técnico ou só um dia. {v.MAIS_COLUNAS}")
-    colunas = [
-        Coluna("Técnico", "nome", 19),
-        Coluna("Dia", "data", 12, v.DIA),
-        Coluna("OS", lambda linha: v.numero_ou_texto(linha["numero_os"]), 11),
-        Coluna("TAG", "tag", 11),
-        Coluna("Serviço", lambda linha: v.texto_normal(linha["descricao"]), 78),
-        Coluna("Horas", "horas", 9, v.HORAS),
-        Coluna("Observação", observacao_da_os, 32),
-        Coluna("Código", "id_tecnico", 10, recolhida=True),
-        Coluna("Especialidade", "especialidade", 17, recolhida=True),
-        Coluna("Turno", lambda linha: turno_curto(linha.get("turno")), 9, recolhida=True),
-        Coluna("Data prometida", "data_prometida", 16, v.DATA, True),
-        Coluna("Tipo", "tipo", 13, recolhida=True),
-        Coluna("Prioridade", "prioridade", 12, v.INTEIRO, True),
-        Coluna("Prioridade com idade", "prioridade_efetiva", 21, v.INTEIRO, True),
-        Coluna("Criticidade", "criticidade", 13, recolhida=True),
-        Coluna("Idade (dias)", "idade_dias", 13, v.INTEIRO, True),
-        Coluna("Técnicos na OS", "executantes", 16, v.INTEIRO, True),
-        Coluna("Horas estimadas", "horas_estimadas", 17, v.HORAS, True),
-        Coluna("Horas por técnico", "horas_por_tecnico", 18, v.HORAS, True),
-        Coluna("Valor", "valor", 9, v.UMA_CASA, True),
-        Coluna("Descrição original", "descricao", 80, recolhida=True),
-    ]
-    v.definir_larguras(ws, colunas)
-    v.escrever_tabela(ws, 4, colunas, tabela, agrupar="nome", filtro=True, congelar=True)
+def aba_horas_da_equipe(livro, agenda, periodo, dias):
+    ws = v.nova_aba(livro, "Horas da equipe", f"quem tem horas livres e quem está cheio, semana de {periodo}",
+                    "Ache a especialidade do serviço e comece pelo primeiro nome dela.", [18, 18, 8, *[13] * len(dias), 15])
+    livres = horas_livres(agenda, dias)
+    equipe = agenda.tecnicos.set_index("id_tecnico")
+    minimo = cfg.HORAS_PARA_PEGAR_SERVICO
+    ultima_coluna = 5 + len(dias)
+
+    v.secao(ws, 4, f"Quem pode pegar mais serviço ({minimo:g} h livres ou mais na semana)".replace(".", ","))
+    v.cabecalho(ws, 5, ["Especialidade", "Técnico", "Turno", "Horas livres", "Em que dias", *[""] * (len(dias) - 1)])
+    linha = 6
+    especialidades = sorted(equipe["especialidade"].unique())
+    podem = {e: sorted((t for t in equipe.index[equipe["especialidade"] == e] if livres[t] + prog.FOLGA >= minimo),
+                       key=livres.get, reverse=True) for e in especialidades}
+    for especialidade in sorted(especialidades, key=lambda e: not podem[e]):      # as sem ninguém vão para o fim
+        for posicao, tecnico in enumerate(podem[especialidade]):
+            v.registro(ws, linha, ["" if posicao else especialidade, agenda.nomes[tecnico], f.turno(equipe["turno"][tecnico]),
+                                   round(livres[tecnico], 1), onde_ha_horas(agenda, tecnico, dias), *[None] * (len(dias) - 1)],
+                       fortes=(0, 1, 3, 4), altura=25)
+            ws.merge_cells(start_row=linha, end_row=linha, start_column=6, end_column=ultima_coluna)
+            ws.row_dimensions[linha].height = 25 * v.linhas_do_texto(ws.cell(linha, 6).value, 13 * len(dias), True)
+            ws.cell(linha, 5).number_format = '0.0" h"'
+            linha += 1
+        if not podem[especialidade]:
+            v.registro(ws, linha, [especialidade, f"ninguém com {minimo:g} h livres".replace(".", ","), *[None] * (len(dias) + 1)],
+                       fortes=(0,), altura=25)
+            ws.merge_cells(start_row=linha, end_row=linha, start_column=3, end_column=ultima_coluna)
+            linha += 1
+    v.barras_na_celula(ws, 5, 6, 5 + sum(map(len, podem.values())))
+
+    v.secao(ws, linha + 1, "Como está a semana de cada um")
+    v.cabecalho(ws, linha + 2, ["Especialidade", "Técnico", "Turno", *[f.dia_curto(dia) for dia in dias], "Livre na semana"])
+    linha, anterior = linha + 3, None
+    for tecnico, dados in equipe.sort_values("especialidade", kind="stable").iterrows():
+        v.registro(ws, linha, [dados["especialidade"], agenda.nomes[tecnico], f.turno(dados["turno"]), *[None] * len(dias),
+                               f"{f.numero(livres[tecnico])} h"], fortes=(1, 3 + len(dias)), altura=27)
+        for coluna, dia in enumerate(dias, start=5):
+            quadro_do_dia(ws, linha, coluna, agenda.escala[tecnico, dia], agenda.livres[tecnico, dia])
+        v.centralizar(ws.cell(linha, ultima_coluna))
+        if anterior not in (None, dados["especialidade"]):
+            for coluna in range(2, ultima_coluna + 1):
+                celula = ws.cell(linha, coluna)
+                borda = celula.border
+                celula.border = Border(top=Side(style="thin", color=v.tema_de(ws).forte), bottom=borda.bottom,
+                                       left=borda.left, right=borda.right)
+        anterior = dados["especialidade"]
+        linha += 1
+    reserva = f"{(1 - cfg.FRACAO_PROGRAMAVEL) * 100:.0f}%"
+    v.rodape(ws, linha + 1, f"Azul: dá para encaixar serviço. Cinza: dia cheio (menos de {cfg.HORAS_LIVRES_DO_DIA:g} h livre). Folga: o "
+             f"técnico não trabalha no dia. Os {reserva} guardados para emergência já estão descontados.")
 
 
-def turno_curto(turno):
-    """1 -> '1º'; 'NOITE' fica 'NOITE'."""
-    if turno is None or pd.isna(turno):
-        return None
-    return f"{turno}º" if str(turno).isdigit() else str(turno)
-
-
-def aba_horas_da_equipe(livro, carga, por_dia, inicio, fim):
-    horas = por_dia.groupby(["id_tecnico", "data"])["horas"].sum()
-    ws = v.nova_aba(livro, "Horas da equipe", f"Horas da equipe, de {v.periodo(inicio, fim)}",
-                    f"Horas programadas por dia. O traço é dia sem serviço programado. {v.MAIS_COLUNAS}")
-
-    def coluna_do_dia(data):
-        return Coluna(f"{DIAS[data.weekday()]} {data:%d/%m}",
-                      lambda linha: float(horas.get((linha["id_tecnico"], data), 0)), 11, v.HORAS)
-    colunas = [
-        Coluna("Técnico", "nome", 19),
-        Coluna("Especialidade", "especialidade", 17),
-        *([Coluna("Turno", lambda linha: turno_curto(linha["turno"]), 9)] if "turno" in carga.columns else []),
-        *[coluna_do_dia(data) for data in pd.date_range(inicio, fim)],
-        Coluna("Total", "horas_programadas", 10, v.HORAS),
-        Coluna("Ocupação", "ocupacao", 12, v.PCT),
-        Coluna("Código", "id_tecnico", 10, recolhida=True),
-        Coluna("Capacidade (h)", "capacidade_h", 16, v.HORAS, True),
-        Coluna("OS", "os_programadas", 8, v.INTEIRO, True),
-    ]
-    v.definir_larguras(ws, colunas)
-    v.escrever_tabela(ws, 4, colunas, carga)
+def quadro_do_dia(ws, linha, coluna, escala, livre):
+    """'folga', 'cheio' ou 'livre 5,6 h', com a cor de cada um."""
+    if escala <= 0:
+        celula = v.escrever(ws, linha, coluna, "folga", size=10, italic=True, color="A6A6A6")
+    elif livre < cfg.HORAS_LIVRES_DO_DIA:
+        celula = v.escrever(ws, linha, coluna, "cheio", color="595959")
+        celula.fill = PatternFill("solid", fgColor=CINZA_CLARO)
+    else:
+        celula = v.escrever(ws, linha, coluna, f"livre {f.numero(livre)} h", bold=True, color=v.tema_de(ws).forte)
+        celula.fill = PatternFill("solid", fgColor=AZUL_CLARO)
+    branco = Side(style="thin", color="FFFFFF")
+    celula.border = Border(branco, branco, branco, branco)
+    v.centralizar(celula)
 
 
 def aba_comparacao(livro, comparacao, resumos, versao, jornada_txt):
-    ws = v.nova_aba(livro, "Comparação", "Regra simples x otimização", "Para conferência: o dia a dia não depende desta aba. "
-                    f"Capacidade programável: {cfg.FRACAO_PROGRAMAVEL:.0%} {jornada_txt}.", consulta=True)
+    """Oculta: serve para conferir a otimização, e não para montar a semana."""
+    ws = v.nova_aba(livro, "Comparação", "regra simples x otimização (só para consulta)", "Para conferência: o dia a dia não "
+                    f"depende desta aba. Capacidade programável: {cfg.FRACAO_PROGRAMAVEL:.0%} {jornada_txt}.", consulta=True)
+    ws.sheet_state = "hidden"
     versoes = list(resumos)
     colunas = [Coluna("Indicador", "Indicador", 38),
                *[Coluna(f"{nome} (usada)" if nome == versao else nome, nome, 21, v.INTEIRO) for nome in versoes]]
@@ -335,181 +345,584 @@ def aba_comparacao(livro, comparacao, resumos, versao, jornada_txt):
             Coluna("Ocupação", "ocupacao", None, v.PCT), Coluna("OS", "os_programadas", None, v.INTEIRO)], resumo)
 
 
-def gerar_programacao(caminho, inicio, versao, decisoes, outros, resumo, detalhe, por_dia,
-                      comparacao, resumos, ultimo_dia=5, com_escala=False, falta_de_peca=""):
-    """Excel da programação, na ordem em que o programador usa: o que decidir, quem faz o quê, as horas da
-    equipe e, por último, a comparação das versões.
+def gerar_programacao(caminho, agenda, decididas, comparacao, resumos, versao, ultimo_dia=5, com_escala=False):
+    """Excel da programação, na ordem em que o programador usa: o que decidir, quem faz o quê, quem tem horas livres e,
+    se ele quiser, os itens um a um.
 
-    ultimo_dia: 5 = a semana vai até sábado; 6 = até domingo.
+    agenda: decisoes.Semana. decididas: decisoes.montar(agenda). ultimo_dia: 5 = a semana vai até sábado; 6 = até domingo.
     """
-    fim = inicio + pd.Timedelta(days=ultimo_dia)
-    livro = novo_livro()
-    aba_para_decidir(livro, decisoes, outros, inicio, fim, comparacao, versao, resumo, falta_de_peca)
-    aba_quem_faz(livro, por_dia, detalhe, v.periodo(inicio, fim))
-    aba_horas_da_equipe(livro, resumo, por_dia, inicio, fim)
+    dias = agenda.dias[:ultimo_dia + 1]
+    periodo = v.periodo(dias[0], dias[-1])
+    livro = v.novo_livro(v.PROGRAMACAO)
+    posicoes = aba_uma_a_uma(livro, decididas)
+    aba_decidir(livro, decididas, comparacao, versao, periodo, posicoes)
+    aba_quem_faz(livro, agenda, periodo)
+    aba_horas_da_equipe(livro, agenda, periodo, dias)
     aba_comparacao(livro, comparacao, resumos, versao,
                    "das horas da escala de cada técnico" if com_escala else f"das {sum(cfg.JORNADA_DIA)} h")
-    livro.save(caminho)
+    v.ordenar_abas(livro, ["Decidir", "Quem faz o quê", "Horas da equipe", "Uma a uma", "Comparação", DADOS])
+    v.gravar(livro, caminho)
 
 
 # ---------------------------------------------------------------------------
-# Relatório semanal
+# Relatório semanal: Resumo
 # ---------------------------------------------------------------------------
 
-INDICADORES_RESUMO = [
-    ("falhas", "Falhas", v.INTEIRO, "Quebras que pararam equipamento (nas 12 semanas, a média por semana)"),
-    ("disponibilidade", "Disponibilidade da planta", v.PCT,
-     "Parte do tempo em que os equipamentos estiveram prontos para operar"),
-    ("mttr_h", "MTTR (h)", v.UMA_CASA, "Horas paradas, em média, a cada falha"),
-    ("mtbf_h", "MTBF (h)", v.UMA_CASA, "Horas de operação entre uma falha e outra, somando todos os equipamentos"),
-    ("backlog_semanas", "Backlog (semanas)", v.UMA_CASA, "Semanas de trabalho da equipe para zerar as OS em aberto"),
-    ("cumprimento_programacao", "Cumprimento da programação", v.PCT,
-     "OS programadas que foram concluídas na semana, sem emergências"),
-    ("aderencia_preventiva", "Aderência à preventiva", v.PCT, "Preventivas concluídas até o dia programado"),
-    ("perc_preventiva", "% preventiva", v.PCT, "Parte das horas trabalhadas que foi em preventiva"),
+def em_dias(horas):
+    """Horas de operação -> 'N dias' do calendário: numa planta de 16 h por dia, 96 h são 7 dias, e não 4."""
+    return f"{f.numero(horas / (calendario.HORAS_POR_SEMANA / 7), 0)} dias"
+
+
+def em_porcento(valor):
+    return f"{f.numero(valor * 100)}%"
+
+
+def em_paradas(valor):
+    return f.numero(valor, 0) if float(valor).is_integer() else f"cerca de {f.numero(valor, 0)}"
+
+
+# nome: como aparece; sigla: o nome técnico, na aba 12 semanas; maior: é melhor quando sobe?; melhorou: a frase do Resumo
+Indicador = namedtuple("Indicador", "chave nome sigla maior melhorou piorou escrever")
+INDICADORES = [
+    Indicador("falhas", "Paradas por defeito", "", False, "menos paradas", "mais paradas", em_paradas),
+    Indicador("mttr_h", "Tempo para voltar a funcionar", "MTTR", False, "conserto mais rápido", "conserto mais demorado",
+              lambda valor: f"{f.numero(valor)} h"),
+    Indicador("mtbf_h", "Tempo entre um defeito e outro, por máquina", "MTBF", True, "mais tempo entre defeitos",
+              "menos tempo entre defeitos", em_dias),
+    Indicador("disponibilidade", "Tempo em que a planta ficou disponível", "disponibilidade", True, "planta mais disponível",
+              "planta menos disponível", em_porcento),
+    Indicador("backlog_semanas", "Serviço acumulado na fila", "backlog", False, "menos serviço na fila", "mais serviço na fila",
+              lambda valor: f"{f.numero(valor)} semanas"),
+    Indicador("cumprimento_programacao", "Programado que foi feito na semana", "cumprimento", True, "mais programado cumprido",
+              "menos programado cumprido", em_porcento),
+    Indicador("aderencia_preventiva", "Preventivas feitas no prazo", "aderência", True, "mais preventivas no prazo",
+              "menos preventivas no prazo", em_porcento),
+    Indicador("perc_preventiva", "Parte das horas gasta em preventiva", "% preventiva", True, "mais horas em preventiva",
+              "menos horas em preventiva", em_porcento),
 ]
+MELHOR, NORMAL, PIOR = "Melhor que o normal", "Normal", "Pior que o normal"
+CONFERIR, SEM_COMPARACAO = "Número a conferir", "Sem comparação ainda"
 
 
-def avisos_do_resumo(semana, legais_resumo, problemas_novos):
-    """Lista de (texto, é grave?) para as faixas do Resumo. Só entra o que existe: nada de 'zero falhas sem duração'."""
-    quantos = legais_resumo.set_index("situacao")["quantidade"]
-    legais = [f"{nome}: {quantos[situacao]}" for situacao, nome in
-              [(inspecoes.VENCIDA, "vencida"), (inspecoes.DESCONHECIDO, "com vencimento desconhecido")] if quantos[situacao]]
-    avisos = []
-    if legais:
-        avisos.append((f"ATENÇÃO. Inspeção legal (NRs) {'; '.join(legais)}. Ver a aba Inspeções legais (NRs).", True))
-    avisos += [(f"ATENÇÃO, dados a conferir. {texto}", False) for texto in semana.get("avisos_dados", [])]
+def escrever_indicador(indicador, valor):
+    if pd.isna(valor):       # sem falha na semana, não há tempo de conserto nem entre defeitos
+        return "sem paradas" if indicador.chave in ("mttr_h", "mtbf_h") else "sem dados"
+    return indicador.escrever(valor)
+
+
+def situacao_do_indicador(valores, maior_e_melhor):
+    """A última semana comparada com as outras. 'Melhor': está entre as 2 melhores; 'Pior': entre as 2 piores.
+
+    valores: um por semana, a última é a atual. Um empate que passe das 2 é normal. Com 4 semanas ou menos, toda semana
+    estaria entre as 2 melhores ou as 2 piores: não há o que comparar.
+    """
+    if pd.isna(valores.iloc[-1]):
+        return NORMAL if valores.isna().sum() > cfg.SEMANAS_EXTREMAS else SEM_COMPARACAO
+    valores = valores.dropna()
+    if len(valores) <= 2 * cfg.SEMANAS_EXTREMAS:
+        return SEM_COMPARACAO
+    atual = valores.iloc[-1]
+    iguais = (valores == atual).sum()
+    melhores, piores = (valores > atual).sum(), (valores < atual).sum()
+    if not maior_e_melhor:
+        melhores, piores = piores, melhores
+    if melhores + iguais <= cfg.SEMANAS_EXTREMAS:
+        return MELHOR
+    return PIOR if piores + iguais <= cfg.SEMANAS_EXTREMAS else NORMAL
+
+
+def situacoes(serie, observacoes, historico_desde):
+    """{indicador: situação}. Sem 12 semanas de histórico, ou com dado ruim no número, não se compara."""
+    completas = historico_desde is not None and serie["inicio"].min() >= historico_desde
+    return {i.chave: CONFERIR if i.chave in observacoes
+            else situacao_do_indicador(serie[i.chave], i.maior) if completas else SEM_COMPARACAO for i in INDICADORES}
+
+
+def frase_dos_numeros(por_indicador):
+    """'Números da semana: 3 melhores que o normal, 5 normais e nenhum pior. Melhorou: menos serviço na fila, ...'."""
+    contagem = pd.Series(list(por_indicador.values())).value_counts()
+    melhores, normais, piores = (int(contagem.get(s, 0)) for s in (MELHOR, NORMAL, PIOR))
+    partes = []
+    if melhores + normais + piores:
+        partes.append(f"Números da semana: {melhores or 'nenhum'} {'melhores' if melhores > 1 else 'melhor'} que o normal, "
+                      f"{normais or 'nenhum'} {'normais' if normais > 1 else 'normal'} e {piores or 'nenhum'} "
+                      f"{'piores' if piores > 1 else 'pior'}.")
+    melhorou = [i.melhorou for i in INDICADORES if por_indicador[i.chave] == MELHOR]
+    piorou = [i.piorou for i in INDICADORES if por_indicador[i.chave] == PIOR]
+    if piorou:
+        partes.append(f"Piorou: {', '.join(piorou)}.")
+    if melhorou:
+        partes.append(f"Melhorou: {', '.join(melhorou)}.")
+    if a_conferir := int(contagem.get(CONFERIR, 0)):
+        partes.append(f"{quantas(a_conferir, 'número', 'números')} para conferir: há dado ruim na conta.")
+    if sem := int(contagem.get(SEM_COMPARACAO, 0)):
+        partes.append(f"{quantas(sem, 'número', 'números')} ainda sem comparação.")
+    return " ".join(partes)
+
+
+def alerta_das_inspecoes(legais, maquinas, referencia):
+    """A primeira frase do Resumo enquanto houver inspeção legal (NRs) vencida ou sem vencimento conhecido, ou ''."""
+    def quais(tabela):
+        nomes = [f.com_artigo(f.no_meio_da_frase(f.nome_da_maquina(tag, maquinas)), "d") for tag in dict.fromkeys(tabela["tag"])]
+        return f.juntar(nomes if len(nomes) <= 4 else [*nomes[:3], f"mais {quantas(len(nomes) - 3, 'máquina', 'máquinas')}"])
+    vencidas = legais[legais["situacao"] == inspecoes.VENCIDA]
+    desconhecidas = legais[legais["situacao"] == inspecoes.DESCONHECIDO]
+    frases = []
+    if len(vencidas) == 1:
+        frases.append(f"Atenção: a inspeção legal (NRs) {quais(vencidas)} está vencida desde "
+                      f"{f.data_curta(vencidas['vencimento'].iloc[0], referencia)}. Resolva isso primeiro.")
+    elif len(vencidas):
+        frases.append(f"Atenção: {len(vencidas)} inspeções legais (NRs) estão vencidas: {quais(vencidas)}. Resolva isso primeiro.")
+    if len(desconhecidas):
+        inicio = "Também não se sabe" if frases else "Atenção: não se sabe"
+        frases.append(f"{inicio} quando {'vence a inspeção legal (NRs)' if len(desconhecidas) == 1 else 'vencem as inspeções legais (NRs)'} "
+                      f"{quais(desconhecidas)}.")
+    return " ".join(frases)
+
+
+def o_que_fazer_agora(agenda, decididas, problemas_semana):
+    """[(o que é, onde decidir, aba deste relatório, é grave?)], só do que existe."""
+    numero, itens = decididas["numero"], decididas["itens"]
+    decididos = [assunto for assunto in d.DAS_INSPECOES if assunto in numero]
+    linhas = []
+
+    def nas_decisoes(assuntos):
+        numeros = [str(numero[assunto]) for assunto in assuntos]
+        return f"Programação, Decidir, {'decisão' if len(numeros) == 1 else 'decisões'} {f.juntar(numeros)}"
+    if decididos:
+        total = sum(len(itens[assunto]) for assunto in decididos)
+        partes = [resumo_das_inspecoes(agenda, assunto, itens[assunto]) for assunto in decididos]
+        linhas.append((f"{quantas(total, 'inspeção legal', 'inspeções legais')} (NRs): {f.juntar(partes)}",
+                       nas_decisoes(decididos), ABA_DAS_INSPECOES, True))
+    if d.URGENTE in numero:
+        linhas.append((quantas(len(itens[d.URGENTE]), "serviço urgente fora da semana", "serviços urgentes fora da semana"),
+                       nas_decisoes([d.URGENTE]), None, True))
+    if d.NAO_CABE in numero:
+        linhas.append((quantas(len(itens[d.NAO_CABE]), "serviço com data prometida que não cabe na semana",
+                               "serviços com data prometida que não cabem na semana"), nas_decisoes([d.NAO_CABE]), None, False))
+    if prog.AGUARDANDO_PECA in numero:
+        tabela = agenda.decisoes[agenda.decisoes["assunto"] == prog.AGUARDANDO_PECA]
+        linhas.append((f"{quantas(len(tabela), 'serviço parado', 'serviços parados')} por falta de peça "
+                       f"({f.numero(tabela['horas_estimadas'].sum())} h)", nas_decisoes([prog.AGUARDANDO_PECA]), None, False))
+    if d.ABRIR_PREVENTIVA in numero:
+        linhas.append((f"{quantas(len(itens[d.ABRIR_PREVENTIVA]), 'preventiva', 'preventivas')} sem OS no sistema",
+                       nas_decisoes([d.ABRIR_PREVENTIVA]), "Preventivas", False))
+    if len(agenda.repetidos):
+        n = min(len(agenda.repetidos), cfg.PRIMEIROS_DA_LISTA)
+        linhas.append((quantas(n, "defeito que se repete", "defeitos repetidos que mais pesam"), "Aqui, aba Onde agir primeiro",
+                       "Onde agir primeiro", False))
+    if len(problemas_semana):
+        linhas.append((quantas(len(problemas_semana), "informação errada no sistema", "informações erradas no sistema"),
+                       "Aqui, aba Corrigir dados", "Corrigir dados", False))
+    return linhas
+
+
+def resumo_das_inspecoes(agenda, assunto, itens):
+    """'1 vencida', '1 que vence na terça', '2 com vencimento desconhecido'."""
+    n = len(itens)
+    if assunto == inspecoes.JA_VENCIDA:
+        return quantas(n, "vencida", "vencidas")
+    if assunto == inspecoes.SEM_VENCIMENTO:
+        return f"{n} com vencimento desconhecido"
+    if n > 1:
+        return f"{n} que vão passar do prazo" if assunto == inspecoes.FORA_DO_PRAZO else f"{n} ainda sem OS"
+    vence = agenda.vencimento_legal(itens[0]["id_plano"])
+    quando = f.no_dia(vence) if 0 <= (vence - agenda.inicio).days < 7 else f"em {f.data_curta(vence, agenda.inicio)}"
+    return f"1 que vence {quando}" + (" e não tem OS" if assunto == inspecoes.ABRIR_OS else "")
+
+
+def avisos_dos_numeros(semana):
+    """Faixas do Resumo sobre os dados, só quando há o que dizer: o que muda ou falta nos números."""
+    avisos = [f"ATENÇÃO, dados a conferir. {texto}" for texto in semana.get("avisos_dados", [])]
     na_semana, no_periodo = semana["ressalvas"]["semana"], semana["ressalvas"]["periodo"]
     for chave, inicio, efeito in [
-            ("sem_duracao", "Falhas sem duração registrada", "Contam como falha, mas ficam fora do tempo parado e do MTTR."),
-            ("fora_do_cadastro", "Falhas em TAG fora do cadastro", "Não entram nos indicadores até a TAG ser corrigida.")]:
+            ("sem_duracao", "Falhas sem duração registrada", "Contam como parada, mas ficam fora do tempo parado e do tempo para "
+             "voltar a funcionar."),
+            ("fora_do_cadastro", "Falhas em TAG fora do cadastro", "Não entram nos números até a TAG ser corrigida.")]:
         if na_semana[chave] or no_periodo[chave]:
-            avisos.append((f"{inicio}: {na_semana[chave]} na semana, {no_periodo[chave]} nas 12 semanas. {efeito}", False))
-    if semana.get("falta_de_peca"):
-        avisos.append((f"Falta de peça: {semana['falta_de_peca']}. Lista na aba Para decidir da programação.", False))
-    if problemas_novos:
-        avisos.append((f"{quantas(problemas_novos, 'problema novo', 'problemas novos')} nos dados para corrigir no sistema. "
-                       "Ver a aba Corrigir dados.", False))
+            avisos.append(f"{inicio}: {na_semana[chave]} na semana, {no_periodo[chave]} nas 12 semanas. {efeito}")
     return avisos
 
 
-def aba_resumo(livro, semana, serie, periodo_12, legais_resumo, problemas_novos):
-    """periodo_12: indicadores das 12 semanas JUNTAS (somando falhas e horas), não a média das semanas.
+def aba_resumo(livro, semana, agenda, decididas, serie, periodo_12, legais, problemas_semana):
+    """periodo_12: indicadores das 12 semanas JUNTAS (somando falhas e horas), não a média das semanas."""
+    ws = v.nova_aba(livro, "Resumo", f"como foi a semana de {v.periodo(semana['inicio'], semana['fim'] - UM_DIA)}",
+                    larguras=[52, 34, 26, 26])
+    alerta = alerta_das_inspecoes(legais, agenda.maquinas, semana["inicio"])
+    linha = 2
+    if alerta:
+        v.frase(ws, linha, alerta, 5, altura=28, size=13, bold=True, color=v.VERMELHO)
+        linha += 1
+    v.frase(ws, linha, "Para decidir a semana, use a planilha de Programação, aba Decidir. Este relatório mostra como foi a semana "
+            "passada.", 5)
+    linha = v.faixas(ws, linha + 1, [(aviso, False) for aviso in avisos_dos_numeros(semana)], 5) + 1
 
-    Devolve (aba, linha livre embaixo da tabela), para os gráficos.
-    """
-    ws = v.nova_aba(livro, "Resumo", f"Como foi a semana de {v.periodo(semana['inicio'], semana['fim'] - pd.Timedelta(days=1))}",
-                    f"{cfg.NOME_PLANTA}. {cfg.AVISO_DADOS}".strip())
-    colunas = [Coluna("Indicador", "nome", 32), Coluna("Esta semana", "semana", 15, v.UMA_CASA),
-               Coluna("12 semanas", "periodo", 15, v.UMA_CASA), Coluna("O que quer dizer", "explicacao", 76)]
-    v.definir_larguras(ws, colunas)
-    linha = v.faixas(ws, 3, avisos_do_resumo(semana, legais_resumo, problemas_novos), 5) + 1
+    v.secao(ws, linha, "O que fazer agora")
+    fazer = o_que_fazer_agora(agenda, decididas, problemas_semana)
+    if fazer:
+        v.cabecalho(ws, linha + 1, ["", "Onde decidir", "", ""])
+    else:
+        v.frase(ws, linha + 1, "Nada para fazer agora.", 5)
+    linha += 2
+    for texto, onde, aba, grave in fazer:
+        v.registro(ws, linha, [texto, onde, None, None], fortes=(0,), altura=23)
+        if aba:
+            link = v.escrever(ws, linha, 4, "ir para a aba" if onde.startswith("Aqui") else "ver detalhes")
+            v.ir_para(link, aba)
+            link.alignment = v.MEIO
+        if grave:
+            v.pintar(ws, linha, 2, 3, v.FUNDO_GRAVE)
+        linha += 1
 
-    atual, observacoes = serie.iloc[-1], semana.get("observacoes", {})
-    quadro = [{"nome": nome, "semana": atual[chave], "periodo": periodo_12[chave],
-               # o indicador que um dado ruim distorce troca a explicação pelo aviso
-               "explicacao": f"ATENÇÃO. {observacoes[chave]}" if chave in observacoes else explicacao}
-              for chave, nome, _, explicacao in INDICADORES_RESUMO]
-    ultima = v.escrever_tabela(ws, linha, colunas, quadro)
-    for r, (chave, _, formato, _) in enumerate(INDICADORES_RESUMO, start=linha + 1):
-        ws.cell(row=r, column=3).number_format = formato
-        ws.cell(row=r, column=3).font = v.Font(name=v.LETRA, size=12, bold=True, color=v.PRETO)
-        ws.cell(row=r, column=4).number_format = v.UMA_CASA if formato == v.INTEIRO else formato
-        ws.cell(row=r, column=5).font = v.Font(name=v.LETRA, size=11, color=v.VERMELHO if chave in observacoes else v.CINZA)
-    return ws, ultima + 2
-
-
-def aba_12_semanas(livro, serie):
-    """Os números de cada semana. Devolve (aba, linha do cabeçalho, última linha, coluna de cada indicador)."""
-    ws = v.nova_aba(livro, "12 semanas", "Últimas 12 semanas",
-                    "Cada linha é uma semana, identificada pela segunda-feira em que começa.", consulta=True)
-    colunas = [
-        Coluna("Semana de", lambda linha: f"{linha['inicio']:%d/%m}", 13),
-        Coluna("Falhas", "falhas", 9, v.INTEIRO),
-        Coluna("Disponibilidade", "disponibilidade", 16, v.PCT),
-        Coluna("MTTR (h)", "mttr_h", 11, v.UMA_CASA),
-        Coluna("MTBF (h)", "mtbf_h", 11, v.UMA_CASA),
-        Coluna("Backlog (semanas)", "backlog_semanas", 19, v.CENTAVOS),
-        Coluna("Cumprimento", "cumprimento_programacao", 14, v.PCT),
-        Coluna("Aderência", "aderencia_preventiva", 12, v.PCT),
-        Coluna("% preventiva", "perc_preventiva", 14, v.PCT),
-        Coluna("Data de início", "inicio", 14, v.DATA, True),
-        Coluna("Número da semana", "semana", 18, recolhida=True),
-    ]
-    v.definir_larguras(ws, colunas)
-    ultima = v.escrever_tabela(ws, 4, colunas, serie)
-    posicao = {coluna.origem: i for i, coluna in enumerate(colunas, start=v.PRIMEIRA) if isinstance(coluna.origem, str)}
-    v.grafico_linha(ws, f"B{ultima + 2}", "Backlog, em semanas de trabalho", ws, posicao["backlog_semanas"], 4, ultima,
-                    "0.0", 0, None, 11)
-    v.grafico_linha(ws, f"G{ultima + 2}", "Aderência à preventiva", ws, posicao["aderencia_preventiva"], 4, ultima,
-                    "0%", 0, 1, 12)
-    return ws, 4, ultima, posicao
-
-
-def graficos_do_resumo(ws, linha, serie, fonte, cabecalho, ultima, posicao):
-    """Lado a lado, embaixo da tabela: à direita dela, ficavam fora da tela."""
-    # O eixo de 95% a 100% mostra uma planta estável; se ela cair abaixo disso, o Excel escolhe a escala
-    minimo, maximo = (0.95, 1) if serie["disponibilidade"].min() >= 0.95 else (None, None)
-    v.grafico_linha(ws, f"B{linha}", "Disponibilidade da planta, por semana", fonte, posicao["disponibilidade"],
-                    cabecalho, ultima, "0%", minimo, maximo, 11.8)
-    v.grafico_linha(ws, f"E{linha}", "Cumprimento da programação, por semana", fonte,
-                    posicao["cumprimento_programacao"], cabecalho, ultima, "0%", 0, 1, 15)
-    v.nota(ws, linha + 14, "Cada ponto é uma semana; a data é a segunda-feira em que ela começa. "
-                           "Os números estão na aba 12 semanas.")
+    observacoes = semana.get("observacoes", {})
+    por_indicador = situacoes(serie, observacoes, semana["historico_desde"])
+    v.secao(ws, linha + 1, "Como foi a semana")
+    v.frase(ws, linha + 2, frase_dos_numeros(por_indicador), 5, altura=38, bold=True, color=v.PRETO)
+    extremas, comparadas = cfg.SEMANAS_EXTREMAS, cfg.SEMANAS_COMPARADAS
+    if SEM_COMPARACAO in por_indicador.values():
+        explicacao = (f"A exportação ainda não tem {comparadas} semanas completas de histórico: com elas, o programa diz se cada "
+                      "número foi melhor ou pior que o normal.")
+    else:
+        explicacao = (f"Normal: dentro do que costuma acontecer. Melhor ou pior: entre as {extremas} melhores ou as {extremas} piores "
+                      f"das últimas {comparadas} semanas.")
+    v.frase(ws, linha + 3, explicacao, 5)
+    v.cabecalho(ws, linha + 4, ["", "Nesta semana", f"Média das últimas {comparadas} semanas", "Situação"])
+    linha += 5
+    for indicador in INDICADORES:
+        situacao = por_indicador[indicador.chave]
+        nome = indicador.nome
+        if indicador.chave in observacoes:      # o aviso que já está no alto da aba não se repete inteiro aqui
+            aviso = observacoes[indicador.chave]
+            no_alto = any(aviso in texto for texto in semana.get("avisos_dados", []))
+            nome += ". ATENÇÃO: " + ("leia o aviso no alto desta aba" if no_alto else aviso)
+        v.registro(ws, linha, [nome, escrever_indicador(indicador, serie.iloc[-1][indicador.chave]),
+                               escrever_indicador(indicador, periodo_12[indicador.chave]), situacao], fortes=(1,), altura=22)
+        if situacao == MELHOR:
+            v.pintar(ws, linha, 5, 5, VERDE_CLARO)
+            ws.cell(linha, 5).font = Font(name=v.LETRA, size=11, bold=True, color=v.tema_de(ws).forte)
+        elif situacao in (PIOR, CONFERIR):
+            v.pintar(ws, linha, 2 if situacao == CONFERIR else 5, 5, v.FUNDO_AVISO)
+        linha += 1
+    v.rodape(ws, linha + 1, f"{cfg.NOME_PLANTA}. {cfg.AVISO_DADOS}".strip())
 
 
-def aba_o_que_mais_quebra(livro, tabela, sem_componente, fim, dias, minimo):
-    """Fase 4: o que mais quebra, por equipamento e componente, lido das descrições das OS."""
-    repetidas = int((tabela["repetida"] == "Sim").sum())
-    tabela = tabela.sort_values("repetida", key=lambda c: c != "Sim", kind="stable")     # as repetidas em cima
-    ws = v.nova_aba(livro, "O que mais quebra", "O que mais quebra",
-                    f"{quantas(repetidas, 'falha repetida', 'falhas repetidas')} ({minimo} ou mais corretivas no mesmo "
-                    f"componente) de {v.periodo(fim - pd.Timedelta(days=dias), fim - pd.Timedelta(days=1))}: procurar a causa.")
+def aba_12_semanas(livro, serie, historico_desde):
+    ws = v.nova_aba(livro, "12 semanas", f"últimas {len(serie)} semanas (só para consulta)",
+                    "Os mesmos números do Resumo, semana a semana.", [17, *[19] * len(INDICADORES)], consulta=True)
+    v.cabecalho(ws, 4, ["Semana", *[i.nome + (f" ({i.sigla})" if i.sigla else "") for i in INDICADORES]], altura=64)
+    for linha, semana in enumerate(serie.to_dict("records"), start=5):
+        inicio = semana["inicio"]
+        conhecida = historico_desde is not None and inicio >= historico_desde
+        v.registro(ws, linha, [f"{inicio:%d/%m} a {inicio + 6 * UM_DIA:%d/%m}",
+                               *[escrever_indicador(i, semana[i.chave]) if conhecida else "sem histórico" for i in INDICADORES]],
+                   fortes=(0,))
+
+
+# ---------------------------------------------------------------------------
+# Relatório semanal: as outras abas
+# ---------------------------------------------------------------------------
+
+ESPERAR = "Esperar mais uma semana"
+
+
+def frase_do_defeito(linha):
+    """'10 consertos em 90 dias, 3 com a máquina parada (5,4 h). Trocar não resolveu.'."""
+    texto = f"{linha['corretivas']} consertos em {cfg.JANELA_REPETICAO_DIAS} dias"
+    if linha["parou"]:
+        horas = f"{f.numero(linha['tempo_parado_h'])} h" if linha["tempo_parado_h"] > 0 else "tempo não registrado"
+        texto += f", {linha['falhas']} com a máquina parada ({horas})"
+    else:
+        texto += ", sem parar a máquina"
+    return f"{texto}." + (f" {d.JA_FEITO[linha['acao']][0]} não resolveu." if linha["acao"] in d.JA_FEITO else "")
+
+
+def aba_onde_agir(livro, agenda, sem_componente):
+    """Os defeitos que se repetem na mesma peça: os que mais pesam à vista, os outros recolhidos."""
+    defeitos = agenda.repetidos.to_dict("records")
+    a_vista, dias = defeitos[:cfg.PRIMEIROS_DA_LISTA], cfg.JANELA_REPETICAO_DIAS
+    n = len(a_vista)
+    if n:
+        comeco = f"comece por {'estes ' if n > 1 else 'este '}{f'{n} defeitos' if n > 1 else 'defeito'}"
+        parou = " e chegou a parar a máquina" if all(linha["parou"] for linha in a_vista) else ""
+        texto = (f"Para esta semana, {comeco}. A mesma peça foi consertada {cfg.MINIMO_REPETICOES} vezes ou mais em {dias} dias{parou}.")
+    else:
+        texto = f"Nenhuma peça foi consertada {cfg.MINIMO_REPETICOES} vezes ou mais em {dias} dias."
+    ws = v.nova_aba(livro, "Onde agir primeiro", "onde agir primeiro: defeitos que se repetem", texto, [4, 27, 44, 33, 31, 31])
+    if n:
+        v.cabecalho(ws, 4, ["", "Equipamento e peça", "O que está acontecendo", "Recomendado", "Ou então", "Sua escolha"])
+        v.contador(ws, 3, 7, 5, 4 + n)
+    linha = 5
+    for posicao, defeito in enumerate(defeitos, start=1):
+        if posicao == n + 1:
+            outros = len(defeitos) - n
+            titulo = f"Outros {outros} defeitos repetidos, menos urgentes" if outros > 1 else "Outro defeito repetido, menos urgente"
+            v.secao(ws, linha + 1, f"{titulo} {ABRIR}")
+            linha += 3
+        recomendado = d.JA_FEITO.get(defeito["acao"], (None, d.PROCURAR_A_CAUSA))[1]
+        v.registro(ws, linha, [posicao, f"{agenda.maquina(defeito['tag'])}: {defeito['componente']}", frase_do_defeito(defeito),
+                               recomendado, ESPERAR, None], fortes=(0, 1), altura=41 if posicao <= n else 33)
+        v.escolha(ws, linha, 7, [recomendado, ESPERAR])
+        linha += 1
+    if len(defeitos) > n:
+        v.recolher_linhas(ws, linha - (len(defeitos) - n), linha - 1)
+    if n:
+        v.rodape(ws, linha + 1, SO_AQUI)
     if sem_componente:
-        v.nota(ws, 3, f"{quantas(sem_componente, 'corretiva não diz', 'corretivas não dizem')} o componente e não "
-                      "entram na conta. O + à esquerda mostra os componentes com menos repetições.")
-    colunas = [
-        Coluna("TAG", "tag", 11),
-        Coluna("Componente", "componente", 26),
-        Coluna("Corretivas", "corretivas", 12, v.INTEIRO),
-        Coluna("Com parada", "falhas", 13, v.INTEIRO),
-        Coluna("Horas paradas", "tempo_parado_h", 15, v.HORAS),
-        Coluna("Última", "ultima", 13, v.DATA),
-        Coluna("Repetida", "repetida", 12, recolhida=True),
-        Coluna("Problema mais comum", "problema", 24, recolhida=True),
-        Coluna("Ação mais comum", "acao", 20, recolhida=True),
-    ]
-    v.definir_larguras(ws, colunas)
-    ultima = v.escrever_tabela(ws, 5, colunas, tabela, filtro=True, congelar=True)
-    v.recolher_linhas(ws, 6 + repetidas, ultima)
+        v.rodape(ws, linha + (2 if n else -1), f"{'Outro' if sem_componente == 1 else 'Outros'} {sem_componente} "
+                 f"{'conserto não diz' if sem_componente == 1 else 'consertos não dizem'} qual foi a peça e não "
+                 f"{'entra' if sem_componente == 1 else 'entram'} nesta lista.")
 
 
-def aba_backlog(livro, resumo, lista, momento):
-    ws = v.nova_aba(livro, "Backlog", "Serviço em aberto (backlog)",
-                    f"{len(lista)} OS e {numero_br(lista['horas_estimadas'].sum(), 1)} h em aberto em {momento:%d/%m/%Y}.")
+def prazo_da_preventiva(linha):
+    """'vence terça 15/12', 'venceu há 9 dias'."""
+    if pd.isna(linha["vencimento"]):
+        return "sem data da última execução"
+    if linha["situacao"] == "Atrasada":
+        return f"venceu há {quantas(int(linha['dias_atraso']), 'dia', 'dias')}"
+    return f"vence {f.dia_longo(linha['vencimento'])}"
+
+
+def quando_sera_feita(agenda, numero):
+    """'sexta 18/12, Marcos Lima (termina domingo 20/12)'."""
+    comeca, termina = agenda.comeca[numero], agenda.termina[numero]
+    texto = f"{f.dia_longo(comeca)}, {f.juntar(agenda.nomes[t] for t in agenda.quem[numero])}"
+    return texto + (f" (termina {f.dia_longo(termina)})" if termina > comeca else "")
+
+
+def separar_preventivas(agenda):
+    """As preventivas da semana, cada uma num grupo só: {grupo: lista de linhas}."""
+    grupos = {nome: [] for nome in ["sem_os", "conferir", "atrasadas", "depois", "fora", "no_prazo"]}
+    for linha in agenda.preventivas.to_dict("records"):
+        linha["os"] = None if pd.isna(linha["os_aberta"]) else d.numero_da_os(linha["os_aberta"])
+        linha["numero"] = agenda.numero_na_programacao(linha["id_plano"], linha["os"])
+        linha["legal"] = linha["id_plano"] in agenda.legais_por_plano
+        if linha["os"] is None:
+            grupo = "conferir" if linha["observacao"].startswith("Conferir antes de abrir") else "sem_os"
+        elif linha["numero"] is None:
+            grupo = "fora"
+        elif linha["situacao"] != "Vencendo":
+            grupo = "atrasadas"
+        else:
+            grupo = "depois" if agenda.termina[linha["numero"]] > linha["vencimento"].normalize() else "no_prazo"
+        grupos[grupo].append(linha)
+    return grupos
+
+
+def resumo_das_preventivas(grupos):
+    """'2 ainda não têm OS. As outras 25 estão na programação, mas 3 já venceram e 9 serão feitas depois do vencimento.'."""
+    n = {grupo: len(linhas) for grupo, linhas in grupos.items()}
+    total, programadas = sum(n.values()), n["atrasadas"] + n["depois"] + n["no_prazo"]
+    if not total:
+        return "Nenhuma preventiva atrasada ou vencendo nesta semana."
+    frases = []
+    if n["sem_os"]:
+        frases.append(f"{n['sem_os']} ainda não {'têm' if n['sem_os'] > 1 else 'tem'} OS.")
+    if n["conferir"]:
+        frases.append(f"{n['conferir']} para conferir antes de abrir.")
+    if n["fora"]:
+        frases.append(f"{n['fora']} com OS, mas fora da programação.")
+    if programadas:
+        quais = ("As outras " if programadas > 1 else "A outra ") if frases else ("As " if programadas > 1 else "")
+        texto = f"{quais}{programadas if programadas > 1 or not frases else ''}".strip()
+        texto = f"{texto} {'estão' if programadas > 1 else 'está'} na programação"
+        ressalvas = ([f"{n['atrasadas']} já {'venceram' if n['atrasadas'] > 1 else 'venceu'}"] if n["atrasadas"] else []) + (
+            [f"{n['depois']} {'serão feitas' if n['depois'] > 1 else 'será feita'} depois do vencimento"] if n["depois"] else [])
+        frases.append(texto + (f", mas {f.juntar(ressalvas)}." if ressalvas else ", no prazo."))
+    return " ".join(frases)
+
+
+def aba_preventivas(livro, agenda, decididas, arquivo_para_abrir, aviso=""):
+    grupos = separar_preventivas(agenda)
+    ws = v.nova_aba(livro, "Preventivas", f"preventivas da semana de {v.periodo(agenda.dias[0], agenda.dias[-1])}",
+                    resumo_das_preventivas(grupos), [28, 46, 34, 32, 34])
+    linha = v.faixas(ws, 3, [(f"ATENÇÃO. {aviso}", True)] if aviso else [], 6) + 1
+    onde = na_programacao(decididas["numero"][d.ABRIR_PREVENTIVA]) if d.ABRIR_PREVENTIVA in decididas["numero"] else ""
+    das_legais = {item["id_plano"] for item in decididas["itens"].get(inspecoes.FORA_DO_PRAZO, [])}
+
+    def tarefa(item):
+        return item["tarefa"] + (": inspeção legal (NRs)" if item["legal"] and item["id_plano"] in das_legais else "")
+
+    def escrever_grupo(linha, grupo, titulo, colunas, ultimas, fortes=(0,), cinzas=(4,), nota="", altura=25):
+        """Uma seção da aba. ultimas: função que devolve os valores das duas últimas colunas. Devolve a próxima linha."""
+        if not grupos[grupo]:
+            return linha
+        v.secao(ws, linha, titulo)
+        linha += 1
+        if nota:
+            v.frase(ws, linha, nota, 6, bold=True, color=v.PRETO)
+            linha += 1
+        v.cabecalho(ws, linha, ["Equipamento", "Preventiva", "Prazo", *colunas])
+        for item in grupos[grupo]:
+            linha += 1
+            v.registro(ws, linha, [agenda.maquina(item["tag"]), tarefa(item), prazo_da_preventiva(item), *ultimas(item)],
+                       fortes=fortes, cinzas=cinzas, altura=altura)
+        return linha + 2
+
+    def na_agenda(item):
+        return quando_sera_feita(agenda, item["numero"]), v.numero_ou_texto(item["os"])
+
+    n = {grupo: len(linhas) for grupo, linhas in grupos.items()}
+    linha = escrever_grupo(linha, "sem_os", f"Sem OS no sistema ({n['sem_os']})", ["Recomendado", "Onde decidir"],
+                           lambda item: ("Abrir a OS", onde), fortes=(0, 3), cinzas=())
+    if n["sem_os"]:
+        v.rodape(ws, linha - 1, f"Para abrir no sistema, use o arquivo {arquivo_para_abrir}, gerado junto com esta planilha.")
+        linha += 1
+    linha = escrever_grupo(linha, "conferir", f"Conferir antes de abrir ({n['conferir']})", ["Por quê", "Última execução"],
+                           lambda item: (item["observacao"].removeprefix("Conferir antes de abrir: ").capitalize(),
+                                         f"{item['ultima_execucao']:%d/%m/%Y}" if pd.notna(item["ultima_execucao"]) else "não registrada"),
+                           cinzas=())
+    sem_data = any(pd.isna(item["vencimento"]) for item in grupos["atrasadas"])
+    linha = escrever_grupo(linha, "atrasadas", f"Atrasadas{' ou sem data da última execução' if sem_data else ''}, mas já na "
+                           f"programação ({n['atrasadas']})", ["Será feita em", "OS"], na_agenda)
+    linha = escrever_grupo(linha, "fora", f"Com OS, mas fora da programação ({n['fora']})", ["Por quê", "OS"],
+                           lambda item: (motivo_de_fora(agenda, item), v.numero_ou_texto(item["os"])))
+    linha = escrever_grupo(linha, "depois", f"Serão feitas depois do vencimento ({n['depois']})", ["Será feita em", "OS"], na_agenda,
+                           nota="Recomendado: antecipar se houver horas livres; se não, aceitar o atraso."
+                                + excecao_das_legais(agenda, decididas, grupos["depois"]), altura=21)
+    if n["no_prazo"]:
+        inicio = linha + 1
+        linha = escrever_grupo(linha, "no_prazo", f"No prazo e já na programação: {n['no_prazo']}, nada a fazer {ABRIR}",
+                               ["Será feita em", "OS"], na_agenda, fortes=(), altura=21)
+        v.recolher_linhas(ws, inicio, linha - 2)
+
+
+def motivo_de_fora(agenda, item):
+    """Por que a OS da preventiva não está na semana."""
+    if item["observacao"]:
+        return item["observacao"]
+    os_ = agenda.tratada[agenda.tratada["numero_os"].astype(str) == item["os"]]
+    if prog.AGUARDANDO_PECA in set(os_["status"]):
+        return "Esperando peça"
+    return "Não coube na semana"
+
+
+def excecao_das_legais(agenda, decididas, linhas):
+    """A inspeção legal (NRs) não pode simplesmente aceitar o atraso: ' Exceção: a caldeira é inspeção legal (NRs)...'."""
+    das_legais = {item["id_plano"] for item in decididas["itens"].get(inspecoes.FORA_DO_PRAZO, [])}
+    maquinas = [f.com_artigo(f.nome_curto(item["tag"], agenda.maquinas)) for item in linhas if item["id_plano"] in das_legais]
+    if not maquinas:
+        return ""
+    if len(maquinas) > 3:
+        return f" Exceções: as {len(maquinas)} inspeções legais (NRs). {na_programacao(decididas['numero'][inspecoes.FORA_DO_PRAZO])}."
+    varias = len(maquinas) > 1
+    return (f" {'Exceções' if varias else 'Exceção'}: {f.juntar(maquinas)} {'são inspeções legais' if varias else 'é inspeção legal'} "
+            f"(NRs). {na_programacao(decididas['numero'][inspecoes.FORA_DO_PRAZO])}.")
+
+
+def prazo_da_inspecao(linha, referencia):
+    """'Vencida há 2 dias (12/12)', 'Vence amanhã, terça 15/12', 'Vence em 24 dias (07/01/2027)'."""
+    dias, vence = linha["dias_para_vencer"], linha["vencimento"]
+    if pd.isna(dias):
+        return "Vencimento desconhecido"
+    if dias < 0:
+        return f"Vencida há {quantas(-int(dias), 'dia', 'dias')} ({f.data_curta(vence, referencia)})"
+    if dias <= 1:
+        return f"Vence {'amanhã' if dias else 'hoje'}, {f.dia_longo(vence)}"
+    return f"Vence em {int(dias)} dias ({vence:%d/%m/%Y})"
+
+
+def aba_inspecoes_legais(livro, agenda, decididas):
+    """As que precisam de decisão em cima, depois as outras por prazo; as de mais de 90 dias ficam recolhidas."""
+    decidir = {item["id_plano"]: (decididas["numero"][assunto], item["recomendado"])
+               for assunto in [d.ABRIR_PREVENTIVA, prog.AGUARDANDO_PECA, *d.DAS_INSPECOES]
+               for item in decididas["itens"].get(assunto, []) if item["id_plano"] in agenda.legais_por_plano}
+    linhas = agenda.legais.to_dict("records")
+    agora = [linha for linha in linhas if linha["id_plano"] in decidir]
+    perto = [linha for linha in linhas if linha["id_plano"] not in decidir and linha["situacao"] != inspecoes.DEPOIS]
+    longe = [linha for linha in linhas if linha["id_plano"] not in decidir and linha["situacao"] == inspecoes.DEPOIS]
+    em_dia = len(perto) + len(longe)
+    if not linhas:
+        texto = "Nenhuma inspeção legal (NRs) marcada nos planos."
+    elif agora:
+        texto = f"{len(agora)} {'precisam' if len(agora) > 1 else 'precisa'} de decisão agora."
+        if em_dia:
+            texto += f" {f'As outras {em_dia} estão' if em_dia > 1 else 'A outra está'} em dia."
+    else:
+        texto = f"Nenhuma precisa de decisão agora. {f'As {em_dia} estão' if em_dia > 1 else 'A única marcada está'} em dia."
+    ws = v.nova_aba(livro, ABA_DAS_INSPECOES, f"inspeções legais (NRs), prazos contados de {agenda.hoje:%d/%m/%Y}", texto,
+                    [28, 42, 32, 36, 36])
+    linha = 4
+    if linhas:
+        v.cabecalho(ws, 4, ["Equipamento", "Inspeção legal (NRs)", "Prazo", "Recomendado", "Onde decidir"])
+        linha = 5
+    for item in [*agora, *perto, *longe]:
+        if longe and item is longe[0]:
+            v.secao(ws, linha + 1, f"{quantas(len(longe), 'vence', 'vencem')} depois de {inspecoes.FAIXAS[-1][0]} dias {ABRIR}")
+            linha += 2
+        numero, recomendado = decidir.get(item["id_plano"], (None, "Nada por enquanto"))
+        extra = item["observacao"] if item["observacao"] not in ("", "Sem OS aberta") and numero is None else ""
+        v.registro(ws, linha, [agenda.maquina(item["tag"]), item["tarefa"], prazo_da_inspecao(item, agenda.inicio), recomendado,
+                               na_programacao(numero) if numero else extra], fortes=(0, 3) if numero else (0,), altura=36 if numero else 28)
+        if numero:
+            v.pintar(ws, linha, 2, 4, v.FUNDO_GRAVE)
+        linha += 1
+    if longe:
+        v.recolher_linhas(ws, linha - len(longe), linha - 1)
+    v.rodape(ws, linha + 1, "Quais máquinas entram nesta lista e os prazos são definidos pelo Profissional Habilitado.")
+
+
+def erro_e_correcao(linha):
+    """(o que está errado, o que fazer) de um problema da limpeza. O que não está aqui aparece com o texto da limpeza."""
+    problema, detalhe = linha["problema"], str(linha["detalhe"])
+    escrito = detalhe[detalhe.index("'") + 1:detalhe.rindex("'")] if detalhe.count("'") >= 2 else detalhe
+    if problema == "TAG fora do padrão":
+        if escrito.strip() == linha["tag"]:
+            return f"TAG com espaço sobrando no {'começo' if escrito[:1].isspace() else 'fim'}", "Apagar o espaço"
+        return f'TAG digitada como "{escrito.strip()}"', f"Trocar por {linha['tag']}"
+    conhecidos = {
+        "TAG não existe no cadastro": (f'A TAG "{escrito.strip()}" não está no cadastro de equipamentos', "Corrigir a TAG ou cadastrar o "
+                                       "equipamento"),
+        "Data de fim antes do início": ("A data de fim é anterior ao início", "As duas datas estão invertidas: troque uma pela outra"),
+        "Descrição sem informação": (f'A descrição só diz "{escrito}"' if escrito.strip() else "A descrição está vazia",
+                                     "Escrever o que foi feito"),
+        "OS concluída sem horas reais": ("OS concluída sem as horas trabalhadas", "Preencher as horas trabalhadas"),
+        "OS duplicada": ("A OS veio duas vezes na exportação", "Conferir se está repetida no sistema"),
+        "Horas reais absurdas": (f"As horas trabalhadas não parecem certas: {detalhe.replace('.', ',')}", "Conferir as horas trabalhadas"),
+        "Número de OS repetido": ("O mesmo número foi usado em OS diferentes", "Corrigir o número no sistema"),
+    }
+    return conhecidos.get(problema, (problema, f.maiuscula(detalhe)))
+
+
+def aba_corrigir_dados(livro, agenda, novos):
+    n = len(novos)
+    texto = (f"{quantas(n, 'informação', 'informações')} para corrigir no sistema. Marque \"Sim\" quando corrigir." if n
+             else "Nenhum erro novo nesta semana.")
+    ws = v.nova_aba(livro, "Corrigir dados", "dados para corrigir: erros novos desta semana", texto, [29, 11, 48, 52, 14])
+    if n:
+        v.cabecalho(ws, 4, ["Equipamento", "OS", "O que está errado", "O que fazer", "Corrigido?"])
+    for linha, problema in enumerate(novos.to_dict("records"), start=5):
+        v.registro(ws, linha, [agenda.maquina(problema["tag"]), v.numero_ou_texto(problema["numero_os"]), *erro_e_correcao(problema), None],
+                   fortes=(0,), altura=25)
+        v.escolha(ws, linha, 6, ["Sim", "Não"])
+
+
+def aba_servico_em_aberto(livro, agenda, resumo, lista, momento):
+    ws = v.nova_aba(livro, "Serviço em aberto", "serviço em aberto (só para consulta)", f"{len(lista)} OS e "
+                    f"{f.numero(lista['horas_estimadas'].sum())} h em aberto em {momento:%d/%m/%Y}.", consulta=True)
+    planos = dict(zip(zip(agenda.tratada["numero_os"], agenda.tratada["tag"]), agenda.tratada["id_plano"]))
+    lista = lista.assign(id_plano=[planos.get(chave) for chave in zip(lista["numero_os"], lista["tag"])])
     colunas = [
         Coluna("OS", lambda linha: v.numero_ou_texto(linha["numero_os"]), 17),
-        Coluna("TAG", "tag", 11),
+        Coluna("Equipamento", lambda linha: agenda.maquina(linha["tag"]), 30),
         Coluna("Prioridade", "prioridade", 12, v.INTEIRO),
-        Coluna("Serviço", lambda linha: v.texto_normal(linha["descricao"]), 78),
+        Coluna("Serviço", agenda.servico, 50),
         Coluna("Idade (dias)", "idade_dias", 14, v.INTEIRO),
         Coluna("Horas", "horas_estimadas", 9, v.HORAS),
-        Coluna("Situação", "status", 18),
+        Coluna("Situação no sistema", "status", 21),
         Coluna("Tipo", "tipo", 13, recolhida=True),
         Coluna("Especialidade", "especialidade", 17, recolhida=True),
         Coluna("Abertura", "data_abertura", 17, v.DATA_HORA, True),
         Coluna("Descrição original", "descricao", 80, recolhida=True),
+        Coluna("TAG", "tag", 12, recolhida=True),
     ]
-    v.definir_larguras(ws, colunas)
     sem_horas = (~(lista["horas_estimadas"] > 0)).sum()
-    avisos = [(f"ATENÇÃO: {sem_horas} OS sem horas previstas somam zero, e o backlog real é maior.", False)] if sem_horas else []
-    linha = v.faixas(ws, 3, avisos, 8) + 1
-
     # As prioridades mudam com os dados (P2 (h), P3 (h)...): ficam recolhidas, com o que sobrar da tabela
     a_vista = ["especialidade", "Nº de OS", "Total (h)", "Backlog (semanas)"]
     resto = [nome for nome in resumo.columns if nome not in a_vista]
     larguras_livres = len(colunas) - 7                       # colunas recolhidas que a lista de baixo já abriu
     v.definir_larguras(ws, [*colunas, *[Coluna(None, None, 23, None, True)] * max(0, len(resto) - larguras_livres)])
+    avisos = [(f"ATENÇÃO: {sem_horas} OS sem horas previstas somam zero, e a fila real é maior.", False)] if sem_horas else []
+    linha = v.faixas(ws, 3, avisos, 8) + 1
     ultima = v.escrever_tabela(ws, linha, [
         Coluna("Especialidade", "especialidade", None), Coluna("OS", "Nº de OS", None, v.INTEIRO),
         Coluna("Horas", "Total (h)", None, v.HORAS),
@@ -520,275 +933,230 @@ def aba_backlog(livro, resumo, lista, momento):
     v.escrever_tabela(ws, ultima + 3, colunas, lista, filtro=True)
 
 
-def aba_preventivas(livro, horas, lista, referencia, aviso=""):
-    def os_da_preventiva(linha):
-        if pd.notna(linha["os_aberta"]):
-            return v.numero_ou_texto(linha["os_aberta"])
-        return "conferir" if linha["observacao"].startswith("Conferir antes de abrir") else "abrir OS"
-
-    lista = lista.assign(os=[os_da_preventiva(linha) for linha in lista.to_dict("records")])
-    contagem = lista["situacao"].value_counts()
-    nomes = {"Sem execução registrada": "sem execução registrada", "Atrasada": "atrasadas", "Vencendo": "vencendo"}
-    partes = [f"{contagem[situacao]} {nome}" for situacao, nome in nomes.items() if situacao in contagem]
-    ws = v.nova_aba(livro, "Preventivas", f"Preventivas da semana de {v.periodo(referencia, referencia + pd.Timedelta(days=6))}",
-                    f"{', '.join(partes)}." if partes else "Nenhuma atrasada ou vencendo.")
+def aba_dados_historico(livro, problemas, novos):
+    ws = v.nova_aba(livro, "Dados (histórico)", "todos os erros desde o começo (só para consulta)", "Só para consulta.", consulta=True)
+    contagem = pd.DataFrame({
+        "novos_semana": novos.groupby("problema").size(),
+        "historico": problemas.groupby("problema").size(),
+    }).fillna(0).astype(int).rename_axis("problema").reset_index()
     colunas = [
-        Coluna("Situação", "situacao", 24 if "Sem execução registrada" in contagem else 17),
-        Coluna("Vencimento", "vencimento", 18, v.DIA_E_ANO),      # com o ano: a atrasada pode ser de muito antes
-        Coluna("TAG", "tag", 11),
-        Coluna("Tarefa", "tarefa", 52),
-        Coluna("Horas", "horas_estimadas", 9, v.HORAS),
-        Coluna("OS", "os", 12),
-        Coluna("Observação", "observacao", 48, recolhida=tudo_vazio(lista, "observacao")),
-        Coluna("Plano", "id_plano", 11, recolhida=True),
-        Coluna("Especialidade", "especialidade", 17, recolhida=True),
-        Coluna("Periodicidade (dias)", "periodicidade_dias", 21, v.INTEIRO, True),
-        Coluna("Última execução", "ultima_execucao", 18, v.DATA_HORA, True),
-        Coluna("Dias de atraso", "dias_atraso", 15, v.INTEIRO, True),
-    ]
-    v.definir_larguras(ws, colunas)
-    abrir = int((lista["os"] == "abrir OS").sum())
-    avisos = [(f"ATENÇÃO. {aviso}", True)] if aviso else []
-    if abrir:
-        avisos.append((f"{abrir} sem OS aberta: abrir no sistema (arquivo preventivas_para_abrir).", False))
-    conferir = int((lista["os"] == "conferir").sum())
-    if conferir:
-        avisos.append((f"{conferir} para conferir antes de abrir: o motivo está na coluna Observação.", False))
-    linha = v.faixas(ws, 3, avisos, 7) + 1
-    ultima = v.escrever_tabela(ws, linha, colunas, lista, agrupar="situacao", filtro=True)
-    for r in range(linha + 1, ultima + 1):
-        if ws.cell(row=r, column=7).value in ("abrir OS", "conferir"):
-            v.em_vermelho(ws.cell(row=r, column=7))
-        if ws.cell(row=r, column=2).value != "Vencendo":
-            v.em_vermelho(ws.cell(row=r, column=2))
-    v.secao(ws, ultima + 2, "Horas de preventiva x capacidade da equipe")
-    v.escrever_tabela(ws, ultima + 3, [
-        Coluna("Especialidade", "especialidade", None), Coluna("Ocupação", "ocupacao", None, v.PCT),
-        Coluna("Horas", "horas_necessarias", None, v.HORAS), v.VAZIA, v.VAZIA, v.VAZIA, v.VAZIA,
-        Coluna("Atrasadas", "horas_atrasadas", None, v.HORAS), Coluna("Vencendo (h)", "horas_vencendo", None, v.HORAS),
-        Coluna("Capacidade (h)", "capacidade_h", None, v.HORAS)], horas)
-
-
-def prazo_da_inspecao(linha):
-    dias = linha["dias_para_vencer"]
-    if pd.isna(dias):
-        return "Vencimento desconhecido"
-    if dias == 0:
-        return "Vence hoje"
-    texto = quantas(abs(int(dias)), "dia", "dias")
-    return f"Vencida há {texto}" if dias < 0 else f"Vence em {texto}"
-
-
-def aba_inspecoes_legais(livro, resumo, tabela, aviso, exportacao):
-    """Vencidas primeiro, depois as de vencimento desconhecido e as que vencem em 30, 60 e 90 dias."""
-    contagem = resumo[resumo["quantidade"] > 0].iloc[:-1]     # a última linha é o total
-    partes = "; ".join(f"{linha.situacao.lower()}: {linha.quantidade}" for linha in contagem.itertuples())
-    ws = v.nova_aba(livro, "Inspeções legais (NRs)", "Inspeções legais (NRs)",
-                    f"{quantas(len(tabela), 'inspeção marcada', 'inspeções marcadas')}, com o prazo contado de "
-                    f"{exportacao:%d/%m/%Y}. A lista vai até 90 dias.")
-    if partes:
-        v.nota(ws, 3, partes[:1].upper() + partes[1:] + ".")
-    ate_90_dias = tabela[tabela["situacao"] != inspecoes.DEPOIS]
-    colunas = [
-        Coluna("Prazo", prazo_da_inspecao, 25),
-        Coluna("Vencimento", "vencimento", 14, v.DATA),
-        Coluna("TAG", "tag", 11),
-        Coluna("Inspeção", "tarefa", 46),
-        Coluna("OS", lambda linha: "sem OS" if pd.isna(linha["os_aberta"]) else v.numero_ou_texto(linha["os_aberta"]), 11),
-        # "Sem OS aberta" já está na coluna OS
-        Coluna("Observação", lambda linha: None if linha["observacao"] == "Sem OS aberta" else linha["observacao"], 42),
-        Coluna("Plano", "id_plano", 11, recolhida=True),
-        Coluna("Especialidade", "especialidade", 17, recolhida=True),
-        Coluna("Periodicidade (dias)", "periodicidade_dias", 21, v.INTEIRO, True),
-        Coluna("Última execução", "ultima_execucao", 18, v.DATA_HORA, True),
-        Coluna("Data prometida", "data_prometida", 16, v.DATA, True),
-        Coluna("Faixa", "situacao", 26, recolhida=True),
-    ]
-    v.definir_larguras(ws, colunas)
-    avisos = [(f"ATENÇÃO. {aviso}.", True)] if aviso else []
-    linha = v.faixas(ws, 4, avisos, 7) + 1
-    ultima = v.escrever_tabela(ws, linha, colunas, ate_90_dias)
-    for r, situacao in enumerate(ate_90_dias["situacao"], start=linha + 1):
-        if situacao in (inspecoes.VENCIDA, inspecoes.DESCONHECIDO):
-            for c in range(2, 8):
-                v.em_vermelho(ws.cell(row=r, column=c))
-    v.nota(ws, ultima + 2, "Quem define o que é inspeção legal (NRs) e o prazo é o Profissional Habilitado.")
-
-
-def colunas_dos_problemas():
-    return [
         Coluna("Problema", "problema", 40),
         Coluna("OS", lambda linha: v.numero_ou_texto(linha["numero_os"]), 11),
         Coluna("TAG", "tag", 12),
-        Coluna("Detalhe", "detalhe", 52),
+        Coluna("Detalhe", "detalhe", 82),
         Coluna("Tipo", "tipo", 13, recolhida=True),
         Coluna("Situação", "status", 16, recolhida=True),
         Coluna("Abertura", "data_abertura", 17, v.DATA_HORA, True),
         Coluna("Fim", "data_fim", 17, v.DATA_HORA, True),
     ]
-
-
-def aba_corrigir_dados(livro, novos, inicio, fim):
-    ws = v.nova_aba(livro, "Corrigir dados", "Dados para corrigir no sistema",
-                    f"{quantas(len(novos), 'problema novo', 'problemas novos')}, em OS abertas ou concluídas de "
-                    f"{v.periodo(inicio, fim - pd.Timedelta(days=1))}.")
-    v.definir_larguras(ws, colunas_dos_problemas())
-    v.escrever_tabela(ws, 4, colunas_dos_problemas(), novos, agrupar="problema", filtro=True)
-
-
-def aba_dados_historico(livro, problemas, novos):
-    ws = v.nova_aba(livro, "Dados (histórico)", "Problemas nos dados desde o começo", "Só para consulta.", consulta=True)
-    contagem = pd.DataFrame({
-        "novos_semana": novos.groupby("problema").size(),
-        "historico": problemas.groupby("problema").size(),
-    }).fillna(0).astype(int).rename_axis("problema").reset_index()
-    v.definir_larguras(ws, colunas_dos_problemas())
+    v.definir_larguras(ws, colunas)
     ultima = v.escrever_tabela(ws, 4, [
         Coluna("Problema", "problema", None), Coluna("Semana", "novos_semana", None, v.INTEIRO),
         Coluna("Total", "historico", None, v.INTEIRO)], contagem)
     v.secao(ws, ultima + 2, "Todas as OS com problema")
-    v.escrever_tabela(ws, ultima + 3, colunas_dos_problemas(), problemas, filtro=True)
+    v.escrever_tabela(ws, ultima + 3, colunas, problemas, filtro=True)
 
 
-def aba_log(livro, log, diagnostico, totais):
-    ws = v.nova_aba(livro, "Log", "O que a limpeza mudou nos dados", totais, consulta=True)
-    colunas = [Coluna("Regra", "regra", 64), Coluna("Ação", "acao", 37), Coluna("Linhas", "linhas_afetadas", 11, v.INTEIRO),
-               Coluna("Exemplos", "exemplos", 80)]
-    v.definir_larguras(ws, colunas)
-    ultima = v.escrever_tabela(ws, 4, colunas, log)
-    v.secao(ws, ultima + 2, "Diagnóstico dos dados de entrada")
-    v.escrever_tabela(ws, ultima + 3, [
-        Coluna("Coluna", "coluna", None), Coluna("Tipo", "tipo", None), Coluna("Vazios", "vazios", None, v.INTEIRO),
-        Coluna("% vazios", "pct_vazios", None, v.PCT_ESQUERDA)], diagnostico)
-
-
-def gerar_relatorio(caminho, semana, serie, periodo_12, backlog_resumo, backlog_lista,
-                    preventivas_horas, preventivas_lista, problemas, problemas_semana, log, diagnostico, totais,
-                    inspecoes_legais, mais_quebra):
+def gerar_relatorio(caminho, semana, agenda, decididas, serie, periodo_12, backlog_resumo, backlog_lista, problemas,
+                    problemas_semana, sem_componente):
     """Cria o Excel da semana, com as abas do dia a dia na frente e as de consulta no fim.
 
-    inspecoes_legais: (resumo, tabela, aviso) de src/inspecoes.py.
-    mais_quebra: (tabela, sem_componente, dias, minimo) da Fase 4.
+    semana: dicionário com inicio, fim, ressalvas, avisos_dados, observacoes, historico_desde, aviso_preventivas e
+    arquivo_para_abrir. agenda e decididas: os mesmos da Programação, para os números das decisões baterem.
     """
-    livro = novo_livro()
-    resumo, linha = aba_resumo(livro, semana, serie, periodo_12, inspecoes_legais[0], len(problemas_semana))
-    tabela, sem_componente, dias, minimo = mais_quebra
-    aba_o_que_mais_quebra(livro, tabela, sem_componente, semana["fim"], dias, minimo)
-    aba_backlog(livro, backlog_resumo, backlog_lista, semana["fim"])
-    aba_preventivas(livro, preventivas_horas, preventivas_lista, semana["programada"], semana.get("aviso_preventivas", ""))
-    aba_inspecoes_legais(livro, *inspecoes_legais, semana["exportacao"])
-    aba_corrigir_dados(livro, problemas_semana, semana["inicio"], semana["fim"])
-    graficos_do_resumo(resumo, linha, serie, *aba_12_semanas(livro, serie))
+    livro = v.novo_livro(v.RELATORIO)
+    aba_resumo(livro, semana, agenda, decididas, serie, periodo_12, agenda.legais, problemas_semana)
+    aba_onde_agir(livro, agenda, sem_componente)
+    aba_preventivas(livro, agenda, decididas, semana["arquivo_para_abrir"], semana.get("aviso_preventivas", ""))
+    aba_inspecoes_legais(livro, agenda, decididas)
+    aba_corrigir_dados(livro, agenda, problemas_semana)
+    aba_servico_em_aberto(livro, agenda, backlog_resumo, backlog_lista, semana["fim"])
+    aba_12_semanas(livro, serie, semana["historico_desde"])
     aba_dados_historico(livro, problemas, problemas_semana)
-    aba_log(livro, log, diagnostico, totais)
-    livro.save(caminho)
+    v.gravar(livro, caminho)
 
 
 # ---------------------------------------------------------------------------
 # Histórico de manutenções: arquivo separado
 # ---------------------------------------------------------------------------
 
-def nota_custo(custo_status):
-    """Frase com o custo total e quantas OS estão sem custo."""
-    total = custo_status.iloc[-1]   # a última linha é o total
-    texto = f"Custo de material: R$ {numero_br(total['custo_material'], 2)} em {numero_br(total['total_os'])} OS."
-    sem_custo = [f"{numero_br(total[coluna])} com custo {nome}" for coluna, nome in
-                 [("custo_zero", "zero"), ("custo_vazio", "vazio")] if total[coluna]]
-    if sem_custo:
-        texto += f" Atenção: {' e '.join(sem_custo)} (sem material ou não lançado)."
-    return texto
+ACOMPANHAR, MAIS_UM_MES, SEM_CAUSA = "Acompanhar", "Acompanhar mais um mês", "desconhecida"
+# Causa com mais horas paradas -> o que se recomenda
+POR_CAUSA = {"desgaste": "Ver se a peça precisa ser trocada mais cedo", "elétrica": "Inspecionar a parte elétrica",
+             "lubrificação": "Rever o plano de lubrificação", "operação": "Orientar os operadores",
+             SEM_CAUSA: "Registrar a causa nas OS", hist.NAO_INFORMADA: "Registrar a causa nas OS"}
 
 
-def aba_equipamentos(livro, historico):
-    ficha = historico["ficha"].merge(
-        historico["custos"][["tag", "custo_em_aberto", "pct_total"]], on="tag", how="left")
+def por_que_parou(linha):
+    """'Parou 22 vezes. Causa principal: desgaste (50% das horas).'."""
+    if not linha["falhas"] > 0:
+        return "Fora do cadastro de equipamentos" if linha["descricao"] == hist.FORA_DO_CADASTRO else "Não parou por defeito"
+    texto = f"Parou {quantas(int(linha['falhas']), 'vez', 'vezes')}."
+    causa, parte = linha["principal_causa"], linha["pct_principal"]
+    sem_causa = causa in (SEM_CAUSA, hist.NAO_INFORMADA)
+    if pd.isna(parte):
+        texto += " Sem tempo parado registrado."
+    else:
+        quanto = f"({f.numero(parte * 100, 0)}% das horas)"
+        texto += (f" A maior parte sem causa registrada {quanto}." if sem_causa and parte > 0.5
+                  else f" Causa principal: {'não registrada' if sem_causa else causa} {quanto}.")
+    return texto + ("" if linha["base_mtbf"] == "ok" else " Poucas paradas para concluir.")
+
+
+def recomendado_do_equipamento(linha):
+    if not linha["falhas"] > 0:
+        return "Corrigir a TAG nas OS" if linha["descricao"] == hist.FORA_DO_CADASTRO else "Nada por enquanto"
+    return ACOMPANHAR if linha["base_mtbf"] != "ok" else POR_CAUSA.get(linha["principal_causa"], ACOMPANHAR)
+
+
+def nomes_do_historico(tabela):
+    """{TAG: nome}. Fora do cadastro: 'XX-999 (fora do cadastro)'."""
+    nomes = f.nomes_dos_equipamentos(tabela[tabela["descricao"] != hist.FORA_DO_CADASTRO])
+    fora = tabela.loc[tabela["descricao"] == hist.FORA_DO_CADASTRO, "tag"]
+    return {**nomes, **{tag: f"{tag} (fora do cadastro)" for tag in fora}}
+
+
+def aba_equipamentos(livro, historico, nomes):
+    ficha = historico["ficha"].to_dict("records")
     inicio, fim = historico["periodo"]
-    ws = v.nova_aba(livro, "Equipamentos", "Equipamentos, do que mais parou para o que menos parou",
-                    f"{cfg.NOME_PLANTA}, {v.periodo(inicio, fim - pd.Timedelta(days=1))}. {cfg.AVISO_DADOS} {v.MAIS_COLUNAS}")
-    v.nota(ws, 3, nota_custo(historico["custo_status"]))
+    em = f"em {f.duracao(inicio, fim)}"
+    primeiros = [linha for linha in ficha[:cfg.PRIMEIROS_DA_LISTA] if linha["falhas"] > 0]
+    outros = ficha[len(primeiros):]
+    n = len(primeiros)
+    quais = f"as {n} máquinas que mais ficaram paradas {em}" if n > 1 else f"a máquina que mais ficou parada {em}"
+    texto = (f'Para planejar o mês: {quais}. Para decidir a semana, use "Onde agir primeiro", no Relatório.' if n
+             else f"Nenhuma máquina parou por defeito {em}.")
+    ws = v.nova_aba(livro, "Equipamentos", f"equipamentos que mais pararam {em}", texto, [4, 26, 14, 44, 31, 25, 27])
+    titulos = ["", "Equipamento", "Horas paradas", "Por quê", "Recomendado", "Ou então", "Sua escolha"]
 
-    def causa(linha):
-        poucas = linha["base_mtbf"] == "poucas falhas" and linha["falhas"] > 0
-        return f"{linha['principal_causa']} (poucas falhas)" if poucas else linha["principal_causa"]
-    colunas = [
-        Coluna("TAG", "tag", 10),
-        Coluna("Equipamento", "descricao", 31),
-        Coluna("Falhas", "falhas", 10, v.INTEIRO),
-        Coluna("Horas paradas", "tempo_parado_h", 16, v.HORAS),
-        Coluna("Disponibilidade", "disponibilidade", 17, v.PCT),
-        Coluna("Principal causa", causa, 33),
-        Coluna("Material (R$)", "custo_material", 16, v.DINHEIRO),
-        Coluna("Criticidade", "criticidade", 13, recolhida=True),
-        Coluna("Tipo", "tipo", 23, recolhida=True),
-        Coluna("MTBF (h)", "mtbf_h", 12, v.UMA_CASA, True),
-        Coluna("MTTR (h)", "mttr_h", 12, v.UMA_CASA, True),
-        Coluna("Base do MTBF", "base_mtbf", 16, recolhida=True),
-        Coluna("% das horas na causa", "pct_principal", 22, v.PCT, True),
-        Coluna("Total de OS", "total_os", 13, v.INTEIRO, True),
-        Coluna("OS com custo zero", "custo_zero", 19, v.INTEIRO, True),
-        Coluna("OS com custo vazio", "custo_vazio", 20, v.INTEIRO, True),
-        Coluna("Custo em OS em aberto (R$)", "custo_em_aberto", 28, v.CENTAVOS, True),
-        Coluna("% do custo total", "pct_total", 18, v.PCT, True),
-    ]
-    v.definir_larguras(ws, colunas)
+    def escrever_equipamento(linha, posicao, equipamento, altura, fortes, ou_entao=""):
+        horas = equipamento["tempo_parado_h"]
+        v.registro(ws, linha, [posicao, nomes[equipamento["tag"]], None if pd.isna(horas) else round(horas, 1), por_que_parou(equipamento),
+                               recomendado_do_equipamento(equipamento), ou_entao, None], fortes=fortes, altura=altura)
+        ws.cell(linha, 4).number_format = "#,##0.0"
+
+    linha = 5
+    if n:
+        v.cabecalho(ws, 4, titulos)
+        v.contador(ws, 3, 8, 5, 4 + n)
+        v.barras_na_celula(ws, 4, 5, 4 + n)
+    for posicao, equipamento in enumerate(primeiros, start=1):
+        # Quando o recomendado já é acompanhar, a outra saída é agir
+        ou_entao = "Procurar a causa agora" if recomendado_do_equipamento(equipamento) == ACOMPANHAR else MAIS_UM_MES
+        escrever_equipamento(linha, posicao, equipamento, 41, (0, 1), ou_entao)
+        v.escolha(ws, linha, 8, [recomendado_do_equipamento(equipamento), ou_entao])
+        linha += 1
+    if outros:
+        v.secao(ws, linha + 1, (f"{'Os outros' if n else 'Os'} {len(outros)} equipamentos" if len(outros) > 1 else
+                                "O outro equipamento" if n else "O equipamento") + f" {ABRIR}")
+        v.cabecalho(ws, linha + 2, titulos)
+        primeira = linha + 2
+        linha += 3
+        for posicao, equipamento in enumerate(outros, start=n + 1):
+            escrever_equipamento(linha, posicao, equipamento, 33, ())
+            linha += 1
+        v.recolher_linhas(ws, primeira, linha - 1)
+    notas = [SO_AQUI] if n else []
     if historico["depois_do_periodo"]:
-        v.nota(ws, 4, f"{numero_br(historico['depois_do_periodo'])} OS abertas depois do período entram no "
-                      "total de OS e no custo, mas não nas falhas nem nas horas paradas.")
-    ultima = v.escrever_tabela(ws, 5, colunas, ficha, filtro=True, congelar=True)
-    v.nota(ws, ultima + 2, f"Poucas falhas = menos de {cfg.MINIMO_FALHAS_MTBF}: a causa e o MTBF são só indício.")
-    # Embaixo da tabela: à direita dela, ficava fora da tela
-    v.grafico_barras(ws, f"B{ultima + 4}", "10 com mais horas paradas", 5, 5,
-                     min(ultima, 15), "0")
+        notas.append(f"{f.numero(historico['depois_do_periodo'], 0)} OS abertas depois do período entram no custo, mas não nas paradas.")
+    for posicao, texto in enumerate(notas, start=1):
+        v.rodape(ws, linha + posicao, texto)
 
 
-def aba_causas_e_custo(livro, historico):
-    causas, custos, status = historico["causas"], historico["custos"].head(10), historico["custo_status"]
-    ws = v.nova_aba(livro, "Causas e custo", "Por que param e quanto custam", nota_custo(status))
-    if historico["falhas_fora_do_cadastro"]:
-        v.nota(ws, 3, f"{historico['falhas_fora_do_cadastro']} falhas em TAG fora do cadastro não entram nas falhas nem "
-                      "nas horas, como no relatório semanal.")
-    colunas = [
-        Coluna("Causa", "causa_falha", 22),
-        Coluna("Horas paradas", "tempo_parado_h", 16, v.HORAS),
-        Coluna("% das horas", "pct_total", 14, v.PCT),
-        Coluna("Falhas", "falhas", 12, v.INTEIRO),
-        Coluna("% acumulado", "pct_acumulado", 20, v.PCT, True),
-        Coluna("Falhas sem duração", "falhas_sem_duracao", 20, v.INTEIRO, True),
-        Coluna("Corretivas", "corretivas", 12, v.INTEIRO, True),
-    ]
-    v.definir_larguras(ws, colunas)
-    ultima = v.escrever_tabela(ws, 4, colunas, causas)
-    v.nota(ws, ultima + 1, "Desconhecida = procurada e não encontrada. Não informada = campo vazio.")
-    v.grafico_barras(ws, "J4", "Horas paradas por causa", 3, 4, ultima, "0", 6.5)
-
-    linha = max(ultima + 4, 20)        # embaixo do primeiro gráfico
-    v.secao(ws, linha, f"Os {len(custos)} com maior custo de material" if len(custos) > 1 else "Custo de material")
-    ultima = v.escrever_tabela(ws, linha + 1, [
-        Coluna("TAG", "tag", None), Coluna("Material (R$)", "custo_material", None, v.DINHEIRO),
-        Coluna("% do custo", "pct_total", None, v.PCT)], custos)
-    v.grafico_barras(ws, f"J{linha}", "Material por equipamento (R$)", 3, linha + 1, ultima, "#,##0", 8)
-    v.secao(ws, ultima + 2, "De onde vem o custo: situação da OS")
-    v.escrever_tabela(ws, ultima + 3, [
-        Coluna("Situação da OS", "status", None), Coluna("Material (R$)", "custo_material", None, v.DINHEIRO),
-        Coluna("OS", "total_os", None, v.INTEIRO), Coluna("Custo zero", "custo_zero", None, v.INTEIRO),
-        Coluna("OS com custo vazio", "custo_vazio", None, v.INTEIRO)], status)
+def frase_das_causas(causas, custos, total, nomes):
+    """'Desgaste causa 40% das horas paradas. As 3 envasadoras são os equipamentos que mais gastam material...'."""
+    frases = []
+    if len(causas) and causas["tempo_parado_h"].sum() > 0:
+        maior = causas.iloc[0]
+        parte = f"{f.numero(maior['pct_total'] * 100, 0)}% das horas paradas"
+        if maior["causa_falha"] in (SEM_CAUSA, hist.NAO_INFORMADA):
+            frases.append(f"{parte} não têm causa registrada.")
+        elif maior["causa_falha"] == hist.VARIAS_CAUSAS:
+            frases.append(f"{parte} têm mais de uma causa.")
+        else:
+            frases.append(f"{f.maiuscula(maior['causa_falha'])} causa {parte}.")
+    gastam = [nomes[tag] for tag in custos.loc[custos["custo_material"] > 0, "tag"].head(3)]
+    if len(gastam) == 3 and len({nome.split()[0] for nome in gastam}) == 1 and not f.so_codigo(gastam[0]):
+        tipo = gastam[0].split()[0].lower()
+        iguais = sum(nome.split()[0].lower() == tipo for nome in nomes.values())
+        quais = f"{'As' if f.feminino(tipo) else 'Os'} 3 {f.plural(tipo)}" if iguais == 3 else None
+        frases.append(f"{quais or f.maiuscula(f.juntar(gastam))} são os equipamentos que mais gastam material.")
+    elif gastam:
+        frases.append(f"{f.juntar(gastam)} {'são os equipamentos que mais gastam' if len(gastam) > 1 else 'é o equipamento que mais gasta'} "
+                      "material.")
+    sem_custo = int(total["custo_zero"] + total["custo_vazio"])
+    if sem_custo:
+        frases.append(f"O gasto real pode ser maior: {f.numero(sem_custo, 0)} de {f.numero(total['total_os'], 0)} ordens não têm custo "
+                      "lançado.")
+    return " ".join(frases)
 
 
-def aba_linha_do_tempo(livro, historico, removidas):
+def aba_causas_e_custo(livro, historico, nomes):
+    causas, custos, status = historico["causas"], historico["custos"], historico["custo_status"]
+    ws = v.nova_aba(livro, "Causas e custo", "por que param e quanto custam", frase_das_causas(causas, custos, status.iloc[-1], nomes)
+                    or "Nenhuma parada e nenhum custo no período.", [32, 18, 20, 42])
+
+    def sem_custo(linha):
+        return f"{linha['custo_zero'] + linha['custo_vazio']} de {linha['total_os']}"
+
+    def escrever_linha(linha, valores, fortes, altura, formato):
+        v.registro(ws, linha, valores, fortes=fortes, altura=altura)
+        ws.cell(linha, 3).number_format, ws.cell(linha, 4).number_format = formato, "0%"
+
+    v.secao(ws, 4, "Por que as máquinas param")
+    v.cabecalho(ws, 5, ["Causa", "Horas paradas", "Parte do total", "O que fazer"])
+    nomes_das_causas = {SEM_CAUSA: "Causa não registrada", hist.NAO_INFORMADA: "Causa não informada (campo vazio)"}
+    linha = 6
+    for causa in causas.to_dict("records"):
+        nome = causa["causa_falha"]
+        escrever_linha(linha, [nomes_das_causas.get(nome, f.maiuscula(nome)), round(causa["tempo_parado_h"], 1), causa["pct_total"],
+                               POR_CAUSA.get(nome, ACOMPANHAR)], (0,), 23, "#,##0.0")
+        linha += 1
+    v.barras_na_celula(ws, 3, 6, linha - 1)
+    if fora := historico["falhas_fora_do_cadastro"]:
+        v.rodape(ws, linha, f"{quantas(fora, 'parada', 'paradas')} em TAG fora do cadastro {'fica' if fora == 1 else 'ficam'} de fora, como no "
+                 "Relatório.")
+        linha += 1
+
+    linha += 1
+    v.secao(ws, linha, f"Onde o material custa mais (total de R$ {f.numero(custos['custo_material'].sum(), 2)})")
+    v.cabecalho(ws, linha + 1, ["Equipamento", "Custo (R$)", "Parte do total", "Ordens sem custo lançado"])
+    primeira, primeiros = linha + 2, cfg.PRIMEIROS_DA_LISTA
+    linha = primeira
+    for posicao, custo in enumerate(custos.to_dict("records")):
+        if posicao == primeiros:
+            outros = len(custos) - primeiros
+            v.secao(ws, linha + 1, f"{f'Os outros {outros} equipamentos' if outros > 1 else 'O outro equipamento'} {ABRIR}")
+            linha += 2
+        escrever_linha(linha, [nomes.get(custo["tag"], custo["tag"]), custo["custo_material"], custo["pct_total"], sem_custo(custo)],
+                       (0,) if posicao < primeiros else (), 23, "#,##0")
+        linha += 1
+    v.barras_na_celula(ws, 3, primeira, primeira + min(len(custos), primeiros) - 1)
+    if len(custos) > primeiros:
+        v.recolher_linhas(ws, primeira + primeiros + 2, linha - 1)
+
+    v.secao(ws, linha + 1, "Custo por situação da OS (clique no + para abrir)")
+    linha += 2
+    for situacao in status.to_dict("records"):
+        escrever_linha(linha, [situacao["status"], situacao["custo_material"], None, sem_custo(situacao)], (), 21, "#,##0")
+        linha += 1
+    v.recolher_linhas(ws, linha - len(status), linha - 1)
+
+
+def aba_linha_do_tempo(livro, historico, nomes):
     linha_do_tempo = historico["linha_do_tempo"]
-    repetidas = f" {removidas} linhas duplicadas saíram na limpeza." if removidas else ""
-    ws = v.nova_aba(livro, "Linha do tempo", "Todas as OS, por equipamento",
-                    f"{numero_br(len(linha_do_tempo))} OS. Escolha o equipamento no filtro da coluna TAG. Parada (h) é o "
-                    f"tempo escrito na OS.{repetidas}", consulta=True)
+    ws = v.nova_aba(livro, "Linha do tempo", "todas as ordens (só para consulta)", f"{f.numero(len(linha_do_tempo), 0)} OS. Escolha o "
+                    "equipamento no filtro da coluna Equipamento.", consulta=True)
+    sem_observacao = linha_do_tempo["observacao"].fillna("").eq("").all()       # só ocupa espaço quando há alguma
     colunas = [
-        Coluna("TAG", "tag", 10),
+        Coluna("Equipamento", lambda linha: nomes.get(linha["tag"], linha["tag"]), 30),
         Coluna("Abertura", "data_abertura", 13, v.DATA),
         Coluna("OS", lambda linha: v.numero_ou_texto(linha["numero_os"]), 10),
         Coluna("Tipo", "tipo", 13),
         Coluna("Serviço", lambda linha: v.texto_normal(linha["descricao"]), 82),
         Coluna("Parada (h)", "parado_relogio_h", 13, v.HORAS),
         Coluna("Causa", "causa_falha", 16),
-        Coluna("Observação", "observacao", 40, recolhida=tudo_vazio(linha_do_tempo, "observacao")),
+        Coluna("Observação", "observacao", 40, recolhida=sem_observacao),
         Coluna("Situação", "status", 17, recolhida=True),
         Coluna("Especialidade", "especialidade", 17, recolhida=True),
         Coluna("Parou?", "parada_equipamento", 10, recolhida=True),
@@ -796,18 +1164,20 @@ def aba_linha_do_tempo(livro, historico, removidas):
         Coluna("Abertura com hora", "data_abertura", 19, v.DATA_HORA, True),
         Coluna("Fim", "data_fim", 18, v.DATA_HORA, True),
         Coluna("Descrição original", "descricao", 80, recolhida=True),
+        Coluna("TAG", "tag", 10, recolhida=True),
     ]
     v.definir_larguras(ws, colunas)
     v.escrever_tabela(ws, 4, colunas, linha_do_tempo, filtro=True, congelar=True)
 
 
-def gerar_historico(caminho, historico, removidas):
-    """Excel do histórico. removidas: quantas linhas duplicadas a limpeza tirou."""
-    livro = novo_livro()
-    aba_equipamentos(livro, historico)
-    aba_causas_e_custo(livro, historico)
-    aba_linha_do_tempo(livro, historico, removidas)
-    livro.save(caminho)
+def gerar_historico(caminho, historico):
+    """Excel do histórico."""
+    livro = v.novo_livro(v.HISTORICO)
+    nomes = nomes_do_historico(pd.concat([historico["ficha"], historico["custos"]])[["tag", "descricao"]].drop_duplicates("tag"))
+    aba_equipamentos(livro, historico, nomes)
+    aba_causas_e_custo(livro, historico, nomes)
+    aba_linha_do_tempo(livro, historico, nomes)
+    v.gravar(livro, caminho)
 
 
 # ---------------------------------------------------------------------------

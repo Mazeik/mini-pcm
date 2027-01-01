@@ -57,6 +57,14 @@ MINIMO_FALHAS_MTBF = 10       # menos que isso: "poucas falhas"
 JANELA_REPETICAO_DIAS = 90    # falha repetida: mesmo equipamento e componente...
 MINIMO_REPETICOES = 3         # ...com essa quantidade de corretivas na janela
 
+# --- O que aparece nas planilhas (src/relatorio.py) ----------------------------
+# Limites aceitos em 01/01/2027. Mudam só o que aparece, e não a programação nem os indicadores
+HORAS_LIVRES_DO_DIA = 1       # menos que isso de horas livres no dia (já sem a reserva): "cheio"
+HORAS_PARA_PEGAR_SERVICO = 5  # na semana: quem tem isso ou mais entra no quadro "quem pode pegar mais serviço"
+SEMANAS_COMPARADAS = 12       # o "normal" do Resumo vem das últimas 12 semanas...
+SEMANAS_EXTREMAS = 2          # ...e "melhor" ou "pior" é estar entre as 2 melhores ou as 2 piores delas
+PRIMEIROS_DA_LISTA = 5        # defeitos e equipamentos à vista; os outros ficam recolhidos
+
 # --- Travas de entrada (src/travas.py) ---------------------------------------
 HORAS_SEMANA_MAXIMA = 60      # por técnico; 0 = férias
 HORAS_OS_MAXIMA = 500         # HH estimadas de uma OS em aberto

@@ -1604,10 +1604,10 @@ def para_decidir(candidatas, nao_programadas, avisos, paradas=None, conferir=Non
     tabela["ordem"] = tabela["assunto"].map(ordem.index)
     tabela = tabela.sort_values(["ordem", "posicao", "prioridade", "numero_os"])
     colunas = ["assunto", "numero_os", "tag", "tipo", "prioridade", "prioridade_efetiva", "idade_dias",
-               "criticidade", "especialidade", "executantes", "horas_estimadas", "detalhe"]
+               "criticidade", "especialidade", "executantes", "horas_estimadas", "detalhe", "descricao", "id_plano"]
     tabela = tabela.reset_index(drop=True)
     veio_da_programacao = tabela["da_programacao"].eq(True)
-    tabela = tabela[colunas]
+    tabela = tabela.reindex(columns=colunas)
     if inspecoes is None or inspecoes.empty:
         return tabela
     # A mesma OS não precisa aparecer duas vezes pelo mesmo motivo: sai a linha comum com o motivo já escrito
@@ -1619,7 +1619,7 @@ def para_decidir(candidatas, nao_programadas, avisos, paradas=None, conferir=Non
               for veio, numero, detalhe, assunto in zip(veio_da_programacao, tabela["numero_os"], tabela["detalhe"],
                                                         tabela["assunto"])]
     tabela = tabela[~pd.Series(repete, index=tabela.index, dtype=bool)]
-    return pd.concat([inspecoes[colunas], tabela], ignore_index=True)
+    return pd.concat([inspecoes.reindex(columns=colunas), tabela], ignore_index=True)
 
 
 def comparar_versoes(candidatas, resultados):
@@ -1641,7 +1641,8 @@ def comparar_versoes(candidatas, resultados):
         linhas["OS prometidas mantidas"].append(f"{escolhidas['dia_fixo'].notna().sum()} de {prometidas.sum()}")
         linhas["Horas programadas"].append(escolhidas["horas_estimadas"].sum())
         linhas["Valor programado"].append(escolhidas["valor"].sum())
-        linhas["% do valor possível"].append(escolhidas["valor"].sum() / candidatas["valor"].sum())
+        total = candidatas["valor"].sum()       # semana sem nenhuma OS: não faltou nada, então 100%
+        linhas["% do valor possível"].append(escolhidas["valor"].sum() / total if total else 1.0)
         linhas["OS prioridade 1 e 2 programadas"].append(
             f"{(escolhidas['prioridade'] <= 2).sum()} de {urgentes.sum()}")
         linhas["OS que voltam para o programador"].append(len(nao))
