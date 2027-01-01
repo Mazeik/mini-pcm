@@ -53,15 +53,11 @@ HORAS = '#,##0.0;-#,##0.0;"–"'
 INTEIRO = "#,##0"
 UMA_CASA = "#,##0.0"
 PCT = "0.0%"
-DINHEIRO = "#,##0"
 CENTAVOS = "#,##0.00"
 DATA = "dd/mm/yyyy"
 DATA_HORA = "dd/mm/yyyy hh:mm"
-DIA = "[$-416]ddd dd/mm"      # seg 14/12 ([$-416] = em português). Só para datas da semana que está no título
-DIA_E_ANO = "[$-416]ddd dd/mm/yyyy"
 # Numa coluna muito larga, o número à direita ficaria longe do resto da tabela
 UMA_CASA_ESQUERDA = "#,##0.0;-#,##0.0"
-PCT_ESQUERDA = "0.0%;-0.0%"
 A_DIREITA = {HORAS, INTEIRO, UMA_CASA, PCT, CENTAVOS}
 
 MEIO = Alignment(vertical="center")
@@ -70,7 +66,6 @@ ESQUERDA_QUEBRANDO = Alignment(horizontal="left", vertical="center", wrap_text=T
 
 ALTURA_LINHA = 18
 PRIMEIRA = 2                  # as tabelas começam na coluna B; a A é só margem
-MAIS_COLUNAS = "Mais colunas: + no alto da planilha."
 
 # Uma coluna da tabela. origem: nome da coluna nos dados ou função que recebe a linha (um dicionário).
 # recolhida: continua na aba, mas só aparece ao clicar no +

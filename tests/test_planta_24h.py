@@ -102,30 +102,29 @@ def escala_12x36(noite=("T02", "T04", "T07", "T10")):
 def test_rotina_sem_escala_usa_a_jornada_e_avisa(rodar):  # noqa: F811
     abas, saida = rodar(escala=False)
     assert "AVISO, escala: Sem escala.csv" in saida
-    assert "Informar a escala dos técnicos" in texto_da_aba(abas, "Para decidir")
-    assert "a mesma jornada" in saida and "Seg 14/12" in texto_da_aba(abas, "Horas da equipe")
+    assert "Informar a escala dos técnicos" in texto_da_aba(abas, "Decidir")
+    assert "a mesma jornada" in saida and "seg 14/12" in texto_da_aba(abas, "Horas da equipe")
 
 
 def test_rotina_com_escala_12x36(rodar):  # noqa: F811
     escala = escala_12x36()
     abas, saida = rodar(escala=escala)
     assert "AVISO, escala" not in saida
-    assert "escala dos técnicos" not in texto_da_aba(abas, "Para decidir")
+    assert "escala dos técnicos" not in texto_da_aba(abas, "Decidir")
+    nomes = pd.read_csv(rotina.BRUTOS / "tecnicos.csv", sep=";", encoding="utf-8-sig").set_index("nome")["id_tecnico"]
     trabalha = {(linha.id_tecnico, linha.data): linha.horas for linha in escala.itertuples()}
-    datas = set()
+    dias = set()
     for linha in abas["Quem faz o quê"]:
-        data = next((c for c in linha if hasattr(c, "weekday")), None)     # a 1ª data da linha é o dia do serviço
-        if data is not None:
-            datas.add(data.weekday())
-            codigo = next(c for c in linha if re.fullmatch(r"T\d\d", str(c)))
-            assert trabalha[(codigo, f"{data:%d/%m/%Y}")] == 12
-    assert 6 in datas          # alguém trabalha no domingo
+        if linha and linha[0] in nomes.index:                              # técnico e dia: "Carlos Mendes", "seg 14/12"
+            dias.add(linha[1][:3])
+            assert trabalha[(nomes[linha[0]], f"{linha[1][4:]}/2026")] == 12
+    assert "dom" in dias       # alguém trabalha no domingo
 
 
 def test_rotina_com_dia_faltando_avisa(rodar):  # noqa: F811
     abas, saida = rodar(escala=escala_12x36().iloc[1:])
     assert "AVISO, escala: Dias que faltam na escala contam como folga: T01 (14/12)" in saida
-    assert "Completar a escala dos técnicos" in texto_da_aba(abas, "Para decidir")
+    assert "Completar a escala dos técnicos" in texto_da_aba(abas, "Decidir")
 
 
 def test_rotina_com_escala_errada_para_sem_gravar_nada(rodar, tmp_path):  # noqa: F811
@@ -147,21 +146,17 @@ def test_rotina_avisa_quando_o_tempo_da_otimizacao_acaba(rodar, monkeypatch):  #
     monkeypatch.setattr(rotina.programacao, "programar_otimizado", sem_prova)
     abas, saida = rodar()
     assert "AVISO, programação: O tempo da otimização acabou (mecânica)" in saida
-    assert "Programação sem prova de ser a melhor" in texto_da_aba(abas, "Para decidir")
+    assert "O tempo da otimização acabou (mecânica)" in texto_da_aba(abas, "Decidir")
 
 
 def test_csv_de_preventivas_repete_as_datas_da_programacao(rodar, tmp_path):  # noqa: F811
     abas, _ = rodar()
     csv = pd.read_csv(next(tmp_path.glob("saidas/preventivas_para_abrir_*.csv")), sep=";", encoding="utf-8-sig")
-    comeca = {}
-    for linha in abas["Quem faz o quê"]:
-        data = next((c for c in linha if hasattr(c, "weekday")), None)
-        numero = next((c for c in linha if str(c).startswith("NOVA-")), None)
-        if data is not None and numero:
-            comeca[numero] = min(data, comeca.get(numero, data))
-    assert len(csv) == len(comeca) == 2
-    for i, data in enumerate(csv["data_programada"], start=1):
-        assert pd.Timestamp(data).normalize() == comeca[f"NOVA-{i}"]
+    # Na planilha, a preventiva nova aparece como "abrir OS" no lugar do número: compara pela máquina e pelo dia
+    na_planilha = [(linha[-1], linha[1][4:]) for linha in abas["Quem faz o quê"]
+                   if "abrir OS" in linha and "(continuação)" not in linha[3]]
+    no_csv = [(tag, f"{pd.Timestamp(data):%d/%m}") for tag, data in zip(csv["tag"], csv["data_programada"])]
+    assert len(csv) == 2 and sorted(na_planilha) == sorted(no_csv)
 
 
 # --- A planta fictícia de 24 h (etapa 2) ----------------------------------------------------------------------

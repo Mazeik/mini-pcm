@@ -358,9 +358,12 @@ def textos_do_prazo(semana, linha):
 
     horas = linha["horas_estimadas"]
     executantes = int(linha["executantes"]) if linha["executantes"] >= 1 else 1
-    vaga = semana.procurar_vaga(linha["especialidade"], horas / executantes, executantes, vence) if horas > 0 else None
-    tem_os = "aguardando peça" not in frase and "concluída sem data" not in frase
-    if vaga and tem_os:
+    # Sem peça, ou talvez já feita, não adianta procurar vaga: o que falta é outra coisa
+    falta_outra_coisa = "aguardando peça" in linha["detalhe"] or "concluída sem data de fim" in linha["detalhe"]
+    vaga = None
+    if horas > 0 and not falta_outra_coisa:
+        vaga = semana.procurar_vaga(linha["especialidade"], horas / executantes, executantes, vence)
+    if vaga:
         dia, equipe = vaga
         livre = min(semana.livres[t, dia] for t in equipe)
         for tecnico in equipe:
@@ -373,8 +376,10 @@ def textos_do_prazo(semana, linha):
         cabe = "não há vaga inteira antes do vencimento"
         recomendado = pela_situacao(linha["detalhe"], "Arrumar vaga antes do vencimento" if na_semana else f.maiuscula(acao))
     maquina = f.com_artigo(f.nome_curto(linha["tag"], semana.maquinas), "d")
-    leva = f"Leva {f.horas_curtas(horas)} h, e {cabe}." if horas > 0 else "Está sem horas previstas."
     marcada = f" {fica:%d/%m}" if na_semana else ""
+    if falta_outra_coisa:
+        return f"Inspeção legal (NRs) {maquina} v{texto}{mas}.", f"V{texto}{mas}{marcada}", recomendado, ou_entao
+    leva = f"Leva {f.horas_curtas(horas)} h, e {cabe}." if horas > 0 else "Está sem horas previstas."
     return (f"Inspeção legal (NRs) {maquina} v{texto}{mas}. {leva}", f"V{texto}{mas}{marcada}. {f.maiuscula(cabe)}",
             recomendado, ou_entao)
 

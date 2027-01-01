@@ -1,29 +1,29 @@
-"""O visual das três planilhas (01/01/2027): poucas colunas à vista, semana como data e aviso no topo.
+"""O visual das três planilhas: poucas colunas à vista, semana como data, aviso no topo e uma cor para cada planilha.
 
 Os números vêm dos outros testes; aqui é só o que aparece, onde e como.
 """
 
 import re
-from datetime import datetime
 
 import openpyxl
 import pandas as pd
 import pytest
 
-from src import inspecoes, relatorio
-from src import programacao as prog
+from src import relatorio
 from src import visual as v
 from tests.test_dados_ruins import rodar  # noqa: F401 (rodar é fixture)
 
 NOTEBOOK = 1366                # largura da tela, em pixels
-# Abas do dia a dia, na ordem em que aparecem. As de consulta ficam com a orelha cinza, no fim
-DA_FRENTE = {"programacao": ["Para decidir", "Quem faz o quê", "Horas da equipe"],
-             "relatorio": ["Resumo", "O que mais quebra", "Backlog", "Preventivas", "Inspeções legais (NRs)", "Corrigir dados"],
+# Abas do dia a dia, na ordem em que aparecem. As de consulta ficam com a orelha cinza, no fim; as de apoio, ocultas
+DA_FRENTE = {"programacao": ["Decidir", "Quem faz o quê", "Horas da equipe", "Uma a uma"],
+             "relatorio": ["Resumo", "Onde agir primeiro", "Preventivas", "Inspeções legais (NRs)", "Corrigir dados"],
              "historico": ["Equipamentos", "Causas e custo"]}
+OCULTAS = {"programacao": ["Comparação", "dados_tecnicos"], "relatorio": [], "historico": []}
+TEMAS = {"programacao": v.PROGRAMACAO, "relatorio": v.RELATORIO, "historico": v.HISTORICO}
 
 
 def livros(pasta):
-    return {nome: openpyxl.load_workbook(next(pasta.glob(f"saidas/{nome}*.xlsx"))) for nome in DA_FRENTE}
+    return {nome: openpyxl.load_workbook(next(pasta.glob(f"saidas/{nome}*.xlsx")), data_only=True) for nome in DA_FRENTE}
 
 
 def colunas_recolhidas(ws):
@@ -32,11 +32,11 @@ def colunas_recolhidas(ws):
             for c in range(dimensao.min, dimensao.max + 1)}
 
 
-def largura_a_vista(ws):
-    """Em pixels, até a última coluna com algo escrito, mais a numeração das linhas à esquerda."""
+def largura_a_vista(ws, ultima=None):
+    """Em pixels, até a coluna 'ultima' (ou a última com algo escrito), mais a numeração das linhas à esquerda."""
     recolhidas = colunas_recolhidas(ws)
     larguras = {c: d.width for d in ws.column_dimensions.values() for c in range(d.min, d.max + 1)}
-    return 40 + sum(larguras.get(c, 8.43) * 7 + 5 for c in range(1, ws.max_column + 1) if c not in recolhidas)
+    return 40 + sum(larguras.get(c, 8.43) * 7 + 5 for c in range(1, (ultima or ws.max_column) + 1) if c not in recolhidas)
 
 
 def faixas(ws, cor):
@@ -80,31 +80,13 @@ def test_semana_escrita_como_data(inicio, fim, esperado):
     assert v.periodo(pd.Timestamp(inicio), pd.Timestamp(fim)) == esperado
 
 
-@pytest.mark.parametrize("assunto, detalhe, esperado", [
-    ("Data prometida ajustada", "começa em 16/12, depois do dia prometido (15/12): dia já cheio",
-     "Adiada de 15/12 para 16/12: dia já cheio"),
-    ("Dupla em turnos diferentes", "T07 no 1º turno e T08 no 2º turno: combinar o horário", "Ana no 1º turno e Rui no 2º turno"),
-    (prog.AGUARDANDO_PECA, "aberta em 16/06/2026: fora da programação até a peça chegar, cobrar a compra",
-     "Aberta em 16/06, há 181 dias"),
-    ("Data prometida ajustada", "um texto novo, que ninguém previu", "Um texto novo, que ninguém previu"),
-])
-def test_situacao_curta(assunto, detalhe, esperado):
-    linha = {"assunto": assunto, "detalhe": detalhe, "idade_dias": 181}
-    assert relatorio.situacao_curta(linha, {"T07": "Ana", "T08": "Rui"}, 2026) == esperado
-
-
-def test_primeiro_nome_repetido_fica_com_o_nome_inteiro():
-    carga = pd.DataFrame({"id_tecnico": ["T01", "T02", "T03"], "nome": ["Ana Lima", "Ana Souza", "Rui Dias"]})
-    assert relatorio.nomes_curtos(carga) == {"T01": "Ana Lima", "T02": "Ana Souza", "T03": "Rui"}
-
-
 # --- Tabela -----------------------------------------------------------------------------------------------------------
 
 def test_mudar_uma_celula_nao_muda_as_outras():
     """O estilo é reaproveitado; sem a cópia, uma célula vermelha pintava a coluna inteira."""
-    ws = v.nova_aba(relatorio.novo_livro(), "Teste", "Teste")
+    ws = v.nova_aba(v.novo_livro(), "Teste", "Teste")
     v.escrever_tabela(ws, 4, [v.Coluna("Horas", "horas", 10, v.HORAS)], pd.DataFrame({"horas": [1.0, 2.0, 3.0]}))
-    v.em_vermelho(ws["B6"])
+    v.escrever(ws, 6, 2, 2.0, color=v.VERMELHO)
     ws["B6"].number_format = v.PCT
     assert [ws[f"B{r}"].font.color.rgb for r in (5, 6, 7)] == [f"00{v.PRETO}", f"00{v.VERMELHO}", f"00{v.PRETO}"]
     assert [ws[f"B{r}"].number_format for r in (5, 6, 7)] == [v.HORAS, v.PCT, v.HORAS]
@@ -121,52 +103,70 @@ def test_planilhas_da_base_ficticia(rodar, tmp_path):  # noqa: F811
     rodar()
     abertos = livros(tmp_path)
     for nome, livro in abertos.items():
-        frente = [ws.title for ws in livro if ws.sheet_properties.tabColor.rgb.endswith(v.AZUL)]
+        frente = [ws.title for ws in livro if ws.sheet_state == "visible"
+                  and ws.sheet_properties.tabColor.rgb.endswith(TEMAS[nome].forte)]
         assert frente == livro.sheetnames[:len(frente)] == DA_FRENTE[nome]
+        assert [ws.title for ws in livro if ws.sheet_state != "visible"] == OCULTAS[nome]
+        assert "Log" not in livro.sheetnames
         for ws in livro:
+            if ws.sheet_state != "visible":
+                continue
+            assert ws["B1"].fill.fgColor.rgb.endswith(TEMAS[nome].forte)          # a cor diz em que planilha se está
             if ws.title in frente:
-                assert largura_a_vista(ws) <= NOTEBOOK, ws.title
-            # "2026-39" só na coluna recolhida; o número da semana não serve para quem lê
-            assert not re.search(r"\b20\d\d-\d\d\b", na_tela(ws)), ws.title
-            assert ws._charts == [] or all(g.series for g in ws._charts)
-            for grafico in ws._charts:        # o eixo usa a primeira coluna, que é data ou nome
-                assert "$B$" in grafico.series[0].cat.numRef.f
+                # Na Uma a uma, só a OS e a TAG passam da tela: o que se lê e a escolha (coluna G) cabem
+                assert largura_a_vista(ws, ultima=7 if ws.title == "Uma a uma" else None) <= NOTEBOOK, ws.title
+            # "2026-39" não serve para quem lê; a única exceção é o nome do arquivo de preventivas
+            assert not re.search(r"\b20\d\d-\d\d\b", na_tela(ws).replace("preventivas_para_abrir_2026-51.csv", "")), ws.title
+            assert ws._charts == [], ws.title       # o John achou os gráficos confusos: nenhum nas três planilhas
 
-    decidir, resumo = abertos["programacao"]["Para decidir"], abertos["relatorio"]["Resumo"]
-    assert faixas(decidir, "FBE9E7") == ["ATENÇÃO. Inspeção legal (NRs) vencida: 1; Inspeção legal (NRs) fora do prazo: 1."]
-    assert faixas(resumo, "FBE9E7") == ["ATENÇÃO. Inspeção legal (NRs) vencida: 1. Ver a aba Inspeções legais (NRs)."]
+    assert texto_do_alerta(abertos) == "Atenção: a inspeção legal (NRs) da empilhadeira elétrica está vencida desde 12/12. " \
+                                       "Resolva isso primeiro."
     # A descrição como veio do sistema continua lá, na coluna recolhida
     tratada = pd.read_csv(next(tmp_path.glob("tratados/*tratad*.csv")), sep=";", encoding="utf-8-sig")
-    backlog = abertos["relatorio"]["Backlog"]
-    cabecalho = next(linha for linha in backlog.iter_rows() if linha[1].value == "OS" and linha[2].value == "TAG")
+    aberto = abertos["relatorio"]["Serviço em aberto"]
+    cabecalho = next(linha for linha in aberto.iter_rows() if linha[1].value == "OS" and linha[2].value == "Equipamento")
     titulos = {c.value: c.column for c in cabecalho if c.value}
-    assert titulos["Descrição original"] in colunas_recolhidas(backlog)
-    originais = {backlog.cell(r, titulos["Descrição original"]).value for r in range(cabecalho[0].row + 1, backlog.max_row + 1)}
+    assert titulos["Descrição original"] in colunas_recolhidas(aberto)
+    originais = {aberto.cell(r, titulos["Descrição original"]).value for r in range(cabecalho[0].row + 1, aberto.max_row + 1)}
     assert len(originais) > 50 and originais <= set(tratada["descricao"])
 
 
-def test_urgente_e_dado_ruim_vao_para_o_topo(rodar, tmp_path):  # noqa: F811
-    """A P2 que não cabe (500 h) vai para a faixa vermelha; a data de 2062, para a amarela."""
+def texto_do_alerta(abertos):
+    """A frase vermelha do alto do Resumo, ou None."""
+    celula = abertos["relatorio"]["Resumo"]["B2"]
+    return celula.value if celula.font.color.rgb.endswith(v.VERMELHO) else None
+
+
+def cores_da_decidir(abertos):
+    """{texto: cor do fundo} das decisões."""
+    return {linha[2].value: linha[2].fill.fgColor.rgb for linha in abertos["programacao"]["Decidir"].iter_rows(min_row=5)
+            if linha[2].value}
+
+
+def test_urgente_e_dado_ruim_aparecem_com_cor(rodar, tmp_path):  # noqa: F811
+    """A P2 que não cabe (500 h) fica em vermelho, no alto; a data de 2062, em amarelo."""
     def estragar(os_):
         programadas = os_[os_["status"] == "Programada"].index
         os_.loc[programadas[0], ["prioridade", "horas_estimadas", "data_programada"]] = [2, 500, None]
         os_.loc[programadas[1], "data_programada"] = "2062-06-01 07:00"
         return os_
     rodar(estragar)
-    decidir = livros(tmp_path)["programacao"]["Para decidir"]
-    assert "Urgente fora da semana: 1" in faixas(decidir, "FBE9E7")[0]
-    assert "Conferir data programada: 1" in faixas(decidir, "FFF6DD")[0]
+    cores = cores_da_decidir(livros(tmp_path))
+    urgente = next(texto for texto in cores if "urgente (prioridade 1 ou 2) não coube" in texto)
+    data = next(texto for texto in cores if "data programada que não parece certa" in texto)
+    assert cores[urgente] == "00FBE9E7" and cores[data] == "00FFF6DD"
+    assert list(cores).index(urgente) == 2          # só as duas inspeções legais (NRs) vêm antes
 
 
 def test_sem_nada_em_aberto_e_sem_inspecao_marcada(rodar, tmp_path):  # noqa: F811
-    """Sem backlog, sem inspeção legal (NRs) e sem aviso nenhum: as planilhas saem, e sem faixa vermelha."""
+    """Sem backlog, sem inspeção legal (NRs) e sem aviso nenhum: as planilhas saem, e sem alerta vermelho."""
     def desmarcar(plano):
         plano["inspeção legal (NRs)"] = "N"
         return plano
     rodar(lambda os_: os_[os_["status"] == "Concluída"].copy(), mudar_plano=desmarcar)
     abertos = livros(tmp_path)
-    assert faixas(abertos["programacao"]["Para decidir"], "FBE9E7") == []
-    assert faixas(abertos["relatorio"]["Resumo"], "FBE9E7") == []
+    assert "00FBE9E7" not in cores_da_decidir(abertos).values()
+    assert texto_do_alerta(abertos) is None
 
 
 def test_tabelas_vazias_nao_dao_erro(rodar, tmp_path, monkeypatch):  # noqa: F811
@@ -201,25 +201,6 @@ def test_tabelas_vazias_nao_dao_erro(rodar, tmp_path, monkeypatch):  # noqa: F81
 
 # --- Verificação do PR 10 (01/01/2027): os 5 erros comuns e a família de cada um ----------------------------------------
 
-def fim_dos_graficos(ws):
-    """Até onde cada gráfico vai, em pixels, contando só as colunas à vista."""
-    recolhidas = colunas_recolhidas(ws)
-    larguras = {c: d.width for d in ws.column_dimensions.values() for c in range(d.min, d.max + 1)}
-    fins = []
-    for grafico in ws._charts:
-        antes = range(1, grafico.anchor._from.col + 1)          # a posição do openpyxl começa no zero
-        esquerda = 40 + sum(larguras.get(c, 8.43) * 7 + 5 for c in antes if c not in recolhidas)
-        fins.append(esquerda + grafico.anchor.ext.width / 9525)  # o Excel guarda o tamanho em EMU: 9.525 por pixel
-    return fins
-
-
-def test_erro_1_graficos_cabem_na_tela(rodar, tmp_path):  # noqa: F811
-    rodar()
-    medidos = {ws.title: fim_dos_graficos(ws) for livro in livros(tmp_path).values() for ws in livro if ws._charts}
-    assert {"Resumo", "12 semanas", "Equipamentos", "Causas e custo"} == set(medidos)
-    assert all(max(fins) <= NOTEBOOK for fins in medidos.values()), medidos
-
-
 def test_erro_2_data_de_outro_ano_aparece_com_o_ano(rodar, tmp_path):  # noqa: F811
     """PP-001 sem execução desde 2025, e uma OS prometida para 17/10/2025 que nunca foi feita."""
     def envelhecer(os_):
@@ -229,55 +210,21 @@ def test_erro_2_data_de_outro_ano_aparece_com_o_ano(rodar, tmp_path):  # noqa: F
         os_.loc[programada, ["data_abertura", "data_programada"]] = ["2025-10-01 08:00", "2025-10-17 07:00"]
         return os_
     rodar(envelhecer)
-    abertos = livros(tmp_path)
-    preventivas = abertos["relatorio"]["Preventivas"]
-    coluna = next(c.column for linha in preventivas.iter_rows() for c in linha if c.value == "Vencimento")
-    datas = [linha[coluna - 1] for linha in preventivas.iter_rows() if isinstance(linha[coluna - 1].value, datetime)]
-    assert min(d.value for d in datas).year == 2025
-    assert coluna not in colunas_recolhidas(preventivas) and all("yyyy" in d.number_format for d in datas)
-    assert "Era para 17/10/2025" in na_tela(abertos["programacao"]["Para decidir"])
-
-
-@pytest.mark.parametrize("assunto, detalhe, esperado", [
-    (inspecoes.ABRIR_OS, "plano PP-060: vence em 02/01/2027, em 19 dias, sem OS aberta: abrir OS", "Abrir a OS no sistema"),
-    (inspecoes.ABRIR_OS, "plano PP-060: vence em 02/01/2027, em 19 dias, sem OS aberta: conferir antes a OS 15001, "
-     "concluída sem data de fim", "Conferir antes a OS concluída sem data de fim"),
-    (inspecoes.JA_VENCIDA, "plano PP-087: venceu em 12/12/2026, há 2 dias; programada, termina em 14/12 (Seg)",
-     "Fazer o quanto antes"),
-    (inspecoes.JA_VENCIDA, "plano PP-087: venceu em 12/12/2026, há 2 dias; OS 15001 concluída sem data de fim: pode já ter "
-     "sido feita, informar a data", "Conferir antes a OS concluída sem data de fim"),
-    (inspecoes.JA_VENCIDA, "plano PP-087: venceu em 12/12/2026, há 2 dias; OS 15001 aguardando peça, fora da programação",
-     "Cobrar a compra da peça"),
-    (inspecoes.FORA_DO_PRAZO, "plano PP-055: vence em 15/12/2026; programada, termina em 16/12 (Qua), depois do vencimento: "
-     "ninguém da especialidade trabalha até o vencimento", "Ver a situação na lista abaixo"),
-    ("Urgente fora da semana", prog.SEM_HORAS, "Arrumar vaga nesta semana: é prioridade 1 ou 2"),
-    ("Urgente fora da semana", prog.DIVIDIR, "Dividir em etapas"),
-    ("Urgente fora da semana", prog.SEM_ESTIMATIVA, "Estimar as horas da OS"),
-    ("Urgente fora da semana", "precisa de 3 técnicos e a especialidade só tem 2", "Ver a situação na lista abaixo"),
-    ("Fica para a próxima semana", prog.SEM_HORAS, "Aceitar ou trocar por outra OS"),
-    ("Fica para a próxima semana", prog.SEM_EQUIPE_NA_SEMANA, "Ver a situação na lista abaixo"),
-])
-def test_erro_3_o_que_fazer_segue_a_situacao(assunto, detalhe, esperado):
-    assert relatorio.o_que_fazer(assunto, [detalhe]) == esperado
-
-
-def test_erro_3_situacoes_diferentes_no_mesmo_assunto():
-    texto = relatorio.o_que_fazer("Urgente fora da semana", [prog.DIVIDIR, prog.SEM_HORAS, prog.DIVIDIR])
-    assert texto == "Dividir em etapas (2); Arrumar vaga nesta semana: é prioridade 1 ou 2 (1)"
+    uma_a_uma = na_tela(livros(tmp_path)["programacao"]["Uma a uma"])
+    assert "17/10/2025" in uma_a_uma and re.search(r"Venceu em \d\d/\d\d/2025 e ainda não tem OS", uma_a_uma)
 
 
 def test_erro_3_preventiva_sem_historico_nao_manda_abrir(rodar, tmp_path):  # noqa: F811
-    """Com exportação curta, a observação diz 'Conferir antes de abrir': a coluna OS e a faixa não podem dizer 'abrir'."""
+    """Com exportação curta, a preventiva sem data pode já ter sido feita: as duas planilhas mandam conferir."""
     rodar(lambda os_: os_[os_["data_abertura"] >= "2026-09-14"].copy())
     abertos = livros(tmp_path)
-    linhas = [[c.value for c in linha] for linha in abertos["relatorio"]["Preventivas"].iter_rows()]
-    a_conferir = [linha for linha in linhas if any(str(c).startswith("Conferir antes de abrir") for c in linha)]
-    assert a_conferir and not any("abrir OS" in linha for linha in a_conferir)
-    so_conferir = sum("conferir" in linha for linha in a_conferir)
-    assert any(f"{so_conferir} para conferir antes de abrir" in faixa for faixa in faixas(abertos["relatorio"]["Preventivas"], "FFF6DD"))
-    abrir = next(linha for linha in abertos["programacao"]["Para decidir"].iter_rows(values_only=True)
-                 if linha[1] == "Abrir preventiva no sistema")
-    assert "conferir antes" in abrir[3]
+    assert re.search(r"\d+ para conferir antes de abrir", na_tela(abertos["relatorio"]["Preventivas"]))
+    decisao = next(linha for linha in abertos["programacao"]["Decidir"].iter_rows(values_only=True)
+                   if "As sem data podem já ter sido feitas" in str(linha[2]))
+    assert re.fullmatch(r"Abrir \d+ OS e conferir \d+", decisao[3])
+    sem_data = [linha for linha in abertos["programacao"]["Uma a uma"].iter_rows(values_only=True)
+                if "Sem data da última execução" in str(linha[3])]
+    assert sem_data and {linha[4] for linha in sem_data} == {"Conferir antes se já foi feita"}
 
 
 @pytest.mark.parametrize("texto, esperado", [
@@ -292,13 +239,3 @@ def test_erro_3_preventiva_sem_historico_nao_manda_abrir(rodar, tmp_path):  # no
 ])
 def test_erro_4_sigla_e_tag_com_espaco_continuam_em_maiusculas(texto, esperado):
     assert v.texto_normal(texto) == esperado
-
-
-@pytest.mark.parametrize("assunto, detalhe, esperado", [
-    (inspecoes.JA_VENCIDA, "plano PP-087: venceu em 12/12/2026, há 2 dias; OS 15376/2026 aguardando peça, fora da programação",
-     "Venceu em 12/12, há 2 dias; OS 15376/2026 aguardando peça, fora da programação"),
-    (inspecoes.ABRIR_OS, "plano PP-060: vence em 20/12/2026, em 6 dias, sem OS aberta: conferir antes a OS 12/2026, "
-     "concluída sem data de fim", "Vence em 20/12, em 6 dias, sem OS aberta: conferir antes a OS 12/2026, concluída sem data de fim"),
-])
-def test_erro_5_numero_da_os_com_ano_aparece_inteiro(assunto, detalhe, esperado):
-    assert relatorio.situacao_curta({"assunto": assunto, "detalhe": detalhe}, {}, 2026) == esperado

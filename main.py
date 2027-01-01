@@ -285,7 +285,7 @@ def main(argumentos=None):
             semana={"inicio": inicio_semana, "fim": fim_semana, "ressalvas": falhas_ressalva, "avisos_dados": avisos_dados,
                     "observacoes": observacoes, "historico_desde": preventivas.inicio_da_exportacao(tratada),
                     "aviso_preventivas": exportacao_curta["texto"] if exportacao_curta else "",
-                    "arquivo_para_abrir": f"preventivas_para_abrir_{rotulo_proxima}.csv"},
+                    "aviso_legais": aviso_legais, "arquivo_para_abrir": f"preventivas_para_abrir_{rotulo_proxima}.csv"},
             agenda=agenda,
             decididas=decididas,
             serie=serie,

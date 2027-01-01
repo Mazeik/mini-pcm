@@ -253,22 +253,25 @@ def test_total_que_nao_fecha_para_a_rotina():
 # O arquivo Excel
 # ---------------------------------------------------------------------------
 
-def test_excel_tem_tres_abas_filtro_e_nenhuma_formula(tmp_path):
-    resultado, _, removidas = montar({**FALHA, "descricao": "=1+1"}, PREVENTIVA)
+def test_excel_tem_tres_abas_filtro_e_formula_so_no_contador(tmp_path):
+    resultado, _, _ = montar({**FALHA, "descricao": "=1+1"}, PREVENTIVA)
     caminho = tmp_path / "historico.xlsx"
-    relatorio.gerar_historico(caminho, resultado, len(removidas))
+    relatorio.gerar_historico(caminho, resultado)
     livro = openpyxl.load_workbook(caminho)
     assert livro.sheetnames == ["Equipamentos", "Causas e custo", "Linha do tempo"]
     linha_do_tempo = livro["Linha do tempo"]
-    assert linha_do_tempo["B4"].value == "TAG"
-    assert linha_do_tempo.auto_filter.ref == "B4:P6"
+    assert linha_do_tempo["B4"].value == "Equipamento"
+    assert linha_do_tempo.auto_filter.ref == f"B4:{linha_do_tempo.cell(6, linha_do_tempo.max_column).coordinate}"
     assert "f" not in {c.data_type for linha in linha_do_tempo.iter_rows() for c in linha}
+    # 01/01/2027: o John liberou fórmulas só nas listas e nos contadores
+    formulas = [c.value for ws in livro for linha in ws.iter_rows() for c in linha if c.data_type == "f"]
+    assert all("Decididas" in formula for formula in formulas) and len(formulas) == 1
 
 
 def test_excel_de_base_sem_nenhuma_falha(tmp_path):
     resultado, _, _ = montar(PREVENTIVA)
     assert resultado["causas"].empty
-    relatorio.gerar_historico(tmp_path / "historico.xlsx", resultado, 0)
+    relatorio.gerar_historico(tmp_path / "historico.xlsx", resultado)
 
 
 def test_numero_no_formato_brasileiro():

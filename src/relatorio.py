@@ -821,7 +821,7 @@ def prazo_da_inspecao(linha, referencia):
     return f"Vence em {int(dias)} dias ({vence:%d/%m/%Y})"
 
 
-def aba_inspecoes_legais(livro, agenda, decididas):
+def aba_inspecoes_legais(livro, agenda, decididas, aviso=""):
     """As que precisam de decisão em cima, depois as outras por prazo; as de mais de 90 dias ficam recolhidas."""
     decidir = {item["id_plano"]: (decididas["numero"][assunto], item["recomendado"])
                for assunto in [d.ABRIR_PREVENTIVA, prog.AGUARDANDO_PECA, *d.DAS_INSPECOES]
@@ -832,7 +832,7 @@ def aba_inspecoes_legais(livro, agenda, decididas):
     longe = [linha for linha in linhas if linha["id_plano"] not in decidir and linha["situacao"] == inspecoes.DEPOIS]
     em_dia = len(perto) + len(longe)
     if not linhas:
-        texto = "Nenhuma inspeção legal (NRs) marcada nos planos."
+        texto = f"Nenhuma inspeção legal (NRs) marcada nos planos{f': {aviso}' if aviso else ''}."
     elif agora:
         texto = f"{len(agora)} {'precisam' if len(agora) > 1 else 'precisa'} de decisão agora."
         if em_dia:
@@ -841,6 +841,8 @@ def aba_inspecoes_legais(livro, agenda, decididas):
         texto = f"Nenhuma precisa de decisão agora. {f'As {em_dia} estão' if em_dia > 1 else 'A única marcada está'} em dia."
     ws = v.nova_aba(livro, ABA_DAS_INSPECOES, f"inspeções legais (NRs), prazos contados de {agenda.hoje:%d/%m/%Y}", texto,
                     [28, 42, 32, 36, 36])
+    if aviso and linhas:
+        v.frase(ws, 3, f"ATENÇÃO: {aviso}.", 6, altura=36, bold=True, color=v.VERMELHO)
     linha = 4
     if linhas:
         v.cabecalho(ws, 4, ["Equipamento", "Inspeção legal (NRs)", "Prazo", "Recomendado", "Onde decidir"])
@@ -968,7 +970,7 @@ def gerar_relatorio(caminho, semana, agenda, decididas, serie, periodo_12, backl
     aba_resumo(livro, semana, agenda, decididas, serie, periodo_12, agenda.legais, problemas_semana)
     aba_onde_agir(livro, agenda, sem_componente)
     aba_preventivas(livro, agenda, decididas, semana["arquivo_para_abrir"], semana.get("aviso_preventivas", ""))
-    aba_inspecoes_legais(livro, agenda, decididas)
+    aba_inspecoes_legais(livro, agenda, decididas, semana.get("aviso_legais", ""))
     aba_corrigir_dados(livro, agenda, problemas_semana)
     aba_servico_em_aberto(livro, agenda, backlog_resumo, backlog_lista, semana["fim"])
     aba_12_semanas(livro, serie, semana["historico_desde"])
