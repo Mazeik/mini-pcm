@@ -5,8 +5,8 @@ Quem diz quais planos são inspeção legal, e com que prazo, é o Profissional 
 coluna "inspeção legal (NRs)" (S ou N) de plano_preventiva.csv. Com ela, este arquivo responde:
   - quais inspeções estão vencidas, quais vencem em 30, 60 e 90 dias e de quais não se sabe o vencimento
     (aba "Inspeções legais (NRs)" do relatório);
-  - quais não terminam até o vencimento, e por quê (topo da aba "Para decidir");
-  - quais vencem logo depois da semana programada e ainda não têm OS (também em "Para decidir").
+  - quais não terminam até o vencimento, e por quê (topo da aba "Decidir");
+  - quais vencem logo depois da semana programada e ainda não têm OS (também na "Decidir").
 
 A prioridade delas na programação fica em programacao.py (reservar_inspecoes).
 """
@@ -157,7 +157,7 @@ def horas_sem_as_comuns(candidatas, por_dia, tecnicos, jornada, inicio_semana):
 
 def itens_para_decidir(plano, os_, candidatas, por_dia, nao_programadas, tecnicos, jornada, inicio_semana, exportacao,
                        equipamentos, planos_sem_cobertura=()):
-    """Inspeções que não terminam até o vencimento, ou sem vencimento conhecido, no formato do 'Para decidir'.
+    """Inspeções que não terminam até o vencimento, ou sem vencimento conhecido, no formato de programacao.para_decidir.
 
     Olha o plano, e não só a OS: a inspeção pode estar parada por falta de peça, prometida para depois do
     vencimento ou concluída sem data. Entram as que vencem até o fim da semana programada e as que já têm
@@ -256,7 +256,7 @@ def itens_para_decidir(plano, os_, candidatas, por_dia, nao_programadas, tecnico
 
 
 def os_para_abrir(plano, os_, exportacao, equipamentos, ja_tratados=()):
-    """Inspeções que vencem em até DIAS_PRIORIDADE_LEGAL dias e não têm OS aberta, no formato do 'Para decidir'.
+    """Inspeções que vencem em até DIAS_PRIORIDADE_LEGAL dias e não têm OS aberta, no formato de programacao.para_decidir.
 
     ja_tratados: planos que a rotina já resolveu ou já mostra: as preventivas novas da semana (aparecem como
     "Abrir preventiva no sistema") e as inspeções que estão no topo da lista.

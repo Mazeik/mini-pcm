@@ -63,7 +63,7 @@ TOLERANCIA_DO_SOLVER = 1e-5  # arredondamento normal na resposta do otimizador
 
 EMERGENCIA, LEGAL_DA_SEMANA, LEGAL_PROXIMA, OUTRAS = range(4)   # ordem de entrada (ver completar_colunas)
 
-# Assuntos de "Para decidir" montados em outros arquivos (src/inspecoes.py e src/pecas.py)
+# Assuntos de para_decidir montados em outros arquivos (src/inspecoes.py e src/pecas.py)
 ABRIR_INSPECAO = "Abrir OS de inspeção legal (NRs)"
 AGUARDANDO_PECA = "Aguardando peça"
 
@@ -1497,7 +1497,7 @@ def avisos_de_data(por_dia, candidatas, tecnicos=None, jornada=JORNADA_DIA):
 
 
 def paradas_para_conferir(os_, equipamentos, momento):
-    """Paradas ainda abertas em equipamento que voltou a falhar, no formato do 'Para decidir'.
+    """Paradas ainda abertas em equipamento que voltou a falhar, no formato de programacao.para_decidir.
 
     Vêm da tabela de OS inteira, e não das candidatas: a OS esquecida pode estar
     'Aguardando peça', que não é programada.
@@ -1511,7 +1511,7 @@ def paradas_para_conferir(os_, equipamentos, momento):
 
 
 def dados_para_conferir(os_, equipamentos, momento, exportacao, desde):
-    """OS com dado contraditório que mexe na programação ou nas preventivas, no formato do 'Para decidir'.
+    """OS com dado contraditório que mexe na programação ou nas preventivas, no formato de programacao.para_decidir.
 
     Vêm da tabela inteira, e não das candidatas: a concluída e a cancelada também mudam a lista.
     desde: até onde uma OS antiga ainda pesa (a maior periodicidade dos planos).

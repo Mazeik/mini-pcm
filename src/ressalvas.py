@@ -8,7 +8,7 @@ Nada é corrigido e nenhuma OS é apagada. O problema é marcado, vai para a aba
 e aparece no Resumo com a quantidade, para o programador saber em que número confiar.
 
 Só pega os casos listados aqui. Os que mexem na programação e nas preventivas (PARA_DECIDIR)
-também vão, OS a OS, para a aba "Para decidir".
+também vão, OS a OS, para a aba "Decidir".
 
 Para acrescentar uma conferência: uma linha em RESSALVAS e a condição em 'condicoes'.
 """
@@ -69,7 +69,7 @@ RESSALVAS = {
 EFEITO_SEM_HORA_24H = ("falhas do mesmo dia no mesmo equipamento viram uma só: o número de falhas fica menor e o MTBF, "
                        "maior que o real; o MTTR e a disponibilidade também tendem a ficar maiores")
 
-# Problemas que mexem na lista que o programador vai usar -> assunto na aba "Para decidir"
+# Problemas que mexem na lista que o programador vai usar -> assunto na aba "Decidir"
 PARA_DECIDIR = {
     "cancelada_com_servico": "Conferir OS cancelada com serviço",
     "tipo_contradiz_plano": "Conferir tipo da OS",
@@ -312,7 +312,7 @@ def observacoes(tratada, fim, semanas=12, exportacao=None):
 
 
 def detalhe_da_os(os_, coluna):
-    """O que está errado na OS e o que fazer, para a aba 'Para decidir'. os_: uma linha de itertuples()."""
+    """O que está errado na OS e o que fazer, para a aba 'Uma a uma'. os_: uma linha de itertuples()."""
     def data(valor):
         return "vazia" if pd.isna(valor) else f"{valor:%d/%m/%Y}"
 
