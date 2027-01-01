@@ -50,7 +50,7 @@ Na segunda-feira, o programador abre **um arquivo** (`programacao_AAAA-SS.xlsx`)
 - **Classificador de texto** ([src/classificador.py](src/classificador.py)): transforma a descrição livre de cada corretiva em componente + problema + ação, por regras (abreviações, sinônimos e erros de digitação), e lista as falhas repetidas.
 - **Relatório** ([src/relatorio.py](src/relatorio.py)): Excel com 9 abas (Resumo, Equipamentos, O que mais quebra, Backlog, Preventivas, Inspeções legais (NRs), Qualidade dos dados da semana, Qualidade histórico e Log), com gráficos de tendência e ranking.
 - **Histórico de manutenções** ([src/historico.py](src/historico.py)): Excel separado com a ficha de cada equipamento (falhas, horas paradas, MTBF, MTTR, custo de material e principal causa), a linha do tempo de todas as OS, com filtro por TAG, e as causas e os custos em ordem. Usa os mesmos números do relatório e para se o total de OS, de custo ou de horas não fechar com a base.
-- **Execução sem susto** ([src/arquivos.py](src/arquivos.py)): os arquivos são trocados só depois que todos ficaram prontos, e a versão anterior da semana, com as anotações do programador, vai para `saidas/anteriores/`. Se um relatório estiver aberto no Excel, o novo é salvo com a hora no nome. Cada execução fica em `saidas/execucoes.log`; se a rotina parar, aparece o arquivo `saidas/ATENCAO_A_ROTINA_PAROU.txt` com o motivo.
+- **Execução sem susto** ([src/arquivos.py](src/arquivos.py)): os arquivos são trocados só depois que todos ficaram prontos, e a versão anterior da semana, com as anotações do programador, vai para `saidas/anteriores/`. Se um relatório estiver aberto no Excel, o novo é salvo com a hora no nome. Cada execução fica em `saidas/execucoes.log`; se a rotina parar, aparece o arquivo `saidas/ATENCAO_A_ROTINA_PAROU.txt` com o motivo. Ele já é criado no começo e some quando tudo fica pronto: se alguém fechar a janela ou desligar o computador no meio, ele continua lá, e a execução seguinte avisa que a anterior não terminou.
 - **Adaptação** ([src/configuracao.py](src/configuracao.py)): nomes de colunas e valores de outro sistema, feriados e a opção de mostrar só o código dos técnicos ficam na configuração. O passo a passo está em [docs/implantacao.md](docs/implantacao.md).
 
 ## 3. Resultado
@@ -278,14 +278,16 @@ A tarefa usa a data do dia em que roda, então só serve com uma exportação no
 Pelo Windows PowerShell (o azul, que já vem no Windows), trocando `C:\caminho\mini-pcm` pela pasta do projeto:
 
 ```powershell
-schtasks /Create /SC WEEKLY /D MON /ST 07:00 /TN "Mini-PCM relatorio semanal" /TR '\"C:\caminho\mini-pcm\.venv\Scripts\python.exe\" \"C:\caminho\mini-pcm\main.py\" --programar atual'
+schtasks /Create /SC WEEKLY /D MON /ST 07:00 /TN "Mini-PCM relatorio semanal" /TR '\"C:\caminho\mini-pcm\.venv\Scripts\pythonw.exe\" \"C:\caminho\mini-pcm\main.py\" --programar atual'
 ```
 
 Copie com as aspas como estão: as simples por fora e `\"` em cada caminho. Elas são necessárias mesmo que a pasta não tenha espaço no nome.
 
+O `pythonw.exe` (com **w**) roda sem abrir janela, então ninguém a fecha sem querer. Por isso, nada aparece na tela: confira o resultado na pasta `saidas/`. Se o `ATENCAO_A_ROTINA_PAROU.txt` estiver lá alguns minutos depois das 7h, a rotina parou ou foi interrompida, e o texto diz o que fazer. Quem já agendou com `python.exe` roda o comando de novo e confirma a troca da tarefa. Se `saidas/execucoes.log` não tiver nenhuma linha do dia, a rotina nem começou: rode o mesmo comando no PowerShell com `python.exe` para ver o erro.
+
 Isso roda o relatório toda segunda-feira às 7h, com a foto na própria segunda. Os caminhos do projeto são resolvidos a partir do `main.py`, então não é preciso definir a pasta de trabalho.
 
-Pela interface: abra o **Agendador de Tarefas** > **Criar Tarefa Básica** > gatilho **Semanalmente** (segunda, 07:00) > ação **Iniciar um programa**, com o `python.exe` do `.venv` em *Programa* e o caminho do `main.py`, seguido de `--programar atual`, em *Argumentos*. Nas propriedades da tarefa, marque **"Executar a tarefa o mais cedo possível após uma inicialização agendada ter sido perdida"**, para o relatório sair mesmo se o computador estiver desligado no horário. O `--programar atual` garante que, mesmo rodando na terça, saia a programação desta semana, e não a da próxima; nesse caso ela ainda distribui horas na segunda que já passou.
+Pela interface: abra o **Agendador de Tarefas** > **Criar Tarefa Básica** > gatilho **Semanalmente** (segunda, 07:00) > ação **Iniciar um programa**, com o `pythonw.exe` do `.venv` em *Programa* e o caminho do `main.py`, seguido de `--programar atual`, em *Argumentos*. Nas propriedades da tarefa, marque **"Executar a tarefa o mais cedo possível após uma inicialização agendada ter sido perdida"**, para o relatório sair mesmo se o computador estiver desligado no horário. O `--programar atual` garante que, mesmo rodando na terça, saia a programação desta semana, e não a da próxima; nesse caso ela ainda distribui horas na segunda que já passou.
 
 ## 5. Premissas
 
