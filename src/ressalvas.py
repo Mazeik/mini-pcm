@@ -4,7 +4,7 @@ Ressalvas: dados que mudam um indicador sem que ninguém perceba.
 A OS concluída também precisa de conferência, porque é ela que alimenta os indicadores.
 Aqui cada campo é comparado com os outros da mesma OS: vazio, zero ou contraditório.
 
-Nada é corrigido e nenhuma OS é apagada. O problema é marcado, vai para a aba Qualidade
+Nada é corrigido e nenhuma OS é apagada. O problema é marcado, vai para a aba Corrigir dados
 e aparece no Resumo com a quantidade, para o programador saber em que número confiar.
 
 Só pega os casos listados aqui. Os que mexem na programação e nas preventivas (PARA_DECIDIR)
@@ -26,7 +26,7 @@ UMA_HORA = pd.Timedelta(hours=1)
 # Uma OS em aberto até este número de dias mais antiga que o começo da exportação ainda conta como corte
 FOLGA_DO_CORTE = 30
 
-# coluna de marcação: (problema na aba Qualidade, o que corrigir, efeito mostrado no Resumo,
+# coluna de marcação: (problema na aba Corrigir dados, o que corrigir, efeito mostrado no Resumo,
 #                      data que diz em que semana o problema pesa)
 RESSALVAS = {
     "sem_data_abertura": ("OS sem data de abertura", "preencher data de abertura",

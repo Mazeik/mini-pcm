@@ -52,7 +52,7 @@ def main():
     tratada, _, _ = limpeza.limpar_os(os_bruta, equipamentos["tag"])
     SAIDAS.mkdir(parents=True, exist_ok=True)
 
-    # MTBF e MTTR no histórico completo, como na aba Equipamentos
+    # MTBF e MTTR no histórico completo, como na aba Equipamentos do histórico
     foto = indicadores.momento_da_foto(argumentos.foto or gabarito["periodo"]["data_corte"])
     primeira = tratada["data_abertura"].min().normalize()
     inicio = primeira - pd.Timedelta(days=primeira.weekday())

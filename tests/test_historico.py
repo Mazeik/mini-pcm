@@ -258,10 +258,10 @@ def test_excel_tem_tres_abas_filtro_e_nenhuma_formula(tmp_path):
     caminho = tmp_path / "historico.xlsx"
     relatorio.gerar_historico(caminho, resultado, len(removidas))
     livro = openpyxl.load_workbook(caminho)
-    assert livro.sheetnames == ["Ficha por equipamento", "Linha do tempo", "Causas e custo"]
+    assert livro.sheetnames == ["Equipamentos", "Causas e custo", "Linha do tempo"]
     linha_do_tempo = livro["Linha do tempo"]
-    assert linha_do_tempo["A5"].value == "TAG"
-    assert linha_do_tempo.auto_filter.ref == "A5:M7"
+    assert linha_do_tempo["B4"].value == "TAG"
+    assert linha_do_tempo.auto_filter.ref == "B4:P6"
     assert "f" not in {c.data_type for linha in linha_do_tempo.iter_rows() for c in linha}
 
 

@@ -332,14 +332,15 @@ def test_rotina_usa_a_periodicidade_dos_planos(rodar):
         return plano_
 
     abas, _ = rodar(estragar, mudar_plano=plano_de_2_anos)
-    assert ["Conferir data programada", 1, "lista abaixo"] in abas["Para decidir"]
+    assert ["Conferir data programada", 1, "Ver a situação na lista abaixo"] in abas["Para decidir"]
 
 
 def test_criterio_8_base_ficticia_sem_aviso_novo(rodar):
     # Referência da planta 24 h com escala.csv (30/12/2026). A anterior, com 2 turnos, era 65 OS, 299,0 h e 45 de 45
     abas, saida = rodar()
     assert "64 OS, 262.5 h" in saida and "46 de 46" in saida and "AVISO" not in saida
-    assert "ATENÇÃO" not in texto_da_aba(abas, "Resumo")
+    # 01/01/2027: era só "ATENÇÃO"; agora a inspeção legal (NRs) vencida, que não é dado ruim, também usa a palavra
+    assert "dados a conferir" not in texto_da_aba(abas, "Resumo")
     assert "onferir" not in texto_da_aba(abas, "Para decidir") + texto_da_aba(abas, "Preventivas")
 
 

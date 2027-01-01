@@ -305,7 +305,7 @@ def test_criterio_7_base_ficticia(rodar_rotina):
     assert sum(NOVE.values()) == 158
     assert "Falta de peça: 9 OS e 158,0 h de serviço (homem-hora) paradas em 14/12/2026; a mais antiga foi aberta em " \
            "16/06/2026" in texto_da_aba(abas, "Resumo")
-    programadas = texto_da_aba(abas, "Por técnico") + texto_da_aba(abas, "Por dia")
+    programadas = texto_da_aba(abas, "Quem faz o quê")
     assert not any(str(numero) in programadas for numero in NOVE)
     assert ABRIR not in texto_da_aba(abas, "Para decidir")        # a mais próxima sem OS vence em 24 dias
 
@@ -322,5 +322,5 @@ def test_rotina_inteira_com_inspecao_sem_os_e_sem_peca(rodar_rotina):
     abas, saida = rodar_rotina(sem_peca, mudar_plano=mais_curta)
     texto = texto_da_aba(abas, "Para decidir")
     assert "plano PP-060: vence em 02/01/2027, em 19 dias, sem OS aberta: abrir OS" in texto
-    assert "OS 15376 aguardando peça" in texto and texto.count("15376") == 2    # número da OS e detalhe da mesma linha
+    assert "OS 15376 aguardando peça" in texto and texto.count("15376") == 3    # a mesma linha: número, situação e texto completo
     assert "10 OS e 160,0 h" in saida and f"{FALTA}: 9" in saida

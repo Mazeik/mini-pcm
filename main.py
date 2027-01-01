@@ -216,10 +216,10 @@ def main():
                                         ordenadas=[abrir_legais, sem_peca])
     sem_executantes = int(candidatas["sem_executantes"].sum())
     outros = pd.DataFrame([
-        {"assunto": "Analisar falha repetida", "quantidade": repetidas,
-         "onde_ver": f"relatorio_pcm_{rotulo}.xlsx, aba O que mais quebra"},
-        {"assunto": "Corrigir dados no sistema de origem", "quantidade": len(problemas_semana),
-         "onde_ver": f"relatorio_pcm_{rotulo}.xlsx, aba Qualidade dos dados"},
+        {"assunto": relatorio.FALHA_REPETIDA, "quantidade": repetidas,
+         "onde_ver": "relatório da semana, aba O que mais quebra"},
+        {"assunto": relatorio.CORRIGIR_DADOS, "quantidade": len(problemas_semana),
+         "onde_ver": "relatório da semana, aba Corrigir dados"},
     ])
     if sem_executantes:
         aviso = {"assunto": "Informar executantes da OS", "quantidade": sem_executantes,
@@ -233,17 +233,17 @@ def main():
                               "onde_ver": aviso_legais})
     if exportacao_curta:
         da_exportacao.append({"assunto": "Conferir preventivas sem histórico", "quantidade": exportacao_curta["sem_execucao"],
-                              "onde_ver": f"relatorio_pcm_{rotulo}.xlsx, aba Preventivas: a exportação tem só "
+                              "onde_ver": "relatório da semana, aba Preventivas: a exportação tem só "
                                           f"{exportacao_curta['dias']} dias"})
     sem_hora = int(tratada["falha_sem_hora"].sum())
     if sem_hora:
         da_exportacao.append({"assunto": "Exportar as datas com hora", "quantidade": sem_hora,
-                              "onde_ver": f"relatorio_pcm_{rotulo}.xlsx, aba Qualidade (histórico): falhas sem hora, "
+                              "onde_ver": "relatório da semana, aba Dados (histórico): falhas sem hora, "
                                           + ("MTBF e MTTR maiores que os reais" if calendario.sempre_em_operacao()
                                              else "MTTR menor que o real")})
     if ressalvas.fila_perto_do_corte(tratada, exportacao):
         da_exportacao.append({"assunto": "Exportar todas as OS em aberto", "quantidade": len(backlog_lista),
-                              "onde_ver": f"relatorio_pcm_{rotulo}.xlsx, aba Resumo: a fila parece cortada, e o backlog "
+                              "onde_ver": "relatório da semana, aba Resumo: a fila parece cortada, e o backlog "
                                           "pode ser menor que o real"})
     aviso_tempo = ""
     if alocadas.attrs["sem_prova"]:
@@ -268,7 +268,7 @@ def main():
     comparacao_prog = programacao.comparar_versoes(candidatas, resultados)
 
     def gravar_programacao(caminho):
-        relatorio.gerar_programacao(caminho, rotulo_proxima, inicio_programada, VERSAO_RECOMENDADA, decisoes,
+        relatorio.gerar_programacao(caminho, inicio_programada, VERSAO_RECOMENDADA, decisoes,
                                     outros, resumos[VERSAO_RECOMENDADA], detalhe, por_dia,
                                     comparacao_prog, resumos, falta_de_peca=resumo_pecas, ultimo_dia=6 if com_domingo else 5,
                                     com_escala=escala_semana is not None)
@@ -284,8 +284,6 @@ def main():
                     "aviso_preventivas": exportacao_curta["texto"] if exportacao_curta else ""},
             serie=serie,
             periodo_12=periodo_12,
-            ranking=ranking,
-            periodo=(inicio_hist, fim_semana),
             backlog_resumo=backlog_resumo,
             backlog_lista=backlog_lista,
             preventivas_horas=prev_horas,
@@ -331,7 +329,7 @@ def main():
     for assunto, quantidade in decisoes["assunto"].value_counts(sort=False).items():
         print(f"  - {assunto}: {quantidade}")
     print(f"  - Analisar falha repetida: {repetidas} (aba 'O que mais quebra' do relatório)")
-    print(f"  - Corrigir dados no sistema de origem: {len(problemas_semana)} (aba 'Qualidade dos dados')")
+    print(f"  - Corrigir dados no sistema de origem: {len(problemas_semana)} (aba 'Corrigir dados')")
     if sem_executantes:
         print(f"AVISO: {sem_executantes} OS sem o número de executantes: contadas como de 1 técnico.")
     a_conferir = (prev_lista["observacao"].str.startswith(preventivas.SEM_DATA_FIM)

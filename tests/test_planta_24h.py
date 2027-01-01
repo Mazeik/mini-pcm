@@ -1,5 +1,7 @@
 """Avisos da planta 24 h e da exportação curta, e a rotina inteira com e sem escala.csv (passo 2, 30/12/2026)."""
 
+import re
+
 import pandas as pd
 import pytest
 
@@ -101,7 +103,7 @@ def test_rotina_sem_escala_usa_a_jornada_e_avisa(rodar):  # noqa: F811
     abas, saida = rodar(escala=False)
     assert "AVISO, escala: Sem escala.csv" in saida
     assert "Informar a escala dos técnicos" in texto_da_aba(abas, "Para decidir")
-    assert "a mesma jornada" in saida and "Seg" in texto_da_aba(abas, "Por dia")
+    assert "a mesma jornada" in saida and "Seg 14/12" in texto_da_aba(abas, "Horas da equipe")
 
 
 def test_rotina_com_escala_12x36(rodar):  # noqa: F811
@@ -111,11 +113,12 @@ def test_rotina_com_escala_12x36(rodar):  # noqa: F811
     assert "escala dos técnicos" not in texto_da_aba(abas, "Para decidir")
     trabalha = {(linha.id_tecnico, linha.data): linha.horas for linha in escala.itertuples()}
     datas = set()
-    for linha in abas["Por dia"]:
-        data = next((c for c in linha if hasattr(c, "weekday")), None)
-        if data is not None:     # as linhas da programação detalhada têm data; as da grade, não
+    for linha in abas["Quem faz o quê"]:
+        data = next((c for c in linha if hasattr(c, "weekday")), None)     # a 1ª data da linha é o dia do serviço
+        if data is not None:
             datas.add(data.weekday())
-            assert trabalha[(linha[0], f"{data:%d/%m/%Y}")] == 12
+            codigo = next(c for c in linha if re.fullmatch(r"T\d\d", str(c)))
+            assert trabalha[(codigo, f"{data:%d/%m/%Y}")] == 12
     assert 6 in datas          # alguém trabalha no domingo
 
 
@@ -151,7 +154,7 @@ def test_csv_de_preventivas_repete_as_datas_da_programacao(rodar, tmp_path):  # 
     abas, _ = rodar()
     csv = pd.read_csv(next(tmp_path.glob("saidas/preventivas_para_abrir_*.csv")), sep=";", encoding="utf-8-sig")
     comeca = {}
-    for linha in abas["Por dia"]:
+    for linha in abas["Quem faz o quê"]:
         data = next((c for c in linha if hasattr(c, "weekday")), None)
         numero = next((c for c in linha if str(c).startswith("NOVA-")), None)
         if data is not None and numero:

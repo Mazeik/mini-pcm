@@ -311,8 +311,8 @@ def test_rotina_inteira_com_caldeira_marcada(rodar_rotina):
     decidir = texto_da_aba(abas, "Para decidir")
     assert "plano PP-055: vence em 15/12/2026" in decidir
     assert "a data prometida (16/12) já é depois do vencimento" in decidir
-    assert ["Total de inspeções marcadas", 4] in abas["Inspeções legais (NRs)"]
-    assert "Inspeção legal (NRs)" in texto_da_aba(abas, "Por técnico")
+    assert "4 inspeções marcadas" in texto_da_aba(abas, "Inspeções legais (NRs)")
+    assert "Inspeção legal (NRs)" in texto_da_aba(abas, "Quem faz o quê")
 
 
 @pytest.mark.parametrize("versao", VERSOES)
