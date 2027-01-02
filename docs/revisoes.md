@@ -71,6 +71,16 @@ Situação em 31/12/2026, com o passo 3 (inspeções legais, NRs) na `main`. Os 
 
 Os dois "achados do passo 1", no fim desta página, também continuam sem aviso.
 
+**Corrigidos antes do uso com dados reais, em 02/01/2027 (falta a verificação independente):**
+
+- Base sem nenhuma corretiva derrubava a rotina: agora gera as planilhas, avisa e mostra "Sem dados".
+- Exportação curta: as preventivas que a planilha manda conferir iam para o CSV de OS a abrir. Agora saem (com os 3 meses da prova abaixo, 2 vão para o CSV, e não 9) e a tela diz quantas saíram.
+- OS com dois serviços escondia a troca, e a troca que já falhou voltava a ser recomendada.
+- Peça trocada há pouco, sem o defeito ter voltado: agora recomenda esperar mais uma semana.
+- Disponibilidade "melhor que o normal" com parada sem duração: agora é "Número a conferir", também no MTBF e no MTTR.
+- Inspeção legal (NRs) a vencer sem técnico recomendava outra data: agora recomenda reforço.
+- "1 decisões" na tela, e as outras frases do mesmo tipo no terminal e nas planilhas.
+
 **Aviso falso (erro comum), corrigido no passo 2:** quando só a data de fim vinha sem hora, o Resumo avisava que o MTTR podia estar errado, mas ele estava certo (4,9 h).
 
 **Aviso que não para a rotina (custo conhecido):** a OS cancelada só com data de fim não conta no limite de 5%. Com 36 preventivas feitas gravadas assim, a rotina avisa, mas não para, e manda abrir 23 preventivas em vez de 2.
@@ -110,3 +120,13 @@ Reproduzidos em 30/12/2026, com os dados de exemplo e `python main.py --foto 202
 |---|---|---|
 | Ano da abertura errado, mas dentro do limite de 10 anos (uma preventiva aberta em 2017) | MTBF da B-101 no histórico: 763,9 h | 3.474,1 h |
 | Código de outro plano, que existe (6 preventivas da semana de 07/12 gravadas com o código PP-001, de outro equipamento) | 2 preventivas para abrir | 4 para abrir |
+
+### Achados de 02/01/2027, fora do escopo das correções
+
+Reproduzidos com os dados de exemplo alterados e `python main.py --foto 2026-12-14`. Nenhum foi corrigido.
+
+| Caso | Resultado certo | Resultado obtido |
+|---|---|---|
+| Exportação sem nenhuma preventiva | Aviso de que faltam as preventivas, e nenhuma para abrir sem conferir | 85 preventivas no CSV e 0% de preventiva na semana, sem aviso de que elas faltam |
+| Corretivas só de meses atrás, nenhuma recente | Aviso de que pode faltar parte da exportação | 0 paradas e 100% de disponibilidade nas últimas semanas, sem esse aviso |
+| Correção de digitação que inventa: "aguardando" vira "agarrando" e "desligado" vira "desalinhado" | Sem problema reconhecido | Problema errado na classificação |
