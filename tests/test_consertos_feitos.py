@@ -1,6 +1,6 @@
 """Defeitos repetidos: OS cancelada não conta, e OS em aberto é defeito que voltou, não conserto feito.
 
-Regra escolhida pelo John em 02/01/2027. Antes, toda corretiva era chamada de 'conserto' na planilha.
+Regra escolhida pelo John em 01/01/2027. Antes, toda corretiva era chamada de 'conserto' na planilha.
 """
 import pandas as pd
 import pytest
