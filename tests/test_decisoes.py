@@ -209,7 +209,7 @@ def livro(pasta, nome, valores=True):
 
 
 def test_decidir_da_base_ficticia(base):
-    """74 itens em 9 linhas: 46 na Uma a uma, 18 defeitos repetidos e 10 dados a corrigir."""
+    """71 itens em 9 linhas: 46 na Uma a uma, 15 defeitos repetidos e 10 dados a corrigir."""
     _, decididas, pasta = base
     ws = livro(pasta, "programacao")["Decidir"]
     linhas = [linha for linha in ws.iter_rows(min_row=5, values_only=True) if isinstance(linha[1], int)]

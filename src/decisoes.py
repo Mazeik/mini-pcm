@@ -150,6 +150,17 @@ JA_FEITO = {
 PROCURAR_A_CAUSA = "Procurar a causa do defeito"      # as outras ações, que não têm recomendação própria
 
 
+def frase_das_vezes(defeito):
+    """'3 consertos em 90 dias', se todos foram feitos; com OS em aberto, '3 defeitos em 90 dias'."""
+    nome = "consertos" if defeito["feitos"] == defeito["corretivas"] else "defeitos"
+    return f"{defeito['corretivas']} {nome} em {cfg.JANELA_REPETICAO_DIAS} dias"
+
+
+def o_que_nao_resolveu(defeito):
+    """(o que se fez e não resolveu, o que se recomenda). Sem prova de que o defeito voltou depois: (None, procurar a causa)."""
+    return JA_FEITO.get(defeito["acao"] if defeito["voltou"] else None, (None, PROCURAR_A_CAUSA))
+
+
 def pela_situacao(detalhe, padrao):
     return next((acao for trecho, acao in PELA_SITUACAO if trecho in detalhe), padrao)
 
@@ -816,7 +827,7 @@ def textos_dos_outros(semana, linha):
     if assunto == FALHA_REPETIDA:
         pior = semana.repetidos.iloc[0]
         qual = f"{f.com_artigo(pior['componente'])} {f.com_artigo(f.no_meio_da_frase(semana.maquina(pior['tag'])), 'd')}"
-        vezes = f"{pior['corretivas']} consertos em {cfg.JANELA_REPETICAO_DIAS} dias"
+        vezes = frase_das_vezes(pior)
         if n == 1:
             return f"1 defeito se repete na mesma peça: {qual}, {vezes}.", "Atacar este defeito", "Esperar mais uma semana"
         primeiros = f"Atacar os {cfg.PRIMEIROS_DA_LISTA} piores primeiro" if n > cfg.PRIMEIROS_DA_LISTA else f"Atacar os {n}"

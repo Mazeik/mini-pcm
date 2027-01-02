@@ -298,7 +298,7 @@ def test_ajuste_segunda_os_sem_peca_da_vencida_diz_que_venceu():
 def test_criterio_7_base_ficticia(rodar_rotina):
     abas, saida = rodar_rotina()
     assert "64 OS, 262.5 h" in saida and "46 de 46" in saida
-    assert "Itens para decidir: 74 (46 na aba 'Uma a uma'" in saida      # eram 65 (37): só entram as 9 sem peça
+    assert "Itens para decidir: 71 (46 na aba 'Uma a uma'" in saida      # 74 - 3 defeitos que só se repetiam com OS canceladas
     assert "9 serviços parados por falta de peça (158,0 h)" in texto_da_aba(abas, "Decidir")
     linhas = [linha for linha in abas["Uma a uma"] if "Cobrar a compra" in linha]
     assert [int(linha[-2]) for linha in linhas] == list(NOVE)     # todas P4 e sem parada: da mais antiga para a mais nova

@@ -657,14 +657,22 @@ ESPERAR = "Esperar mais uma semana"
 
 
 def frase_do_defeito(linha):
-    """'10 consertos em 90 dias, 3 com a máquina parada (5,4 h). Trocar não resolveu.'."""
-    texto = f"{linha['corretivas']} consertos em {cfg.JANELA_REPETICAO_DIAS} dias"
+    """'5 consertos em 90 dias, 2 com a máquina parada (3,1 h). Ajustar não resolveu.'.
+
+    Com OS em aberto: '10 defeitos em 90 dias, ...: 9 consertos feitos e 1 OS em aberto.'.
+    """
+    texto = d.frase_das_vezes(linha)
     if linha["parou"]:
         horas = f"{f.numero(linha['tempo_parado_h'])} h" if linha["tempo_parado_h"] > 0 else "tempo não registrado"
         texto += f", {linha['falhas']} com a máquina parada ({horas})"
     else:
         texto += ", sem parar a máquina"
-    return f"{texto}." + (f" {d.JA_FEITO[linha['acao']][0]} não resolveu." if linha["acao"] in d.JA_FEITO else "")
+    em_aberto = linha["corretivas"] - linha["feitos"]
+    if em_aberto:
+        feitos = quantas(linha["feitos"], "conserto feito", "consertos feitos") if linha["feitos"] else "nenhum conserto feito"
+        texto += f": {feitos} e {em_aberto} OS em aberto"
+    nao_resolveu = d.o_que_nao_resolveu(linha)[0]
+    return f"{texto}." + (f" {nao_resolveu} não resolveu." if nao_resolveu else "")
 
 
 def aba_onde_agir(livro, agenda, sem_componente):
@@ -675,9 +683,9 @@ def aba_onde_agir(livro, agenda, sem_componente):
     if n:
         comeco = f"comece por {'estes ' if n > 1 else 'este '}{f'{n} defeitos' if n > 1 else 'defeito'}"
         parou = " e chegou a parar a máquina" if all(linha["parou"] for linha in a_vista) else ""
-        texto = (f"Para esta semana, {comeco}. A mesma peça foi consertada {cfg.MINIMO_REPETICOES} vezes ou mais em {dias} dias{parou}.")
+        texto = (f"Para esta semana, {comeco}. A mesma peça deu defeito {cfg.MINIMO_REPETICOES} vezes ou mais em {dias} dias{parou}.")
     else:
-        texto = f"Nenhuma peça foi consertada {cfg.MINIMO_REPETICOES} vezes ou mais em {dias} dias."
+        texto = f"Nenhuma peça deu defeito {cfg.MINIMO_REPETICOES} vezes ou mais em {dias} dias."
     ws = v.nova_aba(livro, "Onde agir primeiro", "onde agir primeiro: defeitos que se repetem", texto, [4, 27, 44, 33, 31, 31])
     if n:
         v.cabecalho(ws, 4, ["", "Equipamento e peça", "O que está acontecendo", "Recomendado", "Ou então", "Sua escolha"])
@@ -689,7 +697,7 @@ def aba_onde_agir(livro, agenda, sem_componente):
             titulo = f"Outros {outros} defeitos repetidos, menos urgentes" if outros > 1 else "Outro defeito repetido, menos urgente"
             v.secao(ws, linha + 1, f"{titulo} {ABRIR}")
             linha += 3
-        recomendado = d.JA_FEITO.get(defeito["acao"], (None, d.PROCURAR_A_CAUSA))[1]
+        recomendado = d.o_que_nao_resolveu(defeito)[1]
         v.registro(ws, linha, [posicao, f"{agenda.maquina(defeito['tag'])}: {defeito['componente']}", frase_do_defeito(defeito),
                                recomendado, ESPERAR, None], fortes=(0, 1), altura=41 if posicao <= n else 33)
         v.escolha(ws, linha, 7, [recomendado, ESPERAR])
@@ -700,7 +708,7 @@ def aba_onde_agir(livro, agenda, sem_componente):
         v.rodape(ws, linha + 1, SO_AQUI)
     if sem_componente:
         v.rodape(ws, linha + (2 if n else -1), f"{'Outro' if sem_componente == 1 else 'Outros'} {sem_componente} "
-                 f"{'conserto não diz' if sem_componente == 1 else 'consertos não dizem'} qual foi a peça e não "
+                 f"{'defeito não diz' if sem_componente == 1 else 'defeitos não dizem'} qual foi a peça e não "
                  f"{'entra' if sem_componente == 1 else 'entram'} nesta lista.")
 
 
