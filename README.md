@@ -138,7 +138,7 @@ Semana 2026-51 ([saidas/programacao_2026-51.xlsx](saidas/programacao_2026-51.xls
 
 **Envelhecimento.** A cada 4 semanas na fila, a OS sobe um nível de prioridade, até no máximo P2 (P1 continua sendo só emergência). Sem isso, uma OS de prioridade 4 nunca ganhava de outra: uma melhoria aberta havia 277 dias aparecia em "Fica para a próxima semana" toda semana. O envelhecimento não garante a vaga: nesta semana, duas melhorias elétricas de cerca de 46 HH, abertas há mais de 200 dias, já valem como P2 e mesmo assim ficam de fora, porque cada uma ocupa cerca de 23 h de cada técnica da dupla, as duas eletricistas do dia já estão com 82% e 78% das horas tomadas, e o único da noite não pode formar dupla com elas. Aí a decisão é do programador.
 
-**O que sobra para ele decidir** (aba "Decidir"): **9 decisões**, que juntam 74 itens: 46 na aba "Uma a uma", 18 defeitos repetidos e 10 dados a corrigir.
+**O que sobra para ele decidir** (aba "Decidir"): **9 decisões**, que juntam 71 itens: 46 na aba "Uma a uma", 15 defeitos repetidos e 10 dados a corrigir.
 
 | Assunto | Itens |
 |---|---:|
@@ -149,7 +149,7 @@ Semana 2026-51 ([saidas/programacao_2026-51.xlsx](saidas/programacao_2026-51.xls
 | Data prometida ajustada | 15 |
 | Abrir preventiva nova no sistema | 2 |
 | Fica para a próxima semana (prioridade original 3 ou 4) | 14 |
-| Analisar falha repetida (relatório, aba Onde agir primeiro) | 18 |
+| Analisar falha repetida (relatório, aba Onde agir primeiro) | 15 |
 | Corrigir dados no sistema de origem (relatório, aba Corrigir dados) | 10 |
 
 **Regra simples x otimização.** Depois das OS prometidas, o resto das horas é preenchido de duas formas. A otimização é a versão entregue; a regra simples aparece só na aba Comparação, que fica oculta (botão direito numa aba > Reexibir).
@@ -172,7 +172,7 @@ Valor da OS = peso da prioridade com idade (P1=8 ... P4=1) × peso da criticidad
 
 ### O que mais quebra: classificador de texto das OS
 
-O técnico escreve do jeito dele: `BBA B-102 VAZANDO NO SELO MEC., TROC. SELO MEC.`, `rotuladora RT-401 aquecendo no orlo, lburif. e liberado`. **Antes, para saber o que mais quebra, o programador lia essas descrições uma a uma.** Agora cada corretiva vira três campos padronizados, e a aba "Onde agir primeiro" do relatório lista as **falhas repetidas**: mesmo equipamento e mesmo componente com 3 ou mais corretivas em 90 dias. Nos 90 dias até 13/12/2026 são **18 falhas repetidas**, que entram na aba "Decidir" como uma decisão só: atacar as 5 piores primeiro, ou só a pior.
+O técnico escreve do jeito dele: `BBA B-102 VAZANDO NO SELO MEC., TROC. SELO MEC.`, `rotuladora RT-401 aquecendo no orlo, lburif. e liberado`. **Antes, para saber o que mais quebra, o programador lia essas descrições uma a uma.** Agora cada corretiva vira três campos padronizados, e a aba "Onde agir primeiro" do relatório lista as **falhas repetidas**: mesmo equipamento e mesmo componente com 3 ou mais corretivas em 90 dias. OS cancelada não conta; OS em aberto conta como defeito que voltou, e não como conserto feito. Nos 90 dias até 13/12/2026 são **15 falhas repetidas**, que entram na aba "Decidir" como uma decisão só: atacar as 5 piores primeiro, ou só a pior.
 
 Como o classificador lê o texto (versão por regras):
 
