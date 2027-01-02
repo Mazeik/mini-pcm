@@ -29,6 +29,7 @@ Uma linha por revisão. O sinal de confiança é a queda dos **erros graves** e 
 | 2027-01-01 | `6601ecf` (PR 10) | Windows e Excel 16: testes, rotina, abertura, fórmulas, listas, links, botões, altura das linhas e tamanho de tela | 0 | 1 | 0 | 0 | Aprovado com ressalvas |
 | 2027-01-01 | `35b35e1` (PR 10, correções) | Só o que mudou desde `6601ecf` e o que depende disso: defeitos repetidos, os 7 erros comuns, altura das linhas, README, CLAUDE.md e Excel de exemplo (sem o Excel e sem o Windows) | 0 | 3 | 3 | 0 | Aprovado com ressalvas: o erro grave e os 7 comuns estão corrigidos; 15 defeitos e 71 itens conferidos por fora do código; 734 testes e a mesma referência (64 OS, 262,5 h, valor 330, 46 de 46). Comuns, todos anteriores às correções: disponibilidade "melhor" quando falta a duração das paradas, "outra data" recomendada para inspeção legal (NRs) a vencer sem mecânico, e "1 decisões" na tela |
 | 2027-01-01 | `35b35e1` (PR 10) | Windows e Excel 16, só o que mudou: testes, rotina, textos cortados, defeitos repetidos, listas, técnico e links | 0 | 1 | 0 | 0 | Aprovado com ressalvas: 1 teste falha no Windows |
+| 2027-01-01 | `d291b9f` (PR 10) | Windows, só o que mudou: diff (só testes e registro), suíte completa e rotina | 0 | 0 | 0 | 0 | Aprovado |
 
 As revisões das paradas 1 e 2 (21/12/2026) não têm linha própria: o que elas decidiram está na seção 12 do `CLAUDE.md`, mas a contagem de erros não foi registrada.
 
