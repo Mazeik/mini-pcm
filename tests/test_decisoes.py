@@ -191,15 +191,17 @@ def test_assunto_sem_decisao_para_a_rotina(base):
 
 def test_a_mesma_vaga_nao_e_oferecida_duas_vezes(base):
     agenda = base[0]
-    guardadas, agenda.vagas = agenda.vagas, {}
+    guardadas, agenda.vagas = (agenda.vagas, agenda.livres), {}
+    # Horas livres fixas: as da base dependem de qual programação de mesmo valor o otimizador entrega
+    agenda.livres = {chave: 5.6 if chave == ("T03", agenda.dias[0]) else 0.0 for chave in agenda.livres}
     try:
         detalhe = "plano PP-055: vence em 15/12/2026; não coube na semana: " + prog.SEM_HORAS
         oferecidas = [d.textos_do_item(agenda, item(inspecoes.FORA_DO_PRAZO, detalhe, horas_estimadas=3.0))[2] for _ in range(3)]
-        # Conta à mão: na mecânica, só Marcos Lima tem horas até terça, 5,6 h na segunda: cabe uma de 3 h, e não duas
+        # Conta à mão: na mecânica, só um técnico tem horas até terça, 5,6 h na segunda: cabe uma de 3 h, e não duas
         assert oferecidas[0] == "Antecipar para segunda 14/12"
         assert all("Antecipar" not in oferecida for oferecida in oferecidas[1:])
     finally:
-        agenda.vagas = guardadas
+        agenda.vagas, agenda.livres = guardadas
 
 
 # --- A planilha -----------------------------------------------------------------------------------------------------------
@@ -234,7 +236,9 @@ def test_escolha_do_tecnico(base):
     agenda, _, pasta = base
     com_formula, lido = livro(pasta, "programacao", valores=False), livro(pasta, "programacao")
     ws, dados = lido["Quem faz o quê"], lido["dados_tecnicos"]
-    assert ws["D4"].value == "Todos" and ws["E4"].value == "64 serviços  |  262,5 h"
+    # O total sai da programação desta rodada: com o mesmo valor, o otimizador pode entregar 262,5 h ou 270,5 h
+    total = agenda.por_dia["horas"].sum()
+    assert ws["D4"].value == "Todos" and ws["E4"].value == f"{len(agenda.quem)} serviços  |  {f.numero(total)} h"
     lista = [celula.value for celula in dados["L"][1:] if celula.value]
     assert lista == ["Todos", *agenda.nomes.values()]
     regra = com_formula["Quem faz o quê"].data_validations.dataValidation[0]
@@ -242,7 +246,7 @@ def test_escolha_do_tecnico(base):
     # O que se lê sem recalcular é igual ao que está na aba de apoio
     na_tela = [linha[1:10] for linha in ws.iter_rows(min_row=7, values_only=True) if linha[1]]
     assert [linha[0] for linha in na_tela] == [linha[1] for linha in dados.iter_rows(min_row=2, values_only=True) if linha[1]]
-    assert sum(linha[4] for linha in na_tela) == pytest.approx(262.5)
+    assert sum(linha[4] for linha in na_tela) == pytest.approx(total)
     assert not list(pasta.glob("saidas/*.xlsm"))
 
 

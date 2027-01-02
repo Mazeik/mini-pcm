@@ -4,6 +4,7 @@ A base pequena tem só o que o caso precisa: 3 máquinas, uma corretiva por sema
 """
 
 import re
+from types import SimpleNamespace
 
 import numpy as np
 import openpyxl
@@ -175,16 +176,31 @@ def test_numero_pequeno_nao_aparece_como_zero(chave, valor, esperado):
 # --- 6 e 7: horas da vaga e plural ------------------------------------------------------------------------------------------
 
 def test_dupla_mostra_as_horas_de_cada_um(pequena):
-    """12 h de dupla são 6 h para cada um: cabe em quem tem 7,2 h livres."""
-    abas = pequena([prometida(900, "PP-1", "CA-301", horas_estimadas=12.0, executantes=2)], "S", 44, horas=12.0)
+    """12 h de dupla são 6 h para cada um: cabe em quem tem 7,2 h livres (9,6 h menos as 2,4 h da outra, já marcada na segunda)."""
+    abas = pequena([prometida(900, "PP-1", "CA-301", horas_estimadas=12.0, executantes=2),
+                    prometida(901, "PP-2", "EM-501", "2026-12-14 07:00", horas_estimadas=4.8, executantes=2)], "S", 44, horas=12.0)
     assert "Leva 12 h (6 h para cada um), e Carlos Mendes e Paulo Teixeira têm 7,2 h livres cada um na segunda." in texto_da_aba(abas, "Decidir")
 
 
-def test_vagas_no_mesmo_dia_descontam_umas_as_outras(rodar):  # noqa: F811
-    abas = rodar(mudar_plano=lambda plano: plano.assign(**{LEGAL: "S"}))[0]
-    livres = re.findall(r"Marcos Lima tem ([\d,]+) h livres na segunda", texto_da_aba(abas, "Uma a uma"))
-    assert livres == ["8,1", "6,1", "4,1", "3,6"]         # antes: 8,1 nas quatro
-    assert "8,1 h (1,6 h se antecipar as inspeções de 4 máquinas)" in texto_da_aba(abas, "Horas da equipe")
+def test_vagas_no_mesmo_dia_descontam_umas_as_outras(pequena):
+    """Duas inspeções de dupla, 4 h cada (2 h por técnico), e só Carlos e Paulo na segunda.
+
+    Conta à mão: 12 h menos a reserva de 20% = 9,6 h livres para cada um; depois da primeira, 7,6 h; depois das duas, 5,6 h.
+    Na base pequena não sobra nada para o otimizador escolher. Com a base de exemplo, ele pode entregar outra programação
+    de mesmo valor em outro computador, e as horas livres de cada técnico mudam.
+    """
+    abas = pequena([prometida(900 + i, plano, tag, horas_estimadas=4.0, executantes=2)
+                    for i, (plano, tag) in enumerate([("PP-1", "CA-301"), ("PP-2", "EM-501")])], "S", 44)
+    livres = re.findall(r"Carlos Mendes e Paulo Teixeira têm ([\d,]+) h livres cada um na segunda", texto_da_aba(abas, "Uma a uma"))
+    assert livres == ["9,6", "7,6"]         # antes: 9,6 nas duas
+    assert texto_da_aba(abas, "Horas da equipe").count("9,6 h (5,6 h se antecipar a caldeira e a empilhadeira)") == 2
+
+
+def test_horas_da_equipe_com_muitas_maquinas():
+    """8,1 h menos 6,5 h de inspeções = 1,6 h; com 3 máquinas ou mais, aparece a quantidade, e não os nomes."""
+    dia = pd.Timestamp("2026-12-14")
+    agenda = SimpleNamespace(livres={("T1", dia): 8.1}, vagas={("T1", dia): (6.5, ["bomba 1", "bomba 2", "bomba 3", "bomba 4"])})
+    assert "8,1 h (1,6 h se antecipar as inspeções de 4 máquinas)" in relatorio.onde_ha_horas(agenda, "T1", [dia])
 
 
 def test_singular_e_plural_do_recomendado():
@@ -194,14 +210,12 @@ def test_singular_e_plural_do_recomendado():
             assert not re.search(r"\b(os novos|outros|outras|as paradas|das OS)\b", " ".join(assunto.item)), assunto.titulo
 
 
-def test_uma_preventiva_que_mudou_de_dia(rodar):  # noqa: F811
-    """Sem data programada nas OS recentes, uma preventiva nova da base muda de dia."""
-    def sem_programada(os_):
-        recentes = os_["data_abertura"] >= "2026-09-01"
-        os_.loc[recentes, "data_programada"] = None
-        os_.loc[recentes & (os_["status"] == "Programada"), "status"] = "Aberta"
-        return os_
-    mudou = next(linha for linha in decisoes_de(rodar(sem_programada)[0]) if "no dia previsto" in linha[1])
+def test_uma_preventiva_que_mudou_de_dia(pequena):
+    """A preventiva nova vence na quarta, e os 3 mecânicos do dia já têm as 9,6 h tomadas por serviços prometidos."""
+    cheios = [dict(numero_os=910 + i, status="Programada", data_programada=pd.Timestamp("2026-12-16 07:00"), horas_estimadas=9.6,
+                   descricao="bomba B-101 com ruído no motor") for i in range(3)]
+    abas = pequena([prometida(901, "PP-2", "EM-501", "2026-12-14 07:00"), *cheios], "N", 44)
+    mudou = next(linha for linha in decisoes_de(abas) if "no dia previsto" in linha[1])
     assert mudou[1].startswith("1 preventiva nova não ficou") and mudou[2:4] == ["Aceitar o novo dia", "Combinar outro dia"]
 
 
