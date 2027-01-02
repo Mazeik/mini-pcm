@@ -286,6 +286,11 @@ def fila_perto_do_corte(tratada, exportacao):
             "mais antigas podem ter ficado de fora. Exportar todas as OS em aberto, sem limite de data")
 
 
+# Exportação sem nenhuma corretiva, para o Resumo e o terminal
+SEM_CORRETIVAS = ("Nenhuma OS corretiva na exportação: os números das paradas por defeito e a parte das horas em preventiva ficam "
+                  "sem dados, e a fila e o programado cumprido não contam as corretivas. Confira o filtro da exportação e rode de novo.")
+
+
 def observacoes(tratada, fim, semanas=12, exportacao=None):
     """{indicador: texto que aparece ao lado dele no Resumo}. Vazio se não há nada a dizer.
 
@@ -309,6 +314,13 @@ def observacoes(tratada, fim, semanas=12, exportacao=None):
         else:
             notas["mttr_h"] = "Tende a ser menor que o real: há falhas com data de abertura sem hora"
     return notas
+
+
+def observacoes_sem_corretivas(notas):
+    """As observações de uma exportação sem nenhuma corretiva: a fila e o cumprimento saem, mas incompletos."""
+    aviso = "Não conta as corretivas, que não vieram na exportação"
+    return {**notas, **{indicador: ". ".join(filter(None, [aviso, notas.get(indicador)]))
+                        for indicador in ["backlog_semanas", "cumprimento_programacao"]}}
 
 
 def detalhe_da_os(os_, coluna):

@@ -369,6 +369,7 @@ def indicadores_da_semana(os_, equipamentos, capacidade_semanal, inicio):
     fim = inicio + UMA_SEMANA
     por_equipamento = indicadores_por_equipamento(os_, equipamentos, inicio, fim)
     planta = resumir_equipamentos(por_equipamento, horas_de_operacao(inicio, fim))
+    ressalva = falhas_com_ressalva(os_, equipamentos, inicio, fim)
     return {
         "semana": rotulo_semana(inicio),
         "inicio": inicio,
@@ -380,6 +381,8 @@ def indicadores_da_semana(os_, equipamentos, capacidade_semanal, inicio):
         "perc_preventiva": percentual_preventiva(os_, inicio, fim),
         "aderencia_preventiva": aderencia_preventiva(os_, inicio, fim),
         "cumprimento_programacao": cumprimento_programacao(os_, inicio, fim),
+        "falhas_sem_duracao": ressalva["sem_duracao"],
+        "falhas_fora_do_cadastro": ressalva["fora_do_cadastro"],
     }
 
 
@@ -424,3 +427,17 @@ def serie_semanal(os_, equipamentos, capacidade_semanal, fim_ultima_semana, sema
         inicio = fim_ultima_semana - k * UMA_SEMANA
         linhas.append(indicadores_da_semana(os_, equipamentos, capacidade_semanal, inicio))
     return pd.DataFrame(linhas)
+
+
+# Sem nenhuma corretiva na base, estes não têm como ser calculados: zero parada e 100% seriam números inventados
+DEPENDEM_DAS_CORRETIVAS = ["falhas", "mtbf_h", "mttr_h", "disponibilidade", "perc_preventiva"]
+
+
+def tem_corretivas(os_):
+    return bool((os_["tipo"] == "Corretiva").any())
+
+
+def sem_os_indicadores_das_corretivas(serie, periodo):
+    """(serie, periodo) com os indicadores que dependem das corretivas em branco."""
+    return (serie.assign(**dict.fromkeys(DEPENDEM_DAS_CORRETIVAS, np.nan)),
+            {**periodo, **dict.fromkeys(DEPENDEM_DAS_CORRETIVAS, np.nan)})

@@ -14,12 +14,16 @@ Como funciona, em 4 passos:
   4. procura cada categoria num dicionário de palavras-chave e sinônimos, ignorando
      problema e ação negados ("sem vazamento", "não foi necessário trocar").
 
+Se a OS descreve mais de um serviço ("trocada válvula, testado e liberado"), vale o que diz como
+a peça foi consertada: a troca primeiro, e teste ou inspeção só quando não há conserto.
+
 Só classifica corretivas: é nelas que está "o que quebrou". Preventivas e
 preditivas já têm a tarefa padronizada no plano.
 """
 
 import difflib
 import re
+from collections import namedtuple
 
 import pandas as pd
 
@@ -154,6 +158,8 @@ PALAVRAS_COMUNS = {
     "liberado", "liberada", "operacao", "motivo", "aparente", "anormalidade",
     "apresentando", "parou", "feito", "falha", "teste", "contato", "painel",
     "disjuntor", "liga", "erro", "sem", "com",
+    # 'realizada a limpeza' virava 'realinhada' e contava como ajuste
+    "realizado", "realizada", "realizados", "realizadas",
     # 'isolamento' virava 'rolamento' pela semelhança; estas não devem ser corrigidas
     "isolamento", "patinando", "nivel", "oleo", "temperatura", "pressao", "frasco", "corrente", "medido", "medida",
 }
@@ -173,6 +179,25 @@ PALAVRAS_DE_LIGACAO = {"apresenta", "apresentando", "apresentou", "apresentava",
 # Vírgula ou ponto e vírgula no texto preparado: a negação não atravessa
 # ("causa não encontrada, vazamento no selo" é um vazamento de verdade)
 SEPARADOR = "|"
+
+# OS com mais de um serviço ("trocada válvula, testado e liberado"): teste e inspeção conferem o conserto, não consertam
+CONFERENCIAS = {"teste", "inspeção"}
+# Antes da ação, dizem que ela ainda não foi feita ("precisa ser trocado", "aguardando troca")
+AINDA_NAO = {"precisa", "precisando", "necessario", "necessaria", "necessidade", "necessita", "aguardando", "aguarda", "falta", "faltando",
+             "faltou", "programar", "programada", "agendar", "agendada", "solicitar", "solicitada", "solicitado", "sera", "serao", "ser",
+             "para", "recomendo", "recomendada", "recomendado", "sugiro", "sugerida", "prever", "prevista", "previsto", "pendente",
+             "providenciar", "proxima", "avaliar", "deve", "devera"}
+# Depois de "troca", "ajuste"..., também ("troca pendente")
+AINDA_NAO_DEPOIS = {"pendente", "programada", "agendada", "necessaria", "recomendada", "solicitada", "sugerida", "prevista"}
+ARTIGOS = {"a", "o", "as", "os", "de", "da", "do", "das", "dos", "uma", "um", "foi", "foram"}
+# "Troca" e "ajuste" só dizem que o serviço foi feito no começo do trecho, depois de "e" ou depois de uma destas:
+# em "sensor falhando na troca de turno", não houve conserto
+FOI_FEITO = {"e", "com", "feito", "feita", "feitos", "feitas", "realizado", "realizada", "realizados", "realizadas", "efetuado",
+             "efetuada", "executado", "executada", "fez", "realizou"}
+# "Trocada a peça", "trocado o mesmo": é a peça da OS
+A_PROPRIA_PECA = {"peca", "pecas", "componente", "item", "conjunto", "mesmo", "mesma", "novo", "nova", "novamente", "kit"}
+# Troca que não é de peça: "trocado óleo", "troca de formato". Em "troc. de calor", é o trocador abreviado
+NAO_E_PECA = {"calor", "formato", "produto", "turno", "lote", "oleo", "graxa"}
 
 # Similaridade mínima para considerar uma palavra como erro de digitação de outra
 SIMILARIDADE_MINIMA = 0.8
@@ -269,6 +294,29 @@ def preparar_texto(descricao):
     return inteiro, " ".join(corrigidas), ultimo
 
 
+def separar_coladas(descricao):
+    """'selo,testado' -> 'selo, testado'; 'selo/testado' -> 'selo e testado'. Sem isso, as duas viravam uma palavra só.
+
+    Só separa palavras conhecidas: em 'não lig,a' e 'rol,amento', a vírgula é erro de digitação.
+    """
+    def separar(achado):
+        antes, sinal, depois = achado.groups()
+        if not {normalizar_texto(antes), normalizar_texto(depois)} <= CONHECIDAS:
+            return achado[0]
+        if sinal == "." and normalizar_texto(antes) in ABREVIACOES:      # 'TROC.SELO'
+            return f"{antes} "
+        return f"{antes} e " if sinal in "/+" else f"{antes}, "
+    return re.sub(r"([^\W\d_]{3,})([,;./+])(?=([^\W\d_]{3,}))", separar, str(descricao))
+
+
+def separar_trechos(descricao):
+    """Os trechos da descrição, entre vírgulas, pontos e linhas, já normalizados: [['trocado', 'selo'], ['testado']]."""
+    def ponto(achado):       # 'SELO MEC. TROCADO' é abreviação, e não fim de frase
+        return achado[1] + (" " if normalizar_texto(achado[1]) in ABREVIACOES else ", ")
+    texto = re.sub(r"(\w{3,})\.(?=\s)", ponto, str(descricao))
+    return [normalizar_texto(parte).split() for parte in re.split(r"[,;](?=\s|$)|\n", texto)]
+
+
 # ---------------------------------------------------------------------------
 # Classificação
 # ---------------------------------------------------------------------------
@@ -335,6 +383,7 @@ def encontrar(texto, dicionario, mais_longo=False, ignorar_negados=False):
 
 def classificar(descricao):
     """Uma descrição -> {'componente', 'problema', 'acao'} (vazio quando o texto não diz)."""
+    descricao = separar_coladas(descricao)
     inteiro, depois, ultimo = preparar_texto(descricao)
     # Componente e ação: primeiro no último trecho ("..., subst. retentor"), onde está o que
     # foi feito; se ele não citar nenhum, no resto do texto.
@@ -346,15 +395,118 @@ def classificar(descricao):
         componente = no_inteiro
     acao = (encontrar(ultimo, ACOES, ignorar_negados=True)
             or encontrar(depois, ACOES, ignorar_negados=True))
+    componente, acao = o_servico_que_vale(descricao, componente, acao)
     problema = encontrar(depois, PROBLEMAS, ignorar_negados=True)
     return {"componente": componente, "problema": problema, "acao": acao}
+
+
+# Um serviço feito: a ação, a peça ligada a ela ("" se não diz) e se ela foi em outra peça, que não está no dicionário
+Servico = namedtuple("Servico", "acao componente outra_peca")
+
+
+def o_servico_que_vale(descricao, componente, acao):
+    """(componente, ação) da OS que descreve mais de um serviço; com um só, fica o que já foi achado.
+
+    A troca vale mais que os outros: é ela que diz se trocar a peça resolve. Teste e inspeção no fim da frase
+    não escondem o conserto que veio antes.
+    """
+    citadas, feitos = servicos_da_os(descricao)
+    if len(citadas) < 2 and (acao in citadas or not citadas):
+        return componente, acao
+    if acao not in {"troca", *CONFERENCIAS} and acao in {servico.acao for servico in feitos}:
+        # "trocado cabo, ajustado rolamento": a troca de outra peça não esconde o ajuste desta
+        feitos = [servico for servico in feitos if not (servico.acao == "troca" and servico.outra_peca)]
+    trocas = [servico for servico in feitos if servico.acao == "troca"]
+    consertos = [servico for servico in feitos if servico.acao not in CONFERENCIAS]
+    if trocas:
+        return trocas[-1].componente or componente, "troca"
+    if acao not in {"troca", *CONFERENCIAS}:
+        return componente, acao
+    if consertos:
+        return consertos[-1].componente or componente, consertos[-1].acao
+    # "testado, precisa trocar o selo": a troca ainda não foi feita
+    return componente, feitos[-1].acao if feitos else acao
+
+
+def servicos_da_os(descricao):
+    """({ações citadas}, [Servico feito, na ordem do texto]) de uma descrição."""
+    citadas, feitos = set(), []
+    peca_da_os = encontrar(preparar_texto(descricao)[0], COMPONENTES, mais_longo=True)
+    for numero, palavras in enumerate(separar_trechos(descricao)):
+        # A TAG separa: antes dela costuma vir só o nome do equipamento, e ali só vale a palavra inteira ("trocado")
+        tag = next((i for i, palavra in enumerate(palavras) if PADRAO_TAG.match(palavra)), None)
+        antes, depois = ([], palavras) if tag is None else (palavras[:tag], palavras[tag + 1:])
+        for trecho, so_inteira in [(antes, numero == 0), (depois, False)]:
+            achadas = acoes_do_trecho(trecho, so_inteira)
+            citadas |= {acao for _, _, acao, _ in achadas}
+            feitos += [Servico(acao, *peca_do_servico(trecho, achadas, i, peca_da_os))
+                       for i, (_, _, acao, feita) in enumerate(achadas) if feita]
+    return citadas, feitos
+
+
+def ja_feito(variante):
+    """'trocado', 'trocou' e 'limpo' dizem que foi feito; 'troca' e 'limpeza' dependem do resto da frase."""
+    return forma(variante) == "particípio" or variante.endswith("ou") or variante in ("limpo", "limpa")
+
+
+def acoes_do_trecho(palavras, so_inteira=False):
+    """[(começo, fim, ação, foi feita?)] das ações não negadas de um trecho. so_inteira: sem abreviação nem correção."""
+    corrigidas = palavras if so_inteira else [corrigir_palavra(palavra) for palavra in palavras]
+    achadas = []
+    for acao, variantes in ACOES.items():
+        for variante in variantes:
+            tamanho = len(variante.split())
+            for i in range(len(palavras) - tamanho + 1):
+                if (" ".join(corrigidas[i:i + tamanho]) != variante or negado(corrigidas[:i], variante, ACOES)
+                        or (so_inteira and not ja_feito(variante))):
+                    continue
+                seguintes = [palavra for palavra in corrigidas[i + tamanho:] if palavra not in ARTIGOS]
+                if acao == "troca" and seguintes and seguintes[0] in NAO_E_PECA:
+                    continue
+                achadas.append((i, i + tamanho, acao, foi_feita(palavras, i, variante)))
+    return sorted(achadas)
+
+
+def foi_feita(palavras, i, variante):
+    """A ação que começa na palavra i foi feita? 'trocado' e 'feita a troca', sim; 'trocar' e 'aguardando troca', não."""
+    if re.search(r"[aei]r$", palavras[i]):       # infinitivo: a correção de digitação transforma 'trocar' em 'troca'
+        return False
+    antes = [palavra for palavra in palavras[:i] if palavra not in ARTIGOS]
+    if antes and antes[-1] in AINDA_NAO:
+        return False
+    if ja_feito(variante):
+        return True
+    return (not antes or antes[-1] in FOI_FEITO) and not AINDA_NAO_DEPOIS & set(palavras[i + 1:])
+
+
+def peca_do_servico(palavras, achadas, i, peca_da_os):
+    """(componente ligado à ação, é outra peça que não está no dicionário?). '' = o texto não diz, vale a peça da OS.
+
+    Procura depois da ação ('trocada a válvula'), antes dela ('válvula trocada') e, em 'trocado e ajustado rolamento',
+    depois da ação seguinte.
+    """
+    corrigidas = [corrigir_palavra(palavra) for palavra in palavras]
+
+    def peca_entre(inicio, fim):
+        return encontrar(" ".join(corrigidas[inicio:fim]), COMPONENTES, mais_longo=True)
+    comeco, fim, _, _ = achadas[i]
+    seguinte = achadas[i + 1][0] if i + 1 < len(achadas) else len(palavras)
+    if peca := peca_entre(fim, seguinte):
+        # 'trocado sensor' na OS do sensor de presença: fica o nome mais específico
+        return (peca_da_os if peca_da_os.startswith(peca + " ") else peca), False
+    objeto = [palavra for palavra in corrigidas[fim:seguinte] if palavra not in ARTIGOS]
+    if objeto and objeto[0] not in {"e", "com", "em", "na", "no", "por", "conforme"}:
+        return "", objeto[0] not in A_PROPRIA_PECA | set(normalizar_texto(peca_da_os).split())
+    anterior = achadas[i - 1][1] if i else 0
+    return peca_entre(anterior, comeco) or (peca_entre(seguinte, None) if objeto == ["e"] else "") or peca_entre(0, anterior), False
 
 
 def classificar_os(os_):
     """Classifica as corretivas. Descrição marcada como inútil na limpeza fica sem classificação."""
     corretivas = os_[os_["tipo"] == "Corretiva"].copy()
-    campos = pd.DataFrame([classificar(d) for d in corretivas["descricao"]], index=corretivas.index)
-    corretivas[["componente", "problema", "acao"]] = campos
+    # As colunas vêm escritas: numa base sem nenhuma corretiva, a lista vazia não as criaria
+    corretivas[["componente", "problema", "acao"]] = pd.DataFrame(
+        [classificar(d) for d in corretivas["descricao"]], index=corretivas.index, columns=["componente", "problema", "acao"])
     if "descricao_inutil" in corretivas.columns:
         corretivas.loc[corretivas["descricao_inutil"], ["componente", "problema", "acao"]] = SEM_INFORMACAO
     return corretivas
@@ -426,12 +578,27 @@ def voltou_depois(defeitos, acao):
                for conserto in consertos.itertuples())
 
 
+def trocada_sem_voltar(defeitos, depois):
+    """Quando a peça foi trocada, se o defeito não voltou desde então; senão, vazio.
+
+    Só vale se o último conserto foi a troca, se não há nenhum defeito nem OS em aberto depois dela e se nenhuma troca
+    anterior da mesma peça falhou: repetir o que já não resolveu não é motivo para esperar.
+    depois: corretivas da mesma peça abertas depois do período da lista (exportação no meio da semana).
+    """
+    consertos = defeitos[defeitos["feita"] & defeitos["data_fim"].notna()].sort_values("data_fim", kind="stable")
+    if consertos.empty or consertos["acao"].iloc[-1] != "troca" or not defeitos["feita"].all() or len(depois):
+        return pd.NaT
+    trocada = consertos["data_fim"].iloc[-1]
+    return pd.NaT if (defeitos["data_abertura"] > trocada).any() or voltou_depois(defeitos, "troca") else trocada
+
+
 def o_que_mais_quebra(classificadas, fim, dias=JANELA_REPETICAO_DIAS, minimo=MINIMO_REPETICOES):
     """Corretivas dos últimos 'dias' por equipamento e componente, das mais frequentes para as menos.
 
     OS cancelada não conta: o serviço não foi feito. OS em aberto conta como defeito, mas não como conserto:
     'corretivas' tem as duas, 'feitos' só as concluídas, e 'acao' é a mais comum entre as concluídas.
-    'falharam' e 'sem_prova' (separar_acoes) e 'sem_data_fim' (consertos sem a data do fim) explicam o recomendado.
+    'falharam' e 'sem_prova' (separar_acoes), 'sem_data_fim' (consertos sem a data do fim) e 'trocada_em'
+    (trocada_sem_voltar) explicam o recomendado.
     Devolve (tabela, sem_componente): sem_componente = corretivas da janela cujo texto
     não diz o componente (falha sem causa aparente ou descrição inútil).
     """
@@ -455,15 +622,21 @@ def o_que_mais_quebra(classificadas, fim, dias=JANELA_REPETICAO_DIAS, minimo=MIN
         problema=("problema", mais_comum),
         ultima=("data_abertura", "max"),
     ).reset_index()
-    acoes, voltou, separadas, sem_data = [], [], [], []
+    mais_novas = classificadas[classificadas["data_abertura"] >= fim]
+    if "status" in mais_novas.columns:
+        mais_novas = mais_novas[mais_novas["status"] != "Cancelada"]
+    acoes, voltou, separadas, sem_data, trocadas = [], [], [], [], []
     for linha in tabela.itertuples():
         defeitos = com_componente[(com_componente["tag"] == linha.tag) & (com_componente["componente"] == linha.componente)]
         acoes.append(acao_mais_comum(defeitos.loc[defeitos["feita"], "acao"]))
         voltou.append(voltou_depois(defeitos, acoes[-1]))
         separadas.append(separar_acoes(defeitos))
         sem_data.append(int((defeitos["feita"] & defeitos["data_fim"].isna()).sum()))
+        trocadas.append(trocada_sem_voltar(
+            defeitos, mais_novas[(mais_novas["tag"] == linha.tag) & (mais_novas["componente"] == linha.componente)]))
     tabela["acao"], tabela["voltou"], tabela["sem_data_fim"] = acoes, voltou, sem_data
     tabela["falharam"], tabela["sem_prova"] = [s[0] for s in separadas], [s[1] for s in separadas]
+    tabela["trocada_em"] = pd.Series(trocadas, index=tabela.index, dtype="datetime64[us]")
     tabela["repetida"] = (tabela["corretivas"] >= minimo).map({True: "Sim", False: "Não"})
     tabela = tabela.sort_values(["corretivas", "tempo_parado_h", "tag"], ascending=[False, False, True])
     return tabela.reset_index(drop=True), len(janela) - len(com_componente)

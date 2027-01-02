@@ -14,7 +14,7 @@ import pandas as pd
 
 from src import configuracao as cfg
 from src import frases as f
-from src import inspecoes, pecas, ressalvas
+from src import inspecoes, pecas, preventivas, ressalvas
 from src import programacao as prog
 
 UM_DIA = pd.Timedelta(days=1)
@@ -26,7 +26,8 @@ CORRIGIR_DADOS = "Corrigir dados no sistema de origem"
 # Problemas da exportação inteira, e não de uma OS. O nome do assunto já diz o que fazer
 SEM_HISTORICO = "Conferir preventivas sem histórico"
 SEM_PROVA = "Programação sem prova de ser a melhor"
-DA_EXPORTACAO = ["Informar a escala dos técnicos", "Completar a escala dos técnicos",
+SEM_CORRETIVAS = "Exportar as OS corretivas"
+DA_EXPORTACAO = [SEM_CORRETIVAS, "Informar a escala dos técnicos", "Completar a escala dos técnicos",
                  "Marcar inspeções legais (NRs) nos planos", "Exportar as datas com hora",
                  "Exportar todas as OS em aberto", SEM_HISTORICO, "Informar executantes da OS", SEM_PROVA]
 
@@ -127,6 +128,8 @@ SOBRE_A_PROGRAMACAO = [*DE_FORA, DUPLA_TURNOS, "Dupla em dias diferentes", DATA_
                        inspecoes.ABRIR_OS]
 ANTES_DO_VENCIMENTO = "Combinar outra data, antes do vencimento"
 
+REFORCO, REFORCO_OU_DATA = "Buscar reforço", "Buscar reforço ou outra data"
+
 # O motivo de a OS ter ficado de fora vale mais que o assunto: (trecho do detalhe, o que fazer). Vale o primeiro
 PELA_SITUACAO = [
     ("concluída sem data de fim", "Conferir antes a OS concluída sem data de fim"),
@@ -134,7 +137,7 @@ PELA_SITUACAO = [
     (prog.DIVIDIR, "Dividir em etapas"),
     (prog.SEM_ESTIMATIVA, "Estimar as horas da OS"),
     ("trocar de lugar com uma delas", "Trocar de lugar com um serviço comum"),
-    *[(trecho, "Buscar reforço ou outra data") for trecho in [
+    *[(trecho, REFORCO_OU_DATA) for trecho in [
         "nenhum técnico da especialidade", "precisa de ", prog.SEM_EQUIPE_NA_SEMANA, prog.SEM_DIA_COMUM,
         "ninguém da especialidade trabalha até", "a escala não tem dupla", "o prazo acaba antes desta semana"]],
 ]
@@ -148,6 +151,7 @@ JA_FEITO = {
     "reparo de conexão": ("Refazer a conexão", "Revisar a parte elétrica"),
 }
 PROCURAR_A_CAUSA = "Procurar a causa do defeito"      # as outras ações, que não têm recomendação própria
+ESPERAR = "Esperar mais uma semana"
 
 
 def frase_das_vezes(defeito):
@@ -158,11 +162,37 @@ def frase_das_vezes(defeito):
 def o_que_nao_resolveu(defeito):
     """(o que se fez e não resolveu, o que se recomenda). Sem prova de que o defeito voltou depois: (None, procurar a causa).
 
+    Se a peça acabou de ser trocada e o defeito não voltou, é esperar (classificador.trocada_sem_voltar).
     Se uma troca já falhou e a ação mais comum é outra, também é procurar a causa: 'Trocar a peça' seria repetir o que não resolveu.
     """
+    if pd.notna(defeito.get("trocada_em")):
+        return None, ESPERAR
     if defeito["acao"] != "troca" and "troca" in defeito["falharam"]:
         return None, PROCURAR_A_CAUSA
     return JA_FEITO.get(defeito["acao"] if defeito["voltou"] else None, (None, PROCURAR_A_CAUSA))
+
+
+def ou_entao_do_defeito(defeito):
+    """A outra saída: esperar ou, se esperar já é o recomendado, procurar a causa."""
+    return PROCURAR_A_CAUSA if o_que_nao_resolveu(defeito)[1] == ESPERAR else ESPERAR
+
+
+def nomes_das_acoes(acoes):
+    return [JA_FEITO[acao][0] for acao in acoes if acao in JA_FEITO]
+
+
+def quais_nao_resolveram(nomes):
+    return f"{f.maiuscula(f.juntar(nome.lower() for nome in nomes))} não {'resolveu' if len(nomes) == 1 else 'resolveram'}."
+
+
+def por_que(defeito):
+    """O motivo do recomendado, na linguagem do programador."""
+    nao_resolveu, recomendado = o_que_nao_resolveu(defeito)
+    if recomendado == ESPERAR:
+        falharam = nomes_das_acoes(defeito["falharam"])
+        return (f"{quais_nao_resolveram(falharam)} " if falharam else "") + (
+            f"A peça foi trocada em {defeito['trocada_em']:%d/%m}, e o defeito não voltou desde então.")
+    return f"{nao_resolveu} não resolveu." if nao_resolveu else por_que_procurar_a_causa(defeito)
 
 
 def por_que_procurar_a_causa(defeito):
@@ -173,11 +203,10 @@ def por_que_procurar_a_causa(defeito):
     if not defeito["feitos"]:
         return ""
     varios = defeito["feitos"] > 1
-    falharam, sem_prova = ([JA_FEITO[acao][0] for acao in defeito[coluna] if acao in JA_FEITO] for coluna in ["falharam", "sem_prova"])
+    falharam, sem_prova = nomes_das_acoes(defeito["falharam"]), nomes_das_acoes(defeito["sem_prova"])
     nao_se_sabe = f" {f.maiuscula(f.juntar(nome.lower() for nome in sem_prova))}: ainda não dá para saber." if sem_prova else ""
     if falharam:
-        frase = f"{f.maiuscula(f.juntar(nome.lower() for nome in falharam))} não {'resolveu' if len(falharam) == 1 else 'resolveram'}."
-        return frase + nao_se_sabe
+        return quais_nao_resolveram(falharam) + nao_se_sabe
     if len(defeito["falharam"]):       # a ação não tem nome próprio, ou a OS não diz o que foi feito
         return f"O defeito voltou depois {'de um dos consertos' if varios else 'do conserto'}.{nao_se_sabe}"
     em_aberto = defeito["corretivas"] - defeito["feitos"]
@@ -191,8 +220,10 @@ def por_que_procurar_a_causa(defeito):
     return f"Ainda não dá para saber se {'resolveram' if varios else 'resolveu'}: {motivo}."
 
 
-def pela_situacao(detalhe, padrao):
-    return next((acao for trecho, acao in PELA_SITUACAO if trecho in detalhe), padrao)
+def pela_situacao(detalhe, padrao, tem_prazo=False):
+    """tem_prazo: a inspeção legal (NRs) não pode esperar outra data. Sem técnico para ela, só o reforço resolve."""
+    acao = next((acao for trecho, acao in PELA_SITUACAO if trecho in detalhe), padrao)
+    return REFORCO if tem_prazo and acao == REFORCO_OU_DATA else acao
 
 
 # ---------------------------------------------------------------------------
@@ -426,7 +457,7 @@ def destino_da_inspecao(semana, linha):
         return False, f"A OS está prometida para {data}", "antecipar a data prometida"
     if destino.startswith("não coube na semana: "):
         motivo = destino.removeprefix("não coube na semana: ")
-        acao = pela_situacao(motivo, "arrumar vaga nesta semana")
+        acao = pela_situacao(motivo, "arrumar vaga nesta semana", tem_prazo=True)
         return False, f"Não coube na semana: {motivo}", acao[:1].lower() + acao[1:]
     return False, "Ainda não tem dia na programação", "arrumar vaga nesta semana"
 
@@ -462,7 +493,7 @@ def textos_do_prazo(semana, linha):
         mas = f", mas {'só termina' if so_termina else 'está marcada para'} {f.no_dia(fica) if so_termina else f.DIAS_LONGOS[fica.weekday()]}"
         ou_entao = f"Manter {f.no_dia(fica)} {fica:%d/%m}"
     else:
-        mas, ou_entao = f". {frase}", "Combinar outra data"
+        mas, ou_entao = f". {frase}", ANTES_DO_VENCIMENTO
 
     horas = linha["horas_estimadas"]
     executantes = int(linha["executantes"]) if linha["executantes"] >= 1 else 1
@@ -485,7 +516,7 @@ def textos_do_prazo(semana, linha):
         recomendado = f"{'Abrir a OS e antecipar' if sem_os(linha) else ANTECIPAR} para {f.dia_longo(dia)}"
     else:
         cabe = "não há vaga inteira antes do vencimento"
-        recomendado = pela_situacao(linha["detalhe"], "Arrumar vaga antes do vencimento" if na_semana else f.maiuscula(acao))
+        recomendado = pela_situacao(linha["detalhe"], "Arrumar vaga antes do vencimento" if na_semana else f.maiuscula(acao), tem_prazo=True)
         if sem_os(linha) and recomendado[0].isupper():
             recomendado = f"Abrir a OS e {recomendado[0].lower()}{recomendado[1:]}"
     maquina = f.com_artigo(f.nome_curto(linha["tag"], semana.maquinas), "d")
@@ -515,7 +546,9 @@ def textos_sem_os(semana, linha):
     vence, numero = semana.vencimento_legal(linha["id_plano"]), str(linha["numero_os"])
     texto, faz = quando_vence(semana, vence), f". {quem_faz(semana, numero)}" if numero in semana.comeca else ""
     maquina = f.com_artigo(f.nome_curto(linha["tag"], semana.maquinas), "d")
-    recomendado = pela_situacao(linha["detalhe"], "Abrir a OS no sistema")
+    recomendado = pela_situacao(linha["detalhe"], "Abrir a OS no sistema", tem_prazo=True)
+    if recomendado == REFORCO:
+        recomendado = f"Abrir a OS e {REFORCO.lower()}"
     feita = f". A OS {linha['numero_os']} foi concluída sem data de fim" if "concluída sem data de fim" in linha["detalhe"] else ""
     return (f"Inspeção legal (NRs) {maquina} v{texto} e ainda não tem OS aberta{feita}{faz}.",
             f"V{texto} e ainda não tem OS aberta{feita}{faz}", recomendado,
@@ -547,8 +580,9 @@ def decisao_das_inspecoes(semana, assunto, linhas, itens):
         com_vaga = sum("ntecipar para" in item["recomendado"] for item in itens)
         todas = com_vaga == n
         vagas = "Todas têm vaga antes." if todas else f"{com_vaga or 'Nenhuma'} {'têm' if com_vaga > 1 else 'tem'} vaga antes."
+        so_reforco = all(REFORCO.lower() in item["recomendado"].lower() for item in itens)
         recomendado = (f"Antecipar as {n}" if todas else "Antecipar as que têm vaga" if com_vaga
-                       else "Arrumar vaga antes do vencimento")
+                       else REFORCO if so_reforco else "Arrumar vaga antes do vencimento")
         return (f"{n} inspeções legais (NRs) vão passar do prazo: {quais}. {vagas}{sem_abrir}",
                 recomendado + (f" e {abrir}" if novas else ""),
                 "Manter as datas")
@@ -558,7 +592,7 @@ def decisao_das_inspecoes(semana, assunto, linhas, itens):
     so_da_semana = max(vencimentos) < semana.inicio + DIAS_DA_SEMANA * UM_DIA
     return (f"{n} inspeções legais (NRs) {'vencem nesta semana' if so_da_semana else 'vencem logo'} e ainda não têm OS aberta: {quais}.",
             resumir_acoes([item["recomendado"] for item in itens]) if len({i["recomendado"] for i in itens}) > 1
-            else f"Abrir as {n} OS no sistema",
+            else f"Abrir as {n} OS e {REFORCO.lower()}" if REFORCO.lower() in itens[0]["recomendado"] else f"Abrir as {n} OS no sistema",
             "Combinar outras datas, antes do vencimento" if nao_pode_esperar(semana, min(vencimentos)) else DEIXAR[1])
 
 
@@ -581,11 +615,12 @@ def textos_do_item(semana, linha):
         return DAS_INSPECOES[assunto](semana, linha)
     recomendado, ou_entao = ASSUNTOS[assunto].item
     if assunto in SEGUEM_A_SITUACAO and assunto != PROXIMA_SEMANA:
-        recomendado = pela_situacao(linha["detalhe"], recomendado)
+        tem_prazo = bool(linha.get("legal")) and nao_pode_esperar(semana, semana.vencimento_legal(linha["id_plano"]))
+        recomendado = pela_situacao(linha["detalhe"], recomendado, tem_prazo)
     escrever = {prog.AGUARDANDO_PECA: situacao_sem_peca, DUPLA_TURNOS: situacao_da_dupla, DATA_AJUSTADA: situacao_da_data,
                 ABRIR_PREVENTIVA: situacao_da_preventiva, PROXIMA_SEMANA: situacao_de_fora, URGENTE: situacao_de_fora}
     texto = escrever[assunto](semana, linha) if assunto in escrever else linha["detalhe"]
-    if assunto == ABRIR_PREVENTIVA and sem_historico(semana) and "Sem data" in texto:
+    if assunto == ABRIR_PREVENTIVA and manda_conferir(semana, linha["id_plano"]):
         recomendado = "Conferir antes se já foi feita"
     texto = f.maiuscula(com_nomes(semana, texto))
     if assunto == DATA_AJUSTADA and not linha.get("segue"):      # quais são as que a decisão conta
@@ -671,9 +706,10 @@ def preventiva_do_plano(semana, id_plano):
     return None if linhas.empty else linhas.iloc[0]
 
 
-def sem_historico(semana):
-    """A exportação não cobre a periodicidade dos planos?"""
-    return SEM_HISTORICO in set(semana.outros.loc[semana.outros["quantidade"] > 0, "assunto"])
+def manda_conferir(semana, id_plano):
+    """A preventiva pode já ter sido feita? É a mesma marca da aba Preventivas e do arquivo de OS a abrir."""
+    linha = preventiva_do_plano(semana, id_plano)
+    return linha is not None and linha["observacao"].startswith(preventivas.CONFERIR)
 
 
 def situacao_da_preventiva(semana, linha):
@@ -794,11 +830,14 @@ def decisao_das_preventivas(semana, tabela):
             ("Vencendo", "para vencer nesta semana"), ("Atrasada", "já vencidas" if situacoes.get("Atrasada", 0) > 1 else "já vencida"),
             ("Sem execução registrada", "sem data da última execução")] if situacao in situacoes]
         frase = f"{f.quantas(n, 'preventiva', 'preventivas')}{de_quem}{nomes} ainda sem OS: {f.juntar(partes)}."
-    sem_data = int(situacoes.get("Sem execução registrada", 0))
-    if sem_data and sem_historico(semana):       # a exportação é curta: a última execução pode só ter ficado de fora
-        frase += " As sem data podem já ter sido feitas."
-        conferir = "Conferir se já foi feita" if n == 1 else f"Conferir se as {n} já foram feitas"
-        return frase, conferir if sem_data == n else f"Abrir {n - sem_data} OS e conferir {sem_data}", DEIXAR[1]
+    conferir = sum(manda_conferir(semana, codigo) for codigo in tabela["id_plano"])
+    if conferir:       # a exportação é curta: a última execução pode só ter ficado de fora
+        sem_data = int(situacoes.get("Sem execução registrada", 0))
+        quais = "As sem data podem" if conferir == sem_data > 1 else f"{conferir} podem" if conferir > 1 else (
+            "Ela pode" if n == 1 else "A sem data pode" if sem_data == 1 else "1 pode")
+        frase += f" {quais} já ter sido {'feitas' if conferir > 1 else 'feita'}."
+        todas = "Conferir se já foi feita" if n == 1 else f"Conferir se as {n} já foram feitas"
+        return frase, todas if conferir == n else f"Abrir {n - conferir} OS e conferir {conferir}", DEIXAR[1]
     return frase, "Abrir a OS no sistema" if n == 1 else f"Abrir as {n} OS no sistema", DEIXAR[1]
 
 
@@ -865,13 +904,7 @@ def textos_dos_outros(semana, linha):
     """Decisões que não são sobre uma OS da programação: exportação, defeitos repetidos e dados a corrigir."""
     assunto, n = linha["assunto"], int(linha["quantidade"])
     if assunto == FALHA_REPETIDA:
-        pior = semana.repetidos.iloc[0]
-        qual = f"{f.com_artigo(pior['componente'])} {f.com_artigo(f.no_meio_da_frase(semana.maquina(pior['tag'])), 'd')}"
-        vezes = f"{cfg.MINIMO_REPETICOES} vezes ou mais em {cfg.JANELA_REPETICAO_DIAS} dias"
-        if n == 1:
-            return f"1 peça deu defeito {vezes}: {qual}, com {pior['corretivas']} defeitos.", "Atacar este defeito", "Esperar mais uma semana"
-        primeiros = f"Atacar as {cfg.PRIMEIROS_DA_LISTA} piores primeiro" if n > cfg.PRIMEIROS_DA_LISTA else f"Atacar as {n}"
-        return f"{n} peças deram defeito {vezes}. A pior é {qual}: {pior['corretivas']} defeitos.", primeiros, "Atacar só a pior"
+        return textos_dos_defeitos(semana, n)
     if assunto == CORRIGIR_DADOS:
         if n == 1:
             return "1 informação errada no sistema atrapalha os números da semana.", "Pedir a correção", "Deixar para depois"
@@ -881,6 +914,29 @@ def textos_dos_outros(semana, linha):
     if assunto == SEM_PROVA:
         return texto, "Usar esta programação", "Rodar de novo com mais tempo"
     return texto, assunto, SEGUIR
+
+
+def textos_dos_defeitos(semana, n):
+    """A decisão dos defeitos repetidos. A peça recém-trocada, com o defeito ainda sem voltar, não se ataca: espera-se."""
+    pior, a_vista = semana.repetidos.iloc[0], semana.repetidos.head(cfg.PRIMEIROS_DA_LISTA)
+    qual = f"{f.com_artigo(pior['componente'])} {f.com_artigo(f.no_meio_da_frase(semana.maquina(pior['tag'])), 'd')}"
+    vezes = f"{cfg.MINIMO_REPETICOES} vezes ou mais em {cfg.JANELA_REPETICAO_DIAS} dias"
+    esperam = int(a_vista["trocada_em"].notna().sum())
+    if n == 1:
+        frase = f"1 peça deu defeito {vezes}: {qual}, com {pior['corretivas']} defeitos."
+        if esperam:
+            return f"{frase} {por_que(pior)}", ESPERAR, PROCURAR_A_CAUSA
+        return frase, "Atacar este defeito", ESPERAR
+    frase = f"{n} peças deram defeito {vezes}. A pior é {qual}: {pior['corretivas']} defeitos."
+    if not esperam:
+        primeiros = f"Atacar as {cfg.PRIMEIROS_DA_LISTA} piores primeiro" if n > cfg.PRIMEIROS_DA_LISTA else f"Atacar as {n}"
+        return frase, primeiros, "Atacar só a pior"
+    resto, grupo = len(a_vista) - esperam, f"das {len(a_vista)} piores" if n > len(a_vista) else f"das {n}"
+    quantas = f"Em {esperam} {grupo}" if resto else "Nessas" if n == len(a_vista) else f"Nas {len(a_vista)} piores"
+    frase += f" {quantas}, a peça já foi trocada e o defeito não voltou."
+    if not resto:
+        return frase, ESPERAR, "Procurar a causa dos defeitos"
+    return frase, "Atacar a outra" if resto == 1 else f"Atacar as outras {resto}", ESPERAR
 
 
 def defeitos_repetidos(mais_quebra):

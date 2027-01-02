@@ -110,11 +110,11 @@ def test_inspecao_legal_nao_some_entre_as_comuns(rodar):  # noqa: F811
 # --- 3 e 4: empate e máquina parada -----------------------------------------------------------------------------------------
 
 def test_empate_de_acoes_nao_vira_afirmacao(pequena):
-    acoes = ["ajustada", "lubrificada", "trocada"]
+    acoes = ["ajustada", "trocada", "lubrificada"]        # a troca por último viraria "Esperar mais uma semana" (02/01/2027)
     abas = pequena([dict(numero_os=900 + i, tag="CA-301", feita_em=f"2026-11-{1 + 10 * i:02} 08:00",
                          descricao=f"caldeira CA-301 válvula de alívio vazando, {acao} válvula de alívio") for i, acao in enumerate(acoes)])
     onde = texto_da_aba(abas, "Onde agir primeiro")
-    assert ("3 consertos feitos. Ajustar e lubrificar não resolveram. Trocar: ainda não dá para saber. | Procurar a causa do defeito") in onde
+    assert ("3 consertos feitos. Ajustar e trocar não resolveram. Lubrificar: ainda não dá para saber. | Procurar a causa do defeito") in onde
 
 
 @pytest.mark.parametrize("acoes, esperado", [

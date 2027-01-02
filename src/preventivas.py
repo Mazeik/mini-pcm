@@ -16,11 +16,15 @@ from src import calendario
 
 STATUS_ABERTOS = ["Aberta", "Programada", "Em execução", "Aguardando peça"]
 
-# Observação do plano que pode já ter sido executado
-SEM_DATA_FIM = "Conferir antes de abrir: concluída sem data de fim"
+# Começo da observação do plano que pode já ter sido executado: continua na planilha, mas fica fora do CSV de OS a abrir
+CONFERIR = "Conferir antes de abrir"
+SEM_DATA_FIM = f"{CONFERIR}: concluída sem data de fim"
 
 # Observação do plano com periodicidade maior que o período exportado
-SEM_COBERTURA = "Conferir antes de abrir: a exportação não cobre a periodicidade"
+SEM_COBERTURA = f"{CONFERIR}: a exportação não cobre a periodicidade"
+
+# Observação da inspeção legal (NRs) sem data da última: a decisão dela já manda conferir o laudo antes
+SEM_LAUDO = f"{CONFERIR}: sem data da última inspeção, ver o último laudo"
 
 # Parte mais antiga das OS concluídas que não prova que o histórico foi exportado: uma data
 # digitada errada ou uma OS solta de anos atrás esconderia a exportação curta
@@ -92,9 +96,12 @@ def conferir_cobertura(plano, os_, exportacao):
     if maiores.empty:
         return None
     sem_execucao = maiores[~maiores["id_plano"].isin(ultima_execucao_por_plano(os_).index)]
-    maior = int(maiores["periodicidade_dias"].max())
-    texto = (f"Exportação curta: {desde}, e {len(maiores)} planos têm periodicidade maior, de até {maior} dias. "
-             f"{len(sem_execucao)} deles aparecem sem execução e podem já ter sido feitos: conferir antes de abrir. "
+    maior, n = int(maiores["periodicidade_dias"].max()), len(sem_execucao)
+    quais = (f"{len(maiores)} planos têm periodicidade maior, de até {maior} dias" if len(maiores) > 1
+             else f"1 plano tem periodicidade maior, de {maior} dias")
+    sem_data = (f"{n} {'deles aparecem' if n > 1 else 'deles aparece' if len(maiores) > 1 else 'aparece'} sem execução e "
+                f"{'podem já ter sido feitos' if n > 1 else 'pode já ter sido feito'}: conferir antes de abrir. " if n else "")
+    texto = (f"Exportação curta: {desde}, e {quais}. {sem_data}"
              "OS em aberto mais antigas também podem faltar no backlog.")
     return {"dias": dias, "maior": maior, "planos": list(maiores["id_plano"]),
             "sem_execucao": len(sem_execucao), "texto": texto}
@@ -124,13 +131,14 @@ def classificar(vencimento, referencia, horizonte_dias=7):
 
 
 def lista_da_semana(plano, os_, referencia, horizonte_dias=7, planos_no_prazo=(), planos_depois=(),
-                    planos_sem_cobertura=()):
+                    planos_sem_cobertura=(), planos_legais=()):
     """Preventivas atrasadas e vencendo na semana que começa em 'referencia'.
 
     planos_no_prazo: planos cuja OS aberta está prometida para antes dessa semana e
     ainda não venceu (exportação no meio da semana); ganham uma observação.
     planos_depois: planos cuja OS aberta está prometida para depois dessa semana.
     planos_sem_cobertura: planos com periodicidade maior que o período exportado (conferir_cobertura).
+    planos_legais: planos de inspeção legal (NRs); sem data da última, o laudo é conferido antes de abrir a OS.
     """
     tabela = calcular_vencimentos(plano, os_)
     tabela["situacao"] = tabela["vencimento"].map(lambda v: classificar(v, referencia, horizonte_dias))
@@ -147,14 +155,21 @@ def lista_da_semana(plano, os_, referencia, horizonte_dias=7, planos_no_prazo=()
     lista["observacao"] = np.where(lista["id_plano"].isin(planos_no_prazo),
                                    "OS prometida para antes desta semana: ainda no prazo", "")
     lista.loc[lista["id_plano"].isin(planos_depois), "observacao"] = "OS prometida para depois desta semana"
-    sem_historico = lista["id_plano"].isin(planos_sem_cobertura) & (lista["situacao"] == "Sem execução registrada")
-    lista.loc[sem_historico, "observacao"] = SEM_COBERTURA
+    sem_execucao = lista["situacao"] == "Sem execução registrada"
+    lista.loc[sem_execucao & lista["id_plano"].isin(planos_legais) & lista["os_aberta"].isna(), "observacao"] = SEM_LAUDO
+    lista.loc[sem_execucao & lista["id_plano"].isin(planos_sem_cobertura), "observacao"] = SEM_COBERTURA
     # Pode já ter sido feita: avisa, e os_para_abrir não cria outra OS
     sem_fim = lista["id_plano"].map(os_sem_data_fim_por_plano(os_, ultima_execucao_por_plano(os_)))
     lista.loc[sem_fim.notna(), "observacao"] = SEM_DATA_FIM + " (OS " + sem_fim.dropna().astype(str) + ")"
     colunas = ["id_plano", "tag", "tarefa", "especialidade", "periodicidade_dias", "horas_estimadas",
                "ultima_execucao", "vencimento", "situacao", "dias_atraso", "os_aberta", "observacao"]
     return lista[colunas].reset_index(drop=True)
+
+
+def a_conferir(lista):
+    """Códigos dos planos sem OS aberta que a planilha manda conferir antes de abrir."""
+    conferir = lista["os_aberta"].isna() & lista["observacao"].str.startswith(CONFERIR)
+    return set(lista.loc[conferir, "id_plano"])
 
 
 def horas_por_especialidade(lista, capacidade_por_especialidade):
@@ -199,7 +214,8 @@ def os_para_abrir(lista, referencia, dias_de_trabalho=None):
     A data daqui é a sugerida; a que vai para o arquivo é a da programação pronta
     (programacao.datas_das_preventivas).
 
-    Plano com OS concluída sem data de fim também fica fora: a preventiva pode já ter sido feita.
+    Plano com OS concluída sem data de fim também fica fora: a preventiva pode já ter sido feita. As outras que a
+    planilha manda conferir (a_conferir) ficam aqui, para ter lugar na semana, e só saem do arquivo gravado (main.py).
 
     Atrasada é programada para o primeiro dia da semana; as outras, para o vencimento.
     Vencimento no domingo vai para o sábado anterior, para não vencer (decisão D7).
