@@ -159,3 +159,49 @@ def test_os_dois_recomendados_parecidos():
     texto = relatorio.explicar_recomendados({d.PROCURAR_A_CAUSA, relatorio.NAO_DURA})
     assert "Nos dois casos, peça a quem fizer o próximo serviço para procurar a causa e escrevê-la na OS." in texto
     assert relatorio.explicar_recomendados({"Revisar a parte elétrica"}) == ""
+
+
+# --- A troca que já falhou não é recomendada de novo (regra confirmada pelo John em 02/01/2027) ------------------------------
+
+@pytest.mark.parametrize("linhas, motivo", [
+    # Ajustar é o mais comum, mas a troca também falhou (o bico da Envasadora 2 da base de exemplo)
+    ([("2026-10-01", "2026-10-02", "Concluída", "ajuste"), ("2026-11-20", "2026-11-25", "Concluída", "troca"),
+      ("2026-11-28", "2026-11-29", "Concluída", "ajuste")], "Ajustar e trocar não resolveram."),
+    # Lubrificar é o mais comum (o acoplamento da Bomba 4)
+    ([("2026-09-18", "2026-09-19", "Concluída", "troca"), ("2026-10-25", "2026-10-26", "Concluída", "lubrificação"),
+      ("2026-10-27", "2026-10-28", "Concluída", "lubrificação")], "Trocar e lubrificar não resolveram."),
+    # A regra vale para qualquer ação mais comum
+    ([("2026-10-01", "2026-10-02", "Concluída", "reparo de conexão"), ("2026-10-10", "2026-10-11", "Concluída", "troca"),
+      ("2026-10-20", "2026-10-21", "Concluída", "reparo de conexão"), ("2026-11-20", None, "Aberta", "")],
+     "Refazer a conexão e trocar não resolveram."),
+    # A ação mais comum ainda não falhou, mas a troca sim
+    ([("2026-10-01", "2026-10-02", "Concluída", "troca"), ("2026-10-10", "2026-10-20", "Concluída", "ajuste"),
+      ("2026-10-11", "2026-10-21", "Concluída", "ajuste")], "Trocar não resolveu. Ajustar: ainda não dá para saber."),
+])
+def test_troca_que_ja_falhou_nao_e_recomendada_de_novo(linhas, motivo):
+    linha = defeito(linhas)
+    assert d.o_que_nao_resolveu(linha) == (None, d.PROCURAR_A_CAUSA)
+    assert d.por_que_procurar_a_causa(linha) == motivo
+
+
+@pytest.mark.parametrize("linhas, esperado", [
+    # Nunca trocaram: trocar continua sendo a recomendação
+    ([("2026-10-01", "2026-10-02", "Concluída", "ajuste"), ("2026-11-01", "2026-11-02", "Concluída", "ajuste"), ("2026-12-01", None, "Aberta", "")],
+     ("Ajustar", "Trocar a peça em vez de ajustar")),
+    # A troca é a mais comum e falhou: a recomendação própria dela já manda procurar a causa
+    ([("2026-10-01", "2026-10-02", "Concluída", "troca"), ("2026-11-01", "2026-11-02", "Concluída", "troca"), ("2026-12-01", None, "Aberta", "")],
+     ("Trocar", "Descobrir por que a peça não dura")),
+    # A troca está só no texto da OS em aberto: ainda não foi feita, então não falhou
+    ([("2026-10-01", "2026-10-02", "Concluída", "lubrificação"), ("2026-11-01", None, "Aberta", "troca"), ("2026-12-01", None, "Aberta", "")],
+     ("Lubrificar", "Trocar a peça em vez de lubrificar")),
+])
+def test_outras_recomendacoes_continuam(linhas, esperado):
+    assert d.o_que_nao_resolveu(defeito(linhas)) == esperado
+
+
+def test_planilha_nao_manda_repetir_a_troca(pequena):  # noqa: F811
+    abas = pequena([da_caldeira(900, "2026-11-01 08:00", "ajustada"), da_caldeira(901, "2026-11-11 08:00"),
+                    da_caldeira(902, "2026-11-21 08:00", "ajustada")])
+    onde = texto_da_aba(abas, "Onde agir primeiro")
+    assert "3 consertos feitos. Ajustar e trocar não resolveram. | Procurar a causa do defeito" in onde
+    assert "Trocar a peça" not in onde

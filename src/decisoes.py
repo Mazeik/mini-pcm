@@ -156,7 +156,12 @@ def frase_das_vezes(defeito):
 
 
 def o_que_nao_resolveu(defeito):
-    """(o que se fez e não resolveu, o que se recomenda). Sem prova de que o defeito voltou depois: (None, procurar a causa)."""
+    """(o que se fez e não resolveu, o que se recomenda). Sem prova de que o defeito voltou depois: (None, procurar a causa).
+
+    Se uma troca já falhou e a ação mais comum é outra, também é procurar a causa: 'Trocar a peça' seria repetir o que não resolveu.
+    """
+    if defeito["acao"] != "troca" and "troca" in defeito["falharam"]:
+        return None, PROCURAR_A_CAUSA
     return JA_FEITO.get(defeito["acao"] if defeito["voltou"] else None, (None, PROCURAR_A_CAUSA))
 
 
