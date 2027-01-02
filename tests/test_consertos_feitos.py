@@ -111,8 +111,8 @@ def test_troca_que_ainda_nao_falhou_nao_e_criticada(pequena):  # noqa: F811
     textos = ["caldeira CA-301 válvula de alívio vazando", "caldeira CA-301 válvula de alívio com ruído"]
     abas = pequena([dict(da_caldeira(900 + i, f"2026-11-0{1 + i} 08:00"), descricao=texto) for i, texto in enumerate(textos)]
                    + [da_caldeira(902, "2026-11-20 08:00")])
-    assert ("3 defeitos em 90 dias, sem parar a máquina: 3 consertos feitos. O defeito voltou depois de um dos consertos. "
-            "Trocar: ainda não dá para saber. | Procurar a causa do defeito") in texto_da_aba(abas, "Onde agir primeiro")
+    assert ("3 defeitos em 90 dias, sem parar a máquina: 3 consertos feitos. A peça foi trocada em 20/11, "
+            "e o defeito não voltou desde então. | Esperar mais uma semana | Procurar a causa do defeito") in texto_da_aba(abas, "Onde agir primeiro")
 
 
 # --- O que o leigo não entendia (3ª revisão, 01/01/2027) ------------------------------------------------------------------
@@ -128,7 +128,7 @@ def test_troca_que_ainda_nao_falhou_nao_e_criticada(pequena):  # noqa: F811
      "Ainda não dá para saber se resolveram: a OS em aberto é de antes de os consertos terminarem."),
     ([("2026-10-01", None, "Aberta", ""), ("2026-10-02", None, "Aberta", ""), ("2026-10-03", "2026-11-02", "Concluída", "troca")],
      "Ainda não dá para saber se resolveu: as 2 OS em aberto são de antes de o conserto terminar."),
-    ([("2026-10-01", "2026-11-01", "Concluída", "troca")] * 3, "Ainda não dá para saber se resolveram: o defeito não voltou depois."),
+    ([("2026-10-01", "2026-11-01", "Concluída", "ajuste")] * 3, "Ainda não dá para saber se resolveram: o defeito não voltou depois."),
     ([("2026-10-01", None, "Concluída", "troca"), ("2026-11-01", None, "Aberta", ""), ("2026-12-01", None, "Aberta", "")],
      "Ainda não dá para saber se resolveu: falta a data do fim."),
     # A ação não tem nome próprio na planilha, mas o defeito voltou

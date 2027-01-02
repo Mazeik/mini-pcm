@@ -13,6 +13,7 @@ serviços, de frases.py, e as cores e tabelas, de visual.py.
 
 from collections import namedtuple
 
+import numpy as np
 import pandas as pd
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.formatting.rule import FormulaRule
@@ -20,7 +21,7 @@ from openpyxl.styles import Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
-from src import calendario, inspecoes
+from src import calendario, indicadores, inspecoes, preventivas
 from src import configuracao as cfg
 from src import decisoes as d
 from src import frases as f
@@ -418,10 +419,13 @@ INDICADORES = [
 MELHOR, NORMAL, PIOR = "Melhor que o normal", "Normal", "Pior que o normal"
 CONFERIR, SEM_COMPARACAO, SEM_DADOS = "Número a conferir", "Sem comparação ainda", "Sem dados na semana"
 DAS_PARADAS = ("mttr_h", "mtbf_h")       # sem parada na semana, estes ficam vazios, e isso é normal
+DO_TEMPO_PARADO = ("mttr_h", "mtbf_h", "disponibilidade")     # usam a duração das paradas
 
 
 def escrever_indicador(indicador, valor, paradas=0):
     """paradas: quantas houve no mesmo período."""
+    if pd.isna(valor) and pd.isna(paradas):       # a exportação não tem nenhuma corretiva
+        return "sem dados"
     if pd.isna(valor):       # sem falha na semana, não há tempo de conserto nem entre defeitos
         if indicador.chave not in DAS_PARADAS:
             return "sem dados"
@@ -450,14 +454,42 @@ def situacao_do_indicador(valores, maior_e_melhor):
     return PIOR if piores + iguais <= cfg.SEMANAS_EXTREMAS else NORMAL
 
 
+def parada_que_falta(serie):
+    """(sem duração, fora do cadastro): quantas paradas de cada semana não entram por inteiro nos números."""
+    zeros = pd.Series(0, index=serie.index)
+    return serie.get("falhas_sem_duracao", zeros), serie.get("falhas_fora_do_cadastro", zeros)
+
+
+def paradas_sem_conta(serie):
+    """{indicador: aviso} da última semana, se alguma parada não entra por inteiro no número: ele parece melhor do que é."""
+    sem_duracao, fora = (int(coluna.iloc[-1]) for coluna in parada_que_falta(serie))
+    notas = {}
+    for chave in ("falhas", *DO_TEMPO_PARADO):
+        partes = []
+        if sem_duracao and chave != "falhas":
+            partes.append(quantas(sem_duracao, "parada sem duração registrada", "paradas sem duração registrada"))
+        if fora:
+            partes.append(quantas(fora, "parada em TAG fora do cadastro", "paradas em TAG fora do cadastro"))
+        if partes and pd.notna(serie[chave].iloc[-1]):
+            notas[chave] = f"O real pode ser pior: falta contar {f.juntar(partes)}"
+    return notas
+
+
+def comparaveis(serie, chave):
+    """Os valores do indicador, em branco nas semanas em que faltou a duração de alguma parada."""
+    valores, (sem_duracao, _) = serie[chave], parada_que_falta(serie)
+    return valores if chave not in DO_TEMPO_PARADO or pd.isna(valores.iloc[-1]) else valores.where(sem_duracao == 0)
+
+
 def situacoes(serie, observacoes, historico_desde):
     """{indicador: situação}. Sem 12 semanas de histórico, ou com dado ruim no número, não se compara."""
+    observacoes = {**observacoes, **paradas_sem_conta(serie)}
     completas = historico_desde is not None and serie["inicio"].min() >= historico_desde
 
     def falta(chave):       # com parada na semana, o tempo vazio é dado que falta
-        return pd.isna(serie[chave].iloc[-1]) and (chave not in DAS_PARADAS or serie["falhas"].iloc[-1] > 0)
+        return pd.isna(serie[chave].iloc[-1]) and (chave not in DAS_PARADAS or serie["falhas"].iloc[-1] != 0)
     return {i.chave: CONFERIR if i.chave in observacoes else SEM_DADOS if falta(i.chave)
-            else situacao_do_indicador(serie[i.chave], i.maior) if completas else SEM_COMPARACAO for i in INDICADORES}
+            else situacao_do_indicador(comparaveis(serie, i.chave), i.maior) if completas else SEM_COMPARACAO for i in INDICADORES}
 
 
 def frase_dos_numeros(por_indicador):
@@ -562,7 +594,7 @@ def avisos_dos_numeros(semana):
     na_semana, no_periodo = semana["ressalvas"]["semana"], semana["ressalvas"]["periodo"]
     for chave, inicio, efeito in [
             ("sem_duracao", "Falhas sem duração registrada", "Contam como parada, mas ficam fora do tempo parado e do tempo para "
-             "voltar a funcionar."),
+             "voltar a funcionar: a planta pode ter ficado menos disponível do que aparece."),
             ("fora_do_cadastro", "Falhas em TAG fora do cadastro", "Não entram nos números até a TAG ser corrigida.")]:
         if na_semana[chave] or no_periodo[chave]:
             avisos.append(f"{inicio}: {na_semana[chave]} na semana, {no_periodo[chave]} nas 12 semanas. {efeito}")
@@ -601,7 +633,9 @@ def aba_resumo(livro, semana, agenda, decididas, serie, periodo_12, legais, prob
             v.pintar(ws, linha, 2, 3, v.FUNDO_GRAVE)
         linha += 1
 
-    observacoes = semana.get("observacoes", {})
+    observacoes = dict(semana.get("observacoes", {}))
+    for chave, aviso in paradas_sem_conta(serie).items():
+        observacoes[chave] = ". ".join(filter(None, [observacoes.get(chave), aviso]))
     por_indicador = situacoes(serie, observacoes, semana["historico_desde"])
     v.secao(ws, linha + 1, "Como foi a semana")
     v.frase(ws, linha + 2, frase_dos_numeros(por_indicador), 5, altura=38, bold=True, color=v.PRETO)
@@ -615,7 +649,8 @@ def aba_resumo(livro, semana, agenda, decididas, serie, periodo_12, legais, prob
         explicacao = (f"Normal: dentro do que costuma acontecer. Melhor ou pior: entre as {extremas} melhores ou as {extremas} piores "
                       f"das últimas {comparadas} semanas.")
         if sem_comparacao:
-            explicacao += " Sem comparação: poucas semanas tiveram parada."
+            faltou = parada_que_falta(serie)[0].gt(0).any()
+            explicacao += f" Sem comparação: poucas semanas tiveram parada{' com a duração registrada' if faltou else ''}."
     v.frase(ws, linha + 3, explicacao, 5)
     v.cabecalho(ws, linha + 4, ["", "Nesta semana", f"Média das últimas {comparadas} semanas", "Situação"])
     linha += 5
@@ -644,16 +679,20 @@ def aba_12_semanas(livro, serie, historico_desde):
     for linha, semana in enumerate(serie.to_dict("records"), start=5):
         inicio = semana["inicio"]
         conhecida = historico_desde is not None and inicio >= historico_desde
+
+        def numero(indicador, semana=semana):
+            texto = escrever_indicador(indicador, semana[indicador.chave], semana["falhas"])
+            falta = semana.get("falhas_sem_duracao", 0) and indicador.chave in DO_TEMPO_PARADO and pd.notna(semana[indicador.chave])
+            return f"{texto} (a conferir)" if falta else texto
         v.registro(ws, linha, [f"{inicio:%d/%m} a {inicio + 6 * UM_DIA:%d/%m}",
-                               *[escrever_indicador(i, semana[i.chave], semana["falhas"]) if conhecida else "sem histórico" for i in INDICADORES]],
-                   fortes=(0,))
+                               *[numero(i) if conhecida else "sem histórico" for i in INDICADORES]], fortes=(0,))
 
 
 # ---------------------------------------------------------------------------
 # Relatório semanal: as outras abas
 # ---------------------------------------------------------------------------
 
-ESPERAR, NAO_DURA = "Esperar mais uma semana", d.JA_FEITO["troca"][1]
+NAO_DURA = d.JA_FEITO["troca"][1]
 
 
 def frase_do_defeito(linha):
@@ -667,9 +706,7 @@ def frase_do_defeito(linha):
     em_aberto = linha["corretivas"] - linha["feitos"]
     feitos = quantas(linha["feitos"], "conserto feito", "consertos feitos") if linha["feitos"] else "nenhum conserto feito"
     texto += f": {feitos}" + (f" e {em_aberto} OS em aberto" if em_aberto else "")
-    nao_resolveu = d.o_que_nao_resolveu(linha)[0]
-    motivo = f"{nao_resolveu} não resolveu." if nao_resolveu else d.por_que_procurar_a_causa(linha)
-    return f"{texto}. {motivo}".rstrip()
+    return f"{texto}. {d.por_que(linha)}".rstrip()
 
 
 def explicar_recomendados(recomendados):
@@ -696,6 +733,8 @@ def aba_onde_agir(livro, agenda, sem_componente):
             texto += ' "Não resolveu" quer dizer que o defeito voltou depois daquele conserto.'
     else:
         texto = f"Nenhuma peça deu defeito {cfg.MINIMO_REPETICOES} vezes ou mais em {dias} dias."
+        if not indicadores.tem_corretivas(agenda.tratada):
+            texto = "Sem dados: a exportação não tem nenhuma OS corretiva, e é nelas que aparece o defeito que se repete."
     ws = v.nova_aba(livro, "Onde agir primeiro", "onde agir primeiro: defeitos que se repetem", texto, [4, 27, 44, 33, 31, 31])
     if n:
         v.cabecalho(ws, 4, ["", "Equipamento e peça", "O que está acontecendo", "Recomendado", "Ou então", "Sua escolha"])
@@ -707,10 +746,10 @@ def aba_onde_agir(livro, agenda, sem_componente):
             titulo = f"Outros {outros} defeitos repetidos, menos urgentes" if outros > 1 else "Outro defeito repetido, menos urgente"
             v.secao(ws, linha + 1, f"{titulo} {ABRIR}")
             linha += 3
-        recomendado = d.o_que_nao_resolveu(defeito)[1]
+        recomendado, ou_entao = d.o_que_nao_resolveu(defeito)[1], d.ou_entao_do_defeito(defeito)
         v.registro(ws, linha, [posicao, f"{agenda.maquina(defeito['tag'])}: {defeito['componente']}", frase_do_defeito(defeito),
-                               recomendado, ESPERAR, None], fortes=(0, 1), altura=41 if posicao <= n else 33)
-        v.escolha(ws, linha, 7, [recomendado, ESPERAR])
+                               recomendado, ou_entao, None], fortes=(0, 1), altura=41 if posicao <= n else 33)
+        v.escolha(ws, linha, 7, [recomendado, ou_entao])
         linha += 1
     if len(defeitos) > n:
         v.recolher_linhas(ws, linha - (len(defeitos) - n), linha - 1)
@@ -749,7 +788,7 @@ def separar_preventivas(agenda):
         linha["numero"] = agenda.numero_na_programacao(linha["id_plano"], linha["os"])
         linha["legal"] = linha["id_plano"] in agenda.legais_por_plano
         if linha["os"] is None:
-            grupo = "conferir" if linha["observacao"].startswith("Conferir antes de abrir") else "sem_os"
+            grupo = "conferir" if linha["observacao"].startswith(preventivas.CONFERIR) else "sem_os"
         elif linha["numero"] is None:
             grupo = "fora"
         elif linha["situacao"] != "Vencendo":
@@ -825,9 +864,10 @@ def aba_preventivas(livro, agenda, decididas, arquivo_para_abrir, aviso=""):
         v.rodape(ws, linha - 1, f"Para abrir no sistema, use o arquivo {arquivo_para_abrir}, gerado junto com esta planilha.")
         linha += 1
     linha = escrever_grupo(linha, "conferir", f"Conferir antes de abrir ({n['conferir']})", ["Por quê", "Última execução"],
-                           lambda item: (item["observacao"].removeprefix("Conferir antes de abrir: ").capitalize(),
+                           lambda item: (f.maiuscula(item["observacao"].removeprefix(f"{preventivas.CONFERIR}: ")),
                                          f"{item['ultima_execucao']:%d/%m/%Y}" if pd.notna(item["ultima_execucao"]) else "não registrada"),
-                           cinzas=())
+                           cinzas=(), nota=f"{'Não está' if n['conferir'] == 1 else 'Não estão'} no arquivo {arquivo_para_abrir}: "
+                           "abra a OS só se ela ainda não foi feita.")
     sem_data = any(pd.isna(item["vencimento"]) for item in grupos["atrasadas"])
     linha = escrever_grupo(linha, "atrasadas", f"Atrasadas{' ou sem data da última execução' if sem_data else ''}, mas já na "
                            f"programação ({n['atrasadas']})", ["Será feita em", "OS"], na_agenda)
@@ -1086,7 +1126,10 @@ def nomes_do_historico(tabela):
     return {**nomes, **{tag: f"{tag} (fora do cadastro)" for tag in fora}}
 
 
-def aba_equipamentos(livro, historico, nomes):
+SEM_CORRETIVAS = "Sem dados: a exportação não tem nenhuma OS corretiva."
+
+
+def aba_equipamentos(livro, historico, nomes, tem_corretivas=True):
     ficha = historico["ficha"].to_dict("records")
     inicio, fim = historico["periodo"]
     em = f"em {f.duracao(inicio, fim)}"
@@ -1095,14 +1138,17 @@ def aba_equipamentos(livro, historico, nomes):
     n = len(primeiros)
     quais = f"as {n} máquinas que mais ficaram paradas {em}" if n > 1 else f"a máquina que mais ficou parada {em}"
     texto = (f'Para planejar o mês: {quais}. Para decidir a semana, use "Onde agir primeiro", no Relatório.' if n
-             else f"Nenhuma máquina parou por defeito {em}.")
+             else f"Nenhuma máquina parou por defeito {em}." if tem_corretivas else SEM_CORRETIVAS)
     ws = v.nova_aba(livro, "Equipamentos", f"equipamentos que mais pararam {em}", texto, [4, 26, 14, 44, 31, 25, 27])
     titulos = ["", "Equipamento", "Horas paradas", "Por quê", "Recomendado", "Ou então", "Sua escolha"]
 
     def escrever_equipamento(linha, posicao, equipamento, altura, fortes, ou_entao=""):
-        horas = equipamento["tempo_parado_h"]
-        v.registro(ws, linha, [posicao, nomes[equipamento["tag"]], None if pd.isna(horas) else round(horas, 1), por_que_parou(equipamento),
-                               recomendado_do_equipamento(equipamento), ou_entao, None], fortes=fortes, altura=altura)
+        horas = equipamento["tempo_parado_h"] if tem_corretivas else np.nan
+        sem_dados = not tem_corretivas and equipamento["descricao"] != hist.FORA_DO_CADASTRO
+        v.registro(ws, linha, [posicao, nomes[equipamento["tag"]], None if pd.isna(horas) else round(horas, 1),
+                               "Sem dados de parada" if sem_dados else por_que_parou(equipamento),
+                               d.SEM_CORRETIVAS if sem_dados else recomendado_do_equipamento(equipamento), ou_entao, None],
+                   fortes=fortes, altura=altura)
         ws.cell(linha, 4).number_format = "#,##0.0"
 
     linha = 5
@@ -1161,11 +1207,13 @@ def frase_das_causas(causas, custos, total, nomes, em):
     return " ".join(frases)
 
 
-def aba_causas_e_custo(livro, historico, nomes):
+def aba_causas_e_custo(livro, historico, nomes, tem_corretivas=True):
     causas, custos, status = historico["causas"], historico["custos"], historico["custo_status"]
     periodo = f.duracao(*historico["periodo"])       # o mesmo da aba Equipamentos
-    ws = v.nova_aba(livro, "Causas e custo", "por que param e quanto custam", frase_das_causas(causas, custos, status.iloc[-1], nomes, f"Em {periodo}")
-                    or "Nenhuma parada e nenhum custo no período.", [32, 18, 20, 42])
+    frase = frase_das_causas(causas, custos, status.iloc[-1], nomes, f"Em {periodo}") or "Nenhuma parada e nenhum custo no período."
+    if not tem_corretivas:
+        frase = f"{SEM_CORRETIVAS} O custo também não conta o delas. {frase}"
+    ws = v.nova_aba(livro, "Causas e custo", "por que param e quanto custam", frase, [32, 18, 20, 42])
 
     def sem_custo(linha):
         return f"{linha['custo_zero'] + linha['custo_vazio']} de {linha['total_os']}"
@@ -1182,6 +1230,9 @@ def aba_causas_e_custo(livro, historico, nomes):
         nome = causa["causa_falha"]
         escrever_linha(linha, [nomes_das_causas.get(nome, f.maiuscula(nome)), round(causa["tempo_parado_h"], 1), causa["pct_total"],
                                POR_CAUSA.get(nome, ACOMPANHAR)], (0,), 23, "#,##0.0")
+        linha += 1
+    if not tem_corretivas:
+        v.registro(ws, linha, ["Sem dados", None, None, d.SEM_CORRETIVAS], fortes=(0,), altura=23)
         linha += 1
     v.barras_na_celula(ws, 3, 6, linha - 1)
     if fora := historico["falhas_fora_do_cadastro"]:
@@ -1241,12 +1292,12 @@ def aba_linha_do_tempo(livro, historico, nomes):
     v.escrever_tabela(ws, 4, colunas, linha_do_tempo, filtro=True, congelar=True)
 
 
-def gerar_historico(caminho, historico):
-    """Excel do histórico."""
+def gerar_historico(caminho, historico, tem_corretivas=True):
+    """Excel do histórico. tem_corretivas=False: a exportação não trouxe nenhuma, e as paradas ficam sem dados, e não com zero."""
     livro = v.novo_livro(v.HISTORICO)
     nomes = nomes_do_historico(pd.concat([historico["ficha"], historico["custos"]])[["tag", "descricao"]].drop_duplicates("tag"))
-    aba_equipamentos(livro, historico, nomes)
-    aba_causas_e_custo(livro, historico, nomes)
+    aba_equipamentos(livro, historico, nomes, tem_corretivas)
+    aba_causas_e_custo(livro, historico, nomes, tem_corretivas)
     aba_linha_do_tempo(livro, historico, nomes)
     v.gravar(livro, caminho)
 

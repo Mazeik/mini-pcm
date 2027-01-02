@@ -34,6 +34,7 @@ import pandas as pd
 from src import calendario, classificador, decisoes as decisoes_da_semana, escala, historico, indicadores, inspecoes, limpeza, pecas, preventivas, programacao, relatorio, ressalvas, travas
 from src.arquivos import entregar, proteger_formulas, registrar_execucao, registrar_inicio
 from src.configuracao import JORNADA_DIA, MOSTRAR_NOMES, SEMANAS_COMPARADAS
+from src.frases import quantas
 
 RAIZ = Path(__file__).resolve().parent
 BRUTOS = RAIZ / "dados" / "brutos"
@@ -105,8 +106,15 @@ def main(argumentos=None):
     inicio_semana = fim_semana - indicadores.UMA_SEMANA
     rotulo = indicadores.rotulo_semana(inicio_semana)
 
+    tem_corretivas = indicadores.tem_corretivas(tratada)
     serie = indicadores.serie_semanal(tratada, equipamentos, capacidade, fim_semana, semanas=SEMANAS_COMPARADAS)
     periodo_12 = indicadores.indicadores_do_periodo(tratada, equipamentos, capacidade, fim_semana, semanas=SEMANAS_COMPARADAS)
+
+    if not tem_corretivas:
+        serie, periodo_12 = indicadores.sem_os_indicadores(indicadores.DEPENDEM_DAS_CORRETIVAS, serie, periodo_12)
+    tem_preventivas = indicadores.tem_preventivas_feitas(tratada)
+    if not tem_preventivas:
+        serie, periodo_12 = indicadores.sem_os_indicadores(indicadores.DEPENDEM_DAS_PREVENTIVAS, serie, periodo_12)
 
     # Falhas que os indicadores não contam por inteiro (sem duração ou com TAG fora do cadastro)
     falhas_ressalva = {
@@ -124,6 +132,12 @@ def main(argumentos=None):
     observacoes = ressalvas.observacoes(tratada, fim_semana, exportacao=exportacao)
     if "backlog_semanas" in observacoes:
         avisos_dados.append(f"Backlog. {observacoes['backlog_semanas']}.")
+    if not tem_corretivas:
+        avisos_dados.insert(0, ressalvas.SEM_CORRETIVAS)
+        observacoes = ressalvas.observacoes_sem_corretivas(observacoes)
+    if not tem_preventivas:
+        avisos_dados.insert(0, ressalvas.SEM_PREVENTIVAS)
+        observacoes = ressalvas.observacoes_sem_preventivas(observacoes, tratada)
     exportacao_curta = preventivas.conferir_cobertura(plano, tratada, exportacao)
     if exportacao_curta:
         avisos_dados.append(exportacao_curta["texto"])
@@ -169,7 +183,7 @@ def main(argumentos=None):
     prev_lista = preventivas.lista_da_semana(plano, tratada, inicio_programada,
                                              planos_no_prazo=set(no_prazo["id_plano"].dropna()),
                                              planos_depois=set(depois["id_plano"].dropna()),
-                                             planos_sem_cobertura=sem_cobertura)
+                                             planos_sem_cobertura=sem_cobertura, planos_legais=set(legais["id_plano"]))
     prev_horas = preventivas.horas_por_especialidade(prev_lista, capacidade_por_esp)
     prev_abrir = preventivas.os_para_abrir(prev_lista, inicio_programada, dias_de_trabalho)
     rotulo_proxima = indicadores.rotulo_semana(inicio_programada)
@@ -202,6 +216,9 @@ def main(argumentos=None):
             raise ValueError(f"A programação por dia não respeita a escala: {violacoes}")
     avisos = programacao.avisos_de_data(por_dia, candidatas, capacidade_tec, jornada)
     prev_abrir = programacao.datas_das_preventivas(prev_abrir, por_dia, avisos)
+    # As que a planilha manda conferir ficam nela e na programação, mas não no arquivo de OS a abrir
+    a_conferir = preventivas.a_conferir(prev_lista)
+    prev_arquivo = prev_abrir[prev_abrir["id_plano"].isin(preventivas.prontas_para_abrir(prev_lista))]
     paradas = programacao.paradas_para_conferir(tratada, equipamentos, inicio_programada)
     conferir = programacao.dados_para_conferir(tratada, equipamentos, inicio_programada, exportacao, pesa_desde)
     legais_fora = inspecoes.itens_para_decidir(plano, tratada, candidatas, por_dia, nao_programadas, capacidade_tec,
@@ -228,6 +245,14 @@ def main(argumentos=None):
         outros = pd.concat([outros, pd.DataFrame([aviso])], ignore_index=True)
     # Problemas da exportação inteira, e não de uma OS
     da_exportacao = []
+    if not tem_preventivas:
+        da_exportacao.append({"assunto": decisoes_da_semana.SEM_PREVENTIVAS, "quantidade": 1,
+                              "onde_ver": "a exportação não tem nenhuma preventiva concluída: sem a data da última execução, não "
+                                          "dá para saber o que venceu. Nenhuma vai para o arquivo de OS a abrir sem essa data"})
+    if not tem_corretivas:
+        da_exportacao.append({"assunto": decisoes_da_semana.SEM_CORRETIVAS, "quantidade": 1,
+                              "onde_ver": "a exportação não tem nenhuma OS corretiva: paradas, defeitos repetidos e causas "
+                                          "ficam sem dados no Relatório e no Histórico"})
     if aviso_legais:
         sem_marcacao = int(plano[inspecoes.COLUNA].isna().sum()) if inspecoes.COLUNA in plano.columns else len(plano)
         da_exportacao.append({"assunto": "Marcar inspeções legais (NRs) nos planos", "quantidade": sem_marcacao,
@@ -298,7 +323,7 @@ def main(argumentos=None):
         )
 
     def gravar_historico(caminho):
-        relatorio.gerar_historico(caminho, dados_historico)
+        relatorio.gerar_historico(caminho, dados_historico, tem_corretivas)
 
     # 7. Gravar tudo de uma vez: se um arquivo falhar, nenhum é trocado
     def gravar_csv(tabela):
@@ -309,7 +334,7 @@ def main(argumentos=None):
                  SAIDAS / f"relatorio_pcm_{rotulo}.xlsx",
                  SAIDAS / f"historico_{rotulo}.xlsx"]
     caminho_prev, caminho_prog, caminho_rel, caminho_hist, *_ = entregar([
-        (gravar_csv(prev_abrir), da_semana[0]),
+        (gravar_csv(prev_arquivo), da_semana[0]),
         (gravar_programacao, da_semana[1]),
         (gravar_relatorio, da_semana[2]),
         (gravar_historico, da_semana[3]),
@@ -325,19 +350,24 @@ def main(argumentos=None):
           f"{programadas['horas_estimadas'].sum():.1f} h, sem violar restrições.")
     total = len(decisoes) + repetidas + len(problemas_semana)
     print(f"Itens para decidir: {total} ({len(decisoes)} na aba 'Uma a uma' de {caminho_prog.name}, "
-          f"{repetidas} falhas repetidas e {len(problemas_semana)} problemas de dados).")
+          f"{quantas(repetidas, 'falha repetida', 'falhas repetidas')} e "
+          f"{quantas(len(problemas_semana), 'problema', 'problemas')} de dados).")
     for assunto, quantidade in decisoes["assunto"].value_counts(sort=False).items():
         print(f"  - {assunto}: {quantidade}")
     print(f"  - Analisar falha repetida: {repetidas} (aba 'Onde agir primeiro' do relatório)")
     print(f"  - Corrigir dados no sistema de origem: {len(problemas_semana)} (aba 'Corrigir dados' do relatório)")
-    print(f"Comece pela aba 'Decidir': {len(decididas['decisoes'])} decisões, cada uma com um recomendado.")
+    n_decisoes = len(decididas["decisoes"])
+    print("Comece pela aba 'Decidir': " + ("1 decisão, com um recomendado." if n_decisoes == 1 else
+                                           f"{n_decisoes} decisões, cada uma com um recomendado." if n_decisoes else
+                                           "nada para decidir nesta semana."))
     if sem_executantes:
-        print(f"AVISO: {sem_executantes} OS sem o número de executantes: contadas como de 1 técnico.")
-    a_conferir = (prev_lista["observacao"].str.startswith(preventivas.SEM_DATA_FIM)
-                  & prev_lista["os_aberta"].isna()).sum()
+        print(f"AVISO: {sem_executantes} OS sem o número de executantes: "
+              f"{'contada' if sem_executantes == 1 else 'contadas'} como de 1 técnico.")
     if a_conferir:
-        print(f"AVISO: {a_conferir} preventivas fora do CSV: já há OS concluída sem data de fim "
-              "(aba Preventivas do relatório).")
+        uma = len(a_conferir) == 1
+        print(f"AVISO: {quantas(len(a_conferir), 'preventiva ficou', 'preventivas ficaram')} fora do CSV de OS a abrir: "
+              f"{'pode já ter sido feita' if uma else 'podem já ter sido feitas'}. "
+              f"{'Confira' if uma else 'Confira cada uma'} antes de abrir (aba Preventivas do relatório).")
     if aviso_tempo:
         print(f"AVISO, programação: {aviso_tempo}.")
     if aviso_escala:
@@ -345,10 +375,12 @@ def main(argumentos=None):
     for texto in avisos_dados:
         print(f"AVISO, dados a conferir: {texto}")
     if len(no_prazo):
-        print(f"Fora da programação: {len(no_prazo)} OS prometidas antes de {inicio_programada:%d/%m} "
-              "que ainda estão no prazo.")
+        uma = len(no_prazo) == 1
+        print(f"Fora da programação: {len(no_prazo)} OS {'prometida' if uma else 'prometidas'} antes de {inicio_programada:%d/%m} "
+              f"que ainda {'está' if uma else 'estão'} no prazo.")
     if len(depois):
-        print(f"Fora da programação: {len(depois)} OS prometidas para depois desta semana (data mantida).")
+        print(f"Fora da programação: {len(depois)} OS {'prometida' if len(depois) == 1 else 'prometidas'} para depois desta "
+              "semana (data mantida).")
     if len(legais):
         contagem = legais_resumo[legais_resumo["quantidade"] > 0]
         print("Inspeções legais (NRs): " + "; ".join(f"{linha.situacao.lower()}: {linha.quantidade}"
@@ -356,7 +388,7 @@ def main(argumentos=None):
               + " (aba 'Inspeções legais (NRs)' do relatório).")
     if resumo_pecas:
         print(f"Falta de peça: {resumo_pecas} (aba 'Decidir').")
-    print(f"Preventivas para abrir: {len(prev_abrir)} ({caminho_prev.name}).")
+    print(f"Preventivas para abrir: {len(prev_arquivo)} ({caminho_prev.name}).")
     print("Horas de preventiva na semana: " + "; ".join(
         f"{linha.especialidade} {linha.horas_necessarias:.1f} h ({linha.ocupacao:.0%} da equipe)" for linha in prev_horas.itertuples()) + ".")
     print(f"Indicadores da semana {rotulo}: {caminho_rel.name}.")
@@ -368,7 +400,8 @@ def main(argumentos=None):
     # 9. Comparação das duas versões (a conferência com o gabarito é "python -m src.conferencia")
     print("\n--- Regra simples x otimização ---")
     print(comparacao_prog.to_string(index=False))
-    return f"{totais} {len(programadas)} OS programadas na semana {rotulo_proxima}, {total} itens para decidir."
+    return (f"{totais} {len(programadas)} OS {'programada' if len(programadas) == 1 else 'programadas'} na semana {rotulo_proxima}, "
+            f"{quantas(total, 'item', 'itens')} para decidir.")
 
 
 def executar():

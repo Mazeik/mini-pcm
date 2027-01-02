@@ -203,8 +203,9 @@ def test_exportacao_curta_e_avisada_nas_preventivas():
     lista = preventivas.lista_da_semana(plano(30, 180), os_, FIM, planos_sem_cobertura=curta["planos"])
     observacoes = dict(zip(lista["id_plano"], lista["observacao"]))
     assert observacoes["PP-002"].startswith(preventivas.SEM_COBERTURA)
-    assert observacoes["PP-001"] == ""          # 30 dias: a exportação cobre, está mesmo sem execução
-    # só avisa: a preventiva continua no CSV
+    # 30 dias: a exportação cobre o plano, mas a execução pode faltar por outro motivo (regra de 02/01/2027; antes era "")
+    assert observacoes["PP-001"] == preventivas.SEM_EXECUCAO
+    # as duas continuam com lugar na semana; quem tira do arquivo de OS a abrir é prontas_para_abrir
     assert set(preventivas.os_para_abrir(lista, FIM)["id_plano"]) == {"PP-001", "PP-002"}
 
 

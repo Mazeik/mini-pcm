@@ -286,6 +286,15 @@ def fila_perto_do_corte(tratada, exportacao):
             "mais antigas podem ter ficado de fora. Exportar todas as OS em aberto, sem limite de data")
 
 
+# Exportação sem nenhuma corretiva, para o Resumo e o terminal
+SEM_CORRETIVAS = ("Nenhuma OS corretiva na exportação: os números das paradas por defeito e a parte das horas em preventiva ficam "
+                  "sem dados, e a fila e o programado cumprido não contam as corretivas. Confira o filtro da exportação e rode de novo.")
+
+# Exportação sem nenhuma preventiva concluída: faltam, só vieram canceladas ou só vieram em aberto
+SEM_PREVENTIVAS = ("Nenhuma preventiva concluída na exportação: não dá para saber o que já foi feito nem o que venceu. As preventivas "
+                   "sem OS ficam na planilha, para conferir, e fora do arquivo de OS a abrir. Confira o filtro da exportação e rode de novo.")
+
+
 def observacoes(tratada, fim, semanas=12, exportacao=None):
     """{indicador: texto que aparece ao lado dele no Resumo}. Vazio se não há nada a dizer.
 
@@ -309,6 +318,23 @@ def observacoes(tratada, fim, semanas=12, exportacao=None):
         else:
             notas["mttr_h"] = "Tende a ser menor que o real: há falhas com data de abertura sem hora"
     return notas
+
+
+def acrescentar(notas, aviso, indicadores_):
+    return {**notas, **{indicador: ". ".join(filter(None, [aviso, notas.get(indicador)])) for indicador in indicadores_}}
+
+
+def observacoes_sem_corretivas(notas):
+    """As observações de uma exportação sem nenhuma corretiva: a fila e o cumprimento saem, mas incompletos."""
+    return acrescentar(notas, "Não conta as corretivas, que não vieram na exportação", ["backlog_semanas", "cumprimento_programacao"])
+
+
+def observacoes_sem_preventivas(notas, tratada):
+    """O mesmo, sem nenhuma preventiva concluída. Se vieram preventivas em aberto, a fila está certa."""
+    em_aberto = (tratada["tipo"] == "Preventiva") & tratada["status"].isin(preventivas.STATUS_ABERTOS)
+    notas = acrescentar(notas, "Não conta as preventivas feitas, que não vieram na exportação", ["cumprimento_programacao"])
+    return notas if em_aberto.any() else acrescentar(
+        notas, "Não conta as preventivas, que não vieram na exportação", ["backlog_semanas"])
 
 
 def detalhe_da_os(os_, coluna):
