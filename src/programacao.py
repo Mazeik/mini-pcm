@@ -63,7 +63,7 @@ TOLERANCIA_DO_SOLVER = 1e-5  # arredondamento normal na resposta do otimizador
 
 EMERGENCIA, LEGAL_DA_SEMANA, LEGAL_PROXIMA, OUTRAS = range(4)   # ordem de entrada (ver completar_colunas)
 
-# Assuntos de "Para decidir" montados em outros arquivos (src/inspecoes.py e src/pecas.py)
+# Assuntos de para_decidir montados em outros arquivos (src/inspecoes.py e src/pecas.py)
 ABRIR_INSPECAO = "Abrir OS de inspeção legal (NRs)"
 AGUARDANDO_PECA = "Aguardando peça"
 
@@ -95,7 +95,9 @@ def dia_prometido(candidatas, inicio_semana, com_domingo=False):
     """
     dias = (candidatas["data_programada"].dt.normalize() - inicio_semana.normalize()).dt.days
     prometida = (candidatas["status"] == "Programada") & dias.notna() & (dias <= 6)
-    data_txt = candidatas["data_programada"].dt.strftime("%d/%m")
+    # A promessa de outro ano mostra o ano: "17/10" pareceria recente
+    data_txt = candidatas["data_programada"].dt.strftime("%d/%m").where(
+        candidatas["data_programada"].dt.year == inicio_semana.year, candidatas["data_programada"].dt.strftime("%d/%m/%Y"))
 
     dia_fixo = dias.where(prometida).clip(lower=0, upper=DOMINGO if com_domingo else SABADO)
     aviso = pd.Series("", index=candidatas.index)
@@ -1495,7 +1497,7 @@ def avisos_de_data(por_dia, candidatas, tecnicos=None, jornada=JORNADA_DIA):
 
 
 def paradas_para_conferir(os_, equipamentos, momento):
-    """Paradas ainda abertas em equipamento que voltou a falhar, no formato do 'Para decidir'.
+    """Paradas ainda abertas em equipamento que voltou a falhar, no formato de programacao.para_decidir.
 
     Vêm da tabela de OS inteira, e não das candidatas: a OS esquecida pode estar
     'Aguardando peça', que não é programada.
@@ -1509,7 +1511,7 @@ def paradas_para_conferir(os_, equipamentos, momento):
 
 
 def dados_para_conferir(os_, equipamentos, momento, exportacao, desde):
-    """OS com dado contraditório que mexe na programação ou nas preventivas, no formato do 'Para decidir'.
+    """OS com dado contraditório que mexe na programação ou nas preventivas, no formato de programacao.para_decidir.
 
     Vêm da tabela inteira, e não das candidatas: a concluída e a cancelada também mudam a lista.
     desde: até onde uma OS antiga ainda pesa (a maior periodicidade dos planos).
@@ -1602,10 +1604,10 @@ def para_decidir(candidatas, nao_programadas, avisos, paradas=None, conferir=Non
     tabela["ordem"] = tabela["assunto"].map(ordem.index)
     tabela = tabela.sort_values(["ordem", "posicao", "prioridade", "numero_os"])
     colunas = ["assunto", "numero_os", "tag", "tipo", "prioridade", "prioridade_efetiva", "idade_dias",
-               "criticidade", "especialidade", "executantes", "horas_estimadas", "detalhe"]
+               "criticidade", "especialidade", "executantes", "horas_estimadas", "detalhe", "descricao", "id_plano"]
     tabela = tabela.reset_index(drop=True)
     veio_da_programacao = tabela["da_programacao"].eq(True)
-    tabela = tabela[colunas]
+    tabela = tabela.reindex(columns=colunas)
     if inspecoes is None or inspecoes.empty:
         return tabela
     # A mesma OS não precisa aparecer duas vezes pelo mesmo motivo: sai a linha comum com o motivo já escrito
@@ -1617,7 +1619,7 @@ def para_decidir(candidatas, nao_programadas, avisos, paradas=None, conferir=Non
               for veio, numero, detalhe, assunto in zip(veio_da_programacao, tabela["numero_os"], tabela["detalhe"],
                                                         tabela["assunto"])]
     tabela = tabela[~pd.Series(repete, index=tabela.index, dtype=bool)]
-    return pd.concat([inspecoes[colunas], tabela], ignore_index=True)
+    return pd.concat([inspecoes.reindex(columns=colunas), tabela], ignore_index=True)
 
 
 def comparar_versoes(candidatas, resultados):
@@ -1639,7 +1641,8 @@ def comparar_versoes(candidatas, resultados):
         linhas["OS prometidas mantidas"].append(f"{escolhidas['dia_fixo'].notna().sum()} de {prometidas.sum()}")
         linhas["Horas programadas"].append(escolhidas["horas_estimadas"].sum())
         linhas["Valor programado"].append(escolhidas["valor"].sum())
-        linhas["% do valor possível"].append(escolhidas["valor"].sum() / candidatas["valor"].sum())
+        total = candidatas["valor"].sum()       # semana sem nenhuma OS: não faltou nada, então 100%
+        linhas["% do valor possível"].append(escolhidas["valor"].sum() / total if total else 1.0)
         linhas["OS prioridade 1 e 2 programadas"].append(
             f"{(escolhidas['prioridade'] <= 2).sum()} de {urgentes.sum()}")
         linhas["OS que voltam para o programador"].append(len(nao))

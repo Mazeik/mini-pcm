@@ -53,7 +53,7 @@ mini-pcm/
 │   ├── brutos/             # gerados pelo gerar_dados.py; nunca editados
 │   ├── tratados/           # saída da limpeza
 │   └── externos/           # bases públicas baixadas (AI4I 2020); nunca editadas
-├── saidas/                 # relatórios Excel e gráficos gerados
+├── saidas/                 # relatórios Excel gerados
 ├── docs/img/               # gráficos do README
 ├── docs/implantacao.md     # roteiro para usar com dados reais
 ├── docs/planta-24h.md      # como preencher a escala e por que os números mudaram
@@ -68,7 +68,10 @@ mini-pcm/
 │   ├── ressalvas.py        # campos vazios ou contraditórios que mexem nos indicadores
 │   ├── travas.py           # travas de entrada: param a rotina se os dados forem impossíveis ou suspeitos
 │   ├── indicadores.py      # fase 1
-│   ├── relatorio.py        # fase 1
+│   ├── relatorio.py        # fase 1: o que cada aba das planilhas mostra
+│   ├── decisoes.py         # as decisões da semana: o que está acontecendo, o recomendado e a outra saída
+│   ├── frases.py           # nomes de máquinas, técnicos e serviços, datas e frases curtas
+│   ├── visual.py           # cores, tabelas, listas de escolha e faixas de aviso das planilhas
 │   ├── preventivas.py      # fase 2
 │   ├── inspecoes.py        # inspeções legais (NRs): vencimentos e itens para decidir
 │   ├── pecas.py            # OS aguardando peça: lista para cobrar e total do Resumo
@@ -166,7 +169,7 @@ Gera 2 anos de histórico. **Usar semente fixa** (`numpy.random.default_rng(42)`
 
 ## 6. Fase 1: robô de relatório semanal
 
-**Ganho para o programador:** não limpa dados nem monta indicadores e gráficos à mão; só corrige na origem os problemas novos da semana.
+**Ganho para o programador:** não limpa dados nem monta indicadores à mão; só corrige na origem os problemas novos da semana.
 
 Fluxo: **ler → limpar → calcular → gerar Excel**, tudo com um comando (`python main.py`).
 
@@ -194,24 +197,34 @@ Definições usadas no projeto. Se alguma for alterada, registrar aqui.
 **Testes obrigatórios** em `tests/`: para cada indicador, um exemplo pequeno (5 a 10 linhas) com o resultado calculado à mão.
 
 ### 6.3 Relatório (`src/relatorio.py`)
-Excel em `saidas/relatorio_pcm_AAAA-SS.xlsx`, com as abas:
+Três Excel em `saidas/`, cada um para um momento e com uma cor. Princípio: **o programador escolhe "isso ou aquilo"; ele não analisa dados.** Os textos vêm de `src/frases.py` e `src/decisoes.py`.
 
-1. **Resumo**: indicadores da semana e das últimas 12 semanas.
-2. **Equipamentos**: ranking dos piores por disponibilidade, com MTBF, MTTR e nº de falhas.
-3. **Backlog**: OS abertas por especialidade e prioridade, com idade em dias.
-4. **Preventivas** (Fase 2): atrasadas e vencendo, com horas por especialidade.
-5. **Inspeções legais (NRs)**: vencidas, vencimento desconhecido e as que vencem em 30, 60 e 90 dias.
-6. **Qualidade dos dados**: só os problemas **novos da semana**, que precisam de correção na origem.
-7. **Qualidade (histórico)**: todos os problemas, como referência.
-8. **Log**: transformações aplicadas.
+**Programação** (azul, montar a semana), `programacao_AAAA-SS.xlsx`:
 
-Visual sóbrio: sem cores fortes, sem emojis, sem degradês. Cabeçalho simples, números alinhados à direita, uma cor de destaque no máximo. Gráficos de linha para tendência e de barras para ranking.
+1. **Decidir**: uma linha por decisão, da mais urgente para a menos urgente, com o recomendado, a outra saída e a lista para escolher.
+2. **Quem faz o quê**: escolha do técnico, ou "Todos".
+3. **Horas da equipe**: quem pode pegar mais serviço, e cada dia livre, cheio ou de folga.
+4. **Uma a uma**: os mesmos itens, um por linha, para tratar algum de um jeito diferente.
+5. Ocultas: **Comparação** (regra simples x otimização) e **dados_tecnicos** (apoio da escolha do técnico).
 
-**Histórico de manutenções** (`src/historico.py`), em arquivo separado, `saidas/historico_AAAA-SS.xlsx`, com as abas:
+**Relatório** (verde, como foi a semana), `relatorio_pcm_AAAA-SS.xlsx`:
 
-1. **Ficha por equipamento**: falhas, horas paradas, MTBF, MTTR (os mesmos da aba Equipamentos), custo de material e principal causa.
-2. **Linha do tempo**: todas as OS de cada equipamento, em ordem de data, com filtro por TAG.
-3. **Causas e custo**: causas por horas paradas, equipamentos por custo e de que situação de OS vem o custo.
+1. **Resumo**: inspeção legal (NRs) vencida em primeiro lugar, o que fazer agora e cada indicador como melhor, normal ou pior.
+2. **Onde agir primeiro** (Fase 4): os 5 defeitos repetidos que mais pesam, e os outros recolhidos.
+3. **Preventivas** (Fase 2): sem OS, atrasadas e as que passam do vencimento.
+4. **Inspeções legais (NRs)**: as que precisam de decisão primeiro, depois as outras por prazo.
+5. **Corrigir dados**: só os problemas **novos da semana**, que precisam de correção na origem.
+6. Consulta: **Serviço em aberto** (o backlog), **12 semanas** e **Dados (histórico)**.
+
+**Histórico de manutenções** (roxo, planejar o mês; contas em `src/historico.py`), `historico_AAAA-SS.xlsx`:
+
+1. **Equipamentos**: as 5 máquinas que mais ficaram paradas, por quê e o que fazer; as outras recolhidas.
+2. **Causas e custo**: causas por horas paradas, equipamentos por custo e de que situação de OS vem o custo.
+3. **Linha do tempo**: todas as OS, em ordem de data, com filtro por equipamento.
+
+Visual sóbrio: uma cor por planilha, mais vermelho e amarelo claros só para aviso; sem emojis, sem degradês, sem gráficos e sem siglas à vista (a sigla só na aba 12 semanas). Poucas colunas à vista; o resto fica recolhido na mesma aba. Semana escrita como data, nunca como "2026-39". Fórmulas só nas listas e nos contadores, sem macro, sempre com o resultado gravado junto.
+
+As transformações da limpeza ficam em `dados/tratados/log_limpeza.csv`, e a contagem de campos vazios da exportação, em `dados/tratados/diagnostico_entrada.csv`.
 
 ### 6.4 Automação
 Documentar no README como agendar a execução semanal pelo **Agendador de Tarefas do Windows**.
@@ -241,7 +254,7 @@ Saída: nova aba no relatório e um CSV pronto para virar OS.
 
 ## 8. Fase 3: programador semanal (`src/programacao.py`)
 
-**Ganho para o programador:** não encaixa OS por técnico e por dia; recebe a semana montada, mantendo as datas que ele já prometeu, e uma aba "Para decidir" só com o que depende dele.
+**Ganho para o programador:** não encaixa OS por técnico e por dia; recebe a semana montada, mantendo as datas que ele já prometeu, e uma aba "Decidir" só com o que depende dele.
 
 Entrada: OS abertas (corretivas + preventivas da fase 2) e técnicos disponíveis.
 
@@ -251,13 +264,13 @@ Entrada: OS abertas (corretivas + preventivas da fase 2) e técnicos disponívei
 
 Restrições: especialidade compatível; não passar das horas semanais; OS com status "Aguardando peça" não entram.
 
-**Aceite**: nenhuma alocação viola as restrições; a programação sai em Excel por técnico e por dia; a primeira aba lista o que o programador precisa decidir.
+**Aceite**: nenhuma alocação viola as restrições; a programação sai em Excel por técnico e por dia; a primeira aba (Decidir) lista o que o programador precisa decidir.
 
 ---
 
 ## 9. Fase 4: classificador de texto das OS (`src/classificador.py`)
 
-**Ganho para o programador:** não lê descrição por descrição para saber o que mais quebra. A classificação vira uma aba no relatório ("o que mais quebra, por equipamento e componente") e destaca as falhas repetidas que pedem análise.
+**Ganho para o programador:** não lê descrição por descrição para saber o que mais quebra. A classificação vira a aba "Onde agir primeiro" do relatório e destaca as falhas repetidas que pedem análise.
 
 Transformar a descrição livre em **componente + problema + ação**.
 
@@ -436,3 +449,19 @@ Anotar aqui toda decisão de regra de negócio tomada durante o projeto (data, d
 | 2026-12-31 | **Passo 4, repetição:** a inspeção legal (NRs) que está no topo de "Para decidir" não aparece de novo com o mesmo motivo em "Data prometida não cabe", "Urgente fora da semana", "Dividir em etapas", "Estimar horas da OS" ou "Sem técnicos suficientes". Com motivo diferente, continua nos dois lugares. A comparação só vale entre OS da programação, onde o número é único: outra OS com o mesmo número de uma inspeção não some da lista (corrigido em 31/12/2026). | A verificação do passo 3 achou a inspeção prometida duas vezes na lista. |
 | 2026-12-31 | **Referência do passo 4:** 563 testes; os mesmos 64 OS, 262,5 h, valor 330 e 46 de 46. "Para decidir" passa de 65 para 74 itens: as 9 OS aguardando peça (158,0 h). | Nenhuma inspeção da base de exemplo vence em até 21 dias sem OS: a mais próxima vence em 24. |
 | 2027-01-01 | **Execução interrompida:** a rotina registra o começo em `execucoes.log` e já cria o `ATENCAO_A_ROTINA_PAROU.txt`, que some quando os arquivos ficam prontos. Se a anterior começou e não terminou, a seguinte avisa no terminal e no registro. O README agenda com `pythonw.exe`, sem janela. Aprovado pelo John; criar o alerta já no começo é do Claude. | Fechar a janela da tarefa agendada matava a rotina sem registro e sem alerta, e as planilhas antigas pareciam novas. |
+| 2027-01-01 | **Visual das três planilhas simplificado:** poucas colunas à vista (o resto recolhido na mesma aba), semana como data, avisos numa faixa no topo, descrição em letra normal com o original recolhido. Saem o % acumulado do custo, a linha de % preventiva do gráfico, as contagens zeradas e a aba Equipamentos do relatório (o histórico ganha a disponibilidade). Nenhum cálculo muda. Nas decisões anteriores, leia: "Qualidade dos dados" = **Corrigir dados**; "Qualidade (histórico)" = **Dados (histórico)**; "Equipamentos" e "Ficha por equipamento" = **Equipamentos**, no histórico; "Por técnico" e "Por dia" = **Quem faz o quê** e **Horas da equipe**. Aprovado pelo John. | Ele achou as planilhas pesadas, com informação demais, e não entendeu "2026-39" no gráfico. |
+| 2027-01-01 | **Planilhas por decisão:** as três planilhas foram refeitas para o programador escolher, e não analisar. Programação = montar a semana, Relatório = como foi a semana, Histórico = planejar o mês, cada uma com a sua cor. Inspeções legais (NRs) e preventivas sem OS se decidem só na Programação. A aba Log sai (vira CSV), a Comparação fica oculta e não há gráficos. Nenhum cálculo muda. **Substitui** o visual da linha acima. Nas decisões anteriores, leia: "Para decidir" = **Decidir** e **Uma a uma**; "O que mais quebra" = **Onde agir primeiro**; "Backlog" = **Serviço em aberto**. Aprovado pelo John. | O John: "o que eu quero é o programador escolher, quero fazer isso ou aquilo. Não ficar analisando os dados". |
+| 2027-01-01 | **Melhor ou pior que o normal:** a semana é "melhor" se está entre as 2 melhores das últimas 12 (`SEMANAS_EXTREMAS`, `SEMANAS_COMPARADAS`) e "pior" se está entre as 2 piores; empate que passe das 2 é "normal". Sem 12 semanas de histórico, "sem comparação ainda". Aceita pelo John. | Comparar "2" com "2,3" não dizia se a semana foi boa. |
+| 2027-01-01 | **Resumo com inspeção legal (NRs) vencida:** enquanto houver uma, ele começa por esse alerta e não diz que a semana foi boa. Pedido do John. | Número bom não compensa descumprimento da lei. |
+| 2027-01-01 | **Dia cheio:** menos de 1 h livre (`HORAS_LIVRES_DO_DIA`), já descontada a reserva de 20%. **Quem pode pegar mais serviço:** 5 h livres ou mais na semana (`HORAS_PARA_PEGAR_SERVICO`). Aceitas pelo John. | Sobra de minutos não serve para encaixar OS, e a lista curta mostra por quem começar. |
+| 2027-01-01 | **Ordem dos defeitos repetidos:** primeiro os que pararam a máquina, depois mais corretivas, depois mais horas paradas; à vista, os 5 primeiros (`PRIMEIROS_DA_LISTA`). Aceita pelo John. | Parada pesa mais do que quantidade de consertos. |
+| 2027-01-01 | **Recomendado por defeito repetido**, pela ação mais comum: troca = descobrir por que a peça não dura; ajuste = trocar a peça em vez de ajustar; lubrificação = trocar a peça em vez de lubrificar; reparo de conexão = revisar a parte elétrica. Aceita pelo John. | Repetir o que já não resolveu não é recomendação. |
+| 2027-01-01 | **Recomendado por causa, no Histórico:** desgaste = ver se a peça precisa ser trocada mais cedo; elétrica = inspecionar a parte elétrica; lubrificação = rever o plano de lubrificação; operação = orientar os operadores; desconhecida = registrar a causa nas OS. Com menos de 10 paradas, só acompanhar. Aceita pelo John. | Com poucas falhas, a causa principal pode ser acaso (D4 de 2026-12-20). |
+| 2027-01-01 | **Inspeção legal (NRs) que vai passar do prazo:** o programa procura, nas horas livres, a primeira vaga antes do vencimento e **só sugere**; a programação não muda. A mesma vaga não é oferecida a duas inspeções. Aceita pelo John. | O programador não precisa procurar a vaga à mão. |
+| 2027-01-01 | **Inspeção legal (NRs) vencida em máquina com conserto em aberto:** a decisão avisa e recomenda "Não usar até inspecionar e fazer no dia marcado"; a alternativa é "Não usar e inspecionar depois dos consertos". Confirmada pelo John. | Inspecionar antes do conserto pode obrigar a inspecionar de novo. |
+| 2027-01-01 | **Fórmulas no Excel:** permitidas só nas listas e nos contadores, sem macro. **Muda** a regra de não gravar fórmulas. Cada uma leva o resultado já calculado, para quem abre sem recalcular. Texto que vem do sistema e começa com `=` continua sendo texto. Aceita pelo John. | Sem fórmula, não há como escolher o técnico na própria planilha. |
+| 2027-01-01 | **Textos corrigidos depois da verificação (nenhum cálculo muda; confirmados pelo John em 02/01/2027):** (1) a inspeção legal (NRs) que vence na semana e não tem OS aparece na decisão "Abrir OS de inspeção legal (NRs)", em vermelho, e não mais em "Preventivas sem OS"; se vence até o fim da semana seguinte, a outra saída é combinar outra data antes do vencimento, e não adiar. **Substitui**, só na planilha, a leitura (6) do passo 4. (2) A inspeção com decisão própria não recebe outra: nas demais, aparece "Seguir a decisão N". (3) Ações empatadas num defeito repetido: "Procurar a causa do defeito", sem dizer que uma delas não resolveu. (4) Serviço fora da semana com a máquina parada é avisado; a regra de urgência não muda. (5) Número vazio na semana é "Sem dados na semana", e não "Normal". | A verificação achou frases falsas ou que se contradiziam. |
+| 2027-01-01 | **Defeitos repetidos, o que conta:** OS cancelada não conta; OS em aberto conta como defeito que voltou, mas não como conserto, e a frase separa os dois ("10 defeitos em 90 dias: 9 consertos feitos e 1 OS em aberto"). **Completa** a "Falha repetida" de 2026-12-18. Escolha do John no cartão. Na base de exemplo, 18 defeitos viram 15, e os 74 itens viram 71; a programação não muda. | A planilha chamava de conserto uma OS cancelada e recomendava com base nela. |
+| 2027-01-01 | **"Não resolveu" só com prova (leitura do Claude, confirmada pelo John em 02/01/2027):** a ação mais comum é contada só entre as OS concluídas, e a frase e a recomendação dela só aparecem se o defeito voltou depois do fim desse conserto. Sem prova: "Procurar a causa do defeito". **Completa** o "Recomendado por defeito repetido" de 2027-01-01. | Uma troca que ainda não falhou era descrita como "Trocar não resolveu". |
+| 2027-01-01 | **Textos da 3ª revisão como leigo (nenhum cálculo, recomendação ou regra muda; confirmados pelo John em 02/01/2027):** (1) "Procurar a causa do defeito" diz o motivo: as ações que não resolveram, uma a uma, ou por que ainda não dá para saber; no empate, só é citada a ação depois da qual o defeito voltou. **Substitui** a leitura (3) da linha "Textos corrigidos depois da verificação". (2) Conta sempre defeitos e, à parte, consertos feitos e OS em aberto. (3) A decisão dos defeitos conta peças. (4) A Uma a uma marca o que passa do vencimento; Preventivas diz onde cada caso se decide; Causas e custo diz o período. | Pedido do John: "resolva o que o leigo não consegue entender". |
+| 2027-01-02 | **Troca que já falhou não é recomendada de novo:** se o defeito voltou depois de uma troca da peça e a ação mais comum é outra, o recomendado é "Procurar a causa do defeito", com as ações que não resolveram. Se a troca é a ação mais comum, continua "Descobrir por que a peça não dura" (leitura do Claude: já é procurar a causa). Só olha os 90 dias da lista e trocas com data do fim. **Muda** o "Recomendado por defeito repetido" de 2027-01-01. Confirmada pelo John. Na base de exemplo, mudam 2 dos 15 defeitos. | O ajuste ou a lubrificação era mais comum, e a planilha mandava trocar uma peça que já tinha sido trocada e falhado. |

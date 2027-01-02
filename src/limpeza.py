@@ -66,7 +66,7 @@ ESPECIALIDADES = {"mecanica": "mecânica", "eletrica": "elétrica", "instrumenta
 # Separadores aceitos: hífen, travessão, espaço, sublinhado e ponto. 'b.101' -> 'B-101'
 PADRAO_TAG = r"^([A-Z]+)\s*[-–—_.\s]?\s*(\d+[A-Z]?)$"
 
-# Colunas de marcação criadas pela limpeza: (coluna, nome do problema na aba Qualidade)
+# Colunas de marcação criadas pela limpeza: (coluna, nome do problema na aba Corrigir dados)
 MARCACOES = [
     ("tag_corrigida", "TAG fora do padrão"),
     ("tag_desconhecida", "TAG não existe no cadastro"),
@@ -631,7 +631,7 @@ def detalhar(linhas, coluna):
     if coluna in ("tag_corrigida", "tag_desconhecida"):
         return "digitada como '" + linhas["tag_original"] + "'"
     if coluna == "datas_invertidas":
-        return "início e fim estavam trocados (corrigido)"
+        return "início e fim estavam trocados (acertado só neste relatório; falta corrigir no sistema)"
     if coluna == "horas_absurdas":
         return (linhas["horas_reais"].map("{:g}".format) + " h reais x "
                 + linhas["horas_estimadas"].map("{:g}".format) + " h estimadas")

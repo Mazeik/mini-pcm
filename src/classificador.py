@@ -388,6 +388,7 @@ def comparar_com_gabarito(classificadas, gabarito):
 # ---------------------------------------------------------------------------
 
 # Falha repetida = mesmo equipamento e mesmo componente com 3 ou mais corretivas em 90 dias
+ACOES_DIFERENTES = "ações diferentes"
 
 
 def mais_comum(valores):
@@ -399,24 +400,70 @@ def mais_comum(valores):
     return sorted(contagem[contagem == maior].index)[0]
 
 
+def acao_mais_comum(valores):
+    """A ação que mais aparece, ou ACOES_DIFERENTES se duas ou mais empatam: nenhuma delas foi 'a' tentativa."""
+    contagem = valores[valores != SEM_INFORMACAO].value_counts()
+    return ACOES_DIFERENTES if (contagem == contagem.max()).sum() > 1 else mais_comum(valores)
+
+
+def separar_acoes(defeitos):
+    """As ações já feitas, na ordem em que terminaram: (as que não resolveram, as que ainda não dá para saber)."""
+    feitas = defeitos[defeitos["feita"]].sort_values("data_fim", kind="stable")
+    falharam, sem_prova = [], []
+    for acao in feitas["acao"].unique():
+        (falharam if voltou_depois(defeitos, acao) else sem_prova).append(acao)
+    return falharam, sem_prova
+
+
+def voltou_depois(defeitos, acao):
+    """O defeito voltou depois de um conserto com esta ação? Só então dá para dizer que ela não resolveu.
+
+    defeitos: as OS de um equipamento e componente, com a coluna 'feita'. Sem a data do fim do conserto
+    não dá para saber: fica False (toda comparação com data vazia é False).
+    """
+    consertos = defeitos[defeitos["feita"] & (defeitos["acao"] == acao)]
+    return any(((defeitos["data_abertura"] > conserto.data_fim) & (defeitos["data_abertura"] > conserto.data_abertura)).any()
+               for conserto in consertos.itertuples())
+
+
 def o_que_mais_quebra(classificadas, fim, dias=JANELA_REPETICAO_DIAS, minimo=MINIMO_REPETICOES):
     """Corretivas dos últimos 'dias' por equipamento e componente, das mais frequentes para as menos.
 
+    OS cancelada não conta: o serviço não foi feito. OS em aberto conta como defeito, mas não como conserto:
+    'corretivas' tem as duas, 'feitos' só as concluídas, e 'acao' é a mais comum entre as concluídas.
+    'falharam' e 'sem_prova' (separar_acoes) e 'sem_data_fim' (consertos sem a data do fim) explicam o recomendado.
     Devolve (tabela, sem_componente): sem_componente = corretivas da janela cujo texto
     não diz o componente (falha sem causa aparente ou descrição inútil).
     """
     inicio = fim - pd.Timedelta(days=dias)
     janela = classificadas[(classificadas["data_abertura"] >= inicio) & (classificadas["data_abertura"] < fim)]
+    if "status" in janela.columns:
+        janela = janela[janela["status"] != "Cancelada"]
+        feita = janela["status"] == "Concluída"
+    else:                      # tabela sem a situação da OS: todas contam como feitas
+        feita = True
+    janela = janela.assign(feita=feita)
+    if "data_fim" not in janela.columns:
+        janela["data_fim"] = pd.NaT
     com_componente = janela[janela["componente"] != SEM_INFORMACAO]
 
     tabela = com_componente.groupby(["tag", "componente"]).agg(
         corretivas=("numero_os", "count"),
+        feitos=("feita", "sum"),
         falhas=("parada_equipamento", lambda s: int((s == "S").sum())),
         tempo_parado_h=("tempo_parado_h", "sum"),
         problema=("problema", mais_comum),
-        acao=("acao", mais_comum),
         ultima=("data_abertura", "max"),
     ).reset_index()
+    acoes, voltou, separadas, sem_data = [], [], [], []
+    for linha in tabela.itertuples():
+        defeitos = com_componente[(com_componente["tag"] == linha.tag) & (com_componente["componente"] == linha.componente)]
+        acoes.append(acao_mais_comum(defeitos.loc[defeitos["feita"], "acao"]))
+        voltou.append(voltou_depois(defeitos, acoes[-1]))
+        separadas.append(separar_acoes(defeitos))
+        sem_data.append(int((defeitos["feita"] & defeitos["data_fim"].isna()).sum()))
+    tabela["acao"], tabela["voltou"], tabela["sem_data_fim"] = acoes, voltou, sem_data
+    tabela["falharam"], tabela["sem_prova"] = [s[0] for s in separadas], [s[1] for s in separadas]
     tabela["repetida"] = (tabela["corretivas"] >= minimo).map({True: "Sim", False: "Não"})
     tabela = tabela.sort_values(["corretivas", "tempo_parado_h", "tag"], ascending=[False, False, True])
     return tabela.reset_index(drop=True), len(janela) - len(com_componente)

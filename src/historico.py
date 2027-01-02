@@ -198,8 +198,8 @@ def montar_ficha(os_, ranking, paradas):
     ficha = ficha.sort_values(["tempo_parado_h", "falhas", "tag"], ascending=[False, False, True],
                               na_position="last").reset_index(drop=True)
     return ficha[["tag", "descricao", "tipo", "criticidade", "falhas", "tempo_parado_h", "mtbf_h", "base_mtbf",
-                  "mttr_h", "principal_causa", "pct_principal", "total_os", "custo_material", "custo_zero",
-                  "custo_vazio"]]
+                  "mttr_h", "disponibilidade", "principal_causa", "pct_principal", "total_os", "custo_material",
+                  "custo_zero", "custo_vazio"]]
 
 
 def montar_linha_do_tempo(os_, equipamentos, fim):
@@ -248,7 +248,7 @@ def conferir_totais(historico, tratada, ranking):
 def montar(tratada, equipamentos, ranking, inicio, fim):
     """Todas as tabelas do histórico.
 
-    Falhas e horas paradas são do período [inicio, fim), o mesmo da aba Equipamentos. A linha do
+    Falhas e horas paradas são do período [inicio, fim), o mesmo dos indicadores por equipamento. A linha do
     tempo e o custo têm todas as OS da base; as abertas depois do período são contadas à parte.
     """
     os_ = preparar(tratada)

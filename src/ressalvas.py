@@ -4,11 +4,11 @@ Ressalvas: dados que mudam um indicador sem que ninguém perceba.
 A OS concluída também precisa de conferência, porque é ela que alimenta os indicadores.
 Aqui cada campo é comparado com os outros da mesma OS: vazio, zero ou contraditório.
 
-Nada é corrigido e nenhuma OS é apagada. O problema é marcado, vai para a aba Qualidade
+Nada é corrigido e nenhuma OS é apagada. O problema é marcado, vai para a aba Corrigir dados
 e aparece no Resumo com a quantidade, para o programador saber em que número confiar.
 
 Só pega os casos listados aqui. Os que mexem na programação e nas preventivas (PARA_DECIDIR)
-também vão, OS a OS, para a aba "Para decidir".
+também vão, OS a OS, para a aba "Decidir".
 
 Para acrescentar uma conferência: uma linha em RESSALVAS e a condição em 'condicoes'.
 """
@@ -26,7 +26,7 @@ UMA_HORA = pd.Timedelta(hours=1)
 # Uma OS em aberto até este número de dias mais antiga que o começo da exportação ainda conta como corte
 FOLGA_DO_CORTE = 30
 
-# coluna de marcação: (problema na aba Qualidade, o que corrigir, efeito mostrado no Resumo,
+# coluna de marcação: (problema na aba Corrigir dados, o que corrigir, efeito mostrado no Resumo,
 #                      data que diz em que semana o problema pesa)
 RESSALVAS = {
     "sem_data_abertura": ("OS sem data de abertura", "preencher data de abertura",
@@ -69,7 +69,7 @@ RESSALVAS = {
 EFEITO_SEM_HORA_24H = ("falhas do mesmo dia no mesmo equipamento viram uma só: o número de falhas fica menor e o MTBF, "
                        "maior que o real; o MTTR e a disponibilidade também tendem a ficar maiores")
 
-# Problemas que mexem na lista que o programador vai usar -> assunto na aba "Para decidir"
+# Problemas que mexem na lista que o programador vai usar -> assunto na aba "Decidir"
 PARA_DECIDIR = {
     "cancelada_com_servico": "Conferir OS cancelada com serviço",
     "tipo_contradiz_plano": "Conferir tipo da OS",
@@ -312,7 +312,7 @@ def observacoes(tratada, fim, semanas=12, exportacao=None):
 
 
 def detalhe_da_os(os_, coluna):
-    """O que está errado na OS e o que fazer, para a aba 'Para decidir'. os_: uma linha de itertuples()."""
+    """O que está errado na OS e o que fazer, para a aba 'Uma a uma'. os_: uma linha de itertuples()."""
     def data(valor):
         return "vazia" if pd.isna(valor) else f"{valor:%d/%m/%Y}"
 

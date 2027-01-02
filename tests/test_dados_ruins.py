@@ -1,4 +1,4 @@
-"""Passo 1: dado ruim tem de aparecer no Resumo e em "Para decidir" antes de o programador confiar na lista.
+"""Passo 1: dado ruim tem de aparecer no Resumo e em "Decidir" antes de o programador confiar na lista.
 
 Os números 1 a 8 são os critérios de aceite aprovados pelo John em 30/12/2026.
 """
@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 
 import main as rotina
-from src import calendario, limpeza, preventivas, ressalvas, travas
+from src import calendario, decisoes, limpeza, preventivas, ressalvas, travas
 from src import programacao as prog
 from tests.test_ressalvas import EQUIPAMENTOS, EXPORTACAO, FALHA, FIM, INICIO, PREVENTIVA, avisos, limpar
 
@@ -309,7 +309,7 @@ def rodar(tmp_path, monkeypatch, capsys):
         rotina.main()
         abas = {}
         for arquivo in (tmp_path / "saidas").glob("*.xlsx"):
-            for ws in openpyxl.load_workbook(arquivo):
+            for ws in openpyxl.load_workbook(arquivo, data_only=True):     # o que se lê na tela, e não a fórmula
                 abas[ws.title] = [[c for c in linha if c is not None] for linha in ws.iter_rows(values_only=True)]
         return abas, capsys.readouterr().out
     return executar
@@ -332,15 +332,16 @@ def test_rotina_usa_a_periodicidade_dos_planos(rodar):
         return plano_
 
     abas, _ = rodar(estragar, mudar_plano=plano_de_2_anos)
-    assert ["Conferir data programada", 1, "lista abaixo"] in abas["Para decidir"]
+    assert "1 OS tem uma data programada que não parece certa." in texto_da_aba(abas, "Decidir")
 
 
 def test_criterio_8_base_ficticia_sem_aviso_novo(rodar):
     # Referência da planta 24 h com escala.csv (30/12/2026). A anterior, com 2 turnos, era 65 OS, 299,0 h e 45 de 45
     abas, saida = rodar()
     assert "64 OS, 262.5 h" in saida and "46 de 46" in saida and "AVISO" not in saida
-    assert "ATENÇÃO" not in texto_da_aba(abas, "Resumo")
-    assert "onferir" not in texto_da_aba(abas, "Para decidir") + texto_da_aba(abas, "Preventivas")
+    # 01/01/2027: era só "ATENÇÃO"; agora a inspeção legal (NRs) vencida, que não é dado ruim, também usa a palavra
+    assert "dados a conferir" not in texto_da_aba(abas, "Resumo")
+    assert "onferir" not in texto_da_aba(abas, "Decidir") + texto_da_aba(abas, "Preventivas")
 
 
 def test_rotina_avisa_tudo_no_resumo_e_no_para_decidir(rodar):
@@ -357,15 +358,16 @@ def test_rotina_avisa_tudo_no_resumo_e_no_para_decidir(rodar):
         return os_
 
     abas, saida = rodar(estragar)
-    resumo, decidir_ = texto_da_aba(abas, "Resumo"), texto_da_aba(abas, "Para decidir")
+    resumo, decidir_ = texto_da_aba(abas, "Resumo"), texto_da_aba(abas, "Uma a uma")
     for marcacao in ["cancelada_com_servico", "tipo_contradiz_plano", "programada_longe_demais", "abertura_antiga"]:
         assert ressalvas.RESSALVAS[marcacao][0] + ": " in resumo
         assert ressalvas.RESSALVAS[marcacao][0] + ": " in saida
-        assert f"{ressalvas.PARA_DECIDIR[marcacao]} | " in decidir_
+        assert decisoes.ASSUNTOS[ressalvas.PARA_DECIDIR[marcacao]].titulo in decidir_
     for numero in estragar.numeros:
-        assert f" | {numero} | " in decidir_
-    linha_backlog = next(linha for linha in abas["Resumo"] if linha and linha[0] == "Backlog (semanas)")
-    assert "sem horas previstas" in linha_backlog[3]
+        assert f" | {numero} | " in decidir_      # cada OS com a sua linha
+    linha_backlog = next(linha for linha in abas["Resumo"] if linha and str(linha[0]).startswith("Serviço acumulado na fila"))
+    assert "leia o aviso no alto" in linha_backlog[0] and linha_backlog[3] == "Número a conferir"
+    assert "sem horas previstas" in resumo
 
 
 def test_rotina_avisa_exportacao_curta_e_datas_sem_hora(rodar):
@@ -379,5 +381,5 @@ def test_rotina_avisa_exportacao_curta_e_datas_sem_hora(rodar):
     for texto in [texto_da_aba(abas, "Resumo"), texto_da_aba(abas, "Preventivas"), saida]:
         assert "Exportação curta" in texto
     assert "menor que o real" in texto_da_aba(abas, "Resumo")
-    decidir_ = texto_da_aba(abas, "Para decidir")
+    decidir_ = texto_da_aba(abas, "Decidir")
     assert "Conferir preventivas sem histórico" in decidir_ and "Exportar as datas com hora" in decidir_

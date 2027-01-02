@@ -298,16 +298,15 @@ def test_ajuste_segunda_os_sem_peca_da_vencida_diz_que_venceu():
 def test_criterio_7_base_ficticia(rodar_rotina):
     abas, saida = rodar_rotina()
     assert "64 OS, 262.5 h" in saida and "46 de 46" in saida
-    assert "Itens para decidir: 74 (46 com lista" in saida        # eram 65 (37): só entram as 9 sem peça
-    linhas = [linha for linha in abas["Para decidir"] if linha and linha[0] == FALTA]
-    assert linhas[0][1] == 9 and "9 OS e 158,0 h" in linhas[0][2]
-    assert [int(linha[1]) for linha in linhas[1:]] == list(NOVE)  # todas P4 e sem parada: da mais antiga para a mais nova
+    assert "Itens para decidir: 71 (46 na aba 'Uma a uma'" in saida      # 74 - 3 defeitos que só se repetiam com OS canceladas
+    assert "9 serviços parados por falta de peça (158,0 h)" in texto_da_aba(abas, "Decidir")
+    linhas = [linha for linha in abas["Uma a uma"] if "Cobrar a compra" in linha]
+    assert [int(linha[-2]) for linha in linhas] == list(NOVE)     # todas P4 e sem parada: da mais antiga para a mais nova
     assert sum(NOVE.values()) == 158
-    assert "Falta de peça: 9 OS e 158,0 h de serviço (homem-hora) paradas em 14/12/2026; a mais antiga foi aberta em " \
-           "16/06/2026" in texto_da_aba(abas, "Resumo")
-    programadas = texto_da_aba(abas, "Por técnico") + texto_da_aba(abas, "Por dia")
+    assert "9 serviços parados por falta de peça (158,0 h)" in texto_da_aba(abas, "Resumo")
+    programadas = texto_da_aba(abas, "Quem faz o quê")
     assert not any(str(numero) in programadas for numero in NOVE)
-    assert ABRIR not in texto_da_aba(abas, "Para decidir")        # a mais próxima sem OS vence em 24 dias
+    assert "sem OS aberta" not in texto_da_aba(abas, "Uma a uma")      # a mais próxima sem OS vence em 24 dias
 
 
 def test_rotina_inteira_com_inspecao_sem_os_e_sem_peca(rodar_rotina):
@@ -320,7 +319,9 @@ def test_rotina_inteira_com_inspecao_sem_os_e_sem_peca(rodar_rotina):
         plano.loc[plano["id_plano"] == "PP-060", "periodicidade_dias"] = 25
         return plano
     abas, saida = rodar_rotina(sem_peca, mudar_plano=mais_curta)
-    texto = texto_da_aba(abas, "Para decidir")
-    assert "plano PP-060: vence em 02/01/2027, em 19 dias, sem OS aberta: abrir OS" in texto
-    assert "OS 15376 aguardando peça" in texto and texto.count("15376") == 2    # número da OS e detalhe da mesma linha
+    texto = texto_da_aba(abas, "Uma a uma")
+    assert "Vence em 02/01/2027 e ainda não tem OS aberta | Abrir a OS no sistema" in texto
+    da_caldeira = [linha for linha in abas["Uma a uma"] if 15376 in linha or "15376" in linha]      # uma vez só, no topo
+    assert len(da_caldeira) == 1 and da_caldeira[0][2:4] == ["Vence na terça 15/12. A OS 15376 está esperando peça",
+                                                             "Cobrar a compra da peça"]
     assert "10 OS e 160,0 h" in saida and f"{FALTA}: 9" in saida

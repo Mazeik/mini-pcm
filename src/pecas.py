@@ -2,7 +2,7 @@
 OS paradas por falta de peça: quem precisa ser cobrado (passo 4, 31/12/2026).
 
 A OS 'Aguardando peça' fica fora da programação, porque ninguém consegue executá-la. Sem uma lista,
-ela some da vista do programador. Este arquivo monta essa lista para a aba "Para decidir" e o total
+ela some da vista do programador. Este arquivo monta essa lista para a aba "Decidir" e o total
 que aparece no Resumo. Não há controle de estoque, de compra nem previsão de chegada: a base não tem
 esses dados.
 """
@@ -30,7 +30,7 @@ def equipamento_parado(os_):
 
 
 def lista_para_cobrar(os_, plano, equipamentos, momento, exportacao, ja_listadas=()):
-    """As OS aguardando peça, no formato do 'Para decidir' e na ordem em que devem ser cobradas.
+    """As OS aguardando peça, no formato de programacao.para_decidir e na ordem em que devem ser cobradas.
 
     Ordem: inspeção legal (NRs) com prazo apertado (vencida, de vencimento desconhecido ou que vence em
     até DIAS_PRIORIDADE_LEGAL dias), equipamento parado, prioridade da OS e, por fim, a mais antiga.

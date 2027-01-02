@@ -82,7 +82,7 @@ def test_criterio_1_sem_a_coluna_a_rotina_roda_e_avisa(rodar_rotina):
     abas, saida = rodar_rotina(mudar_plano=lambda plano: plano.drop(columns="inspeção legal (NRs)"))
     assert "não tem a coluna 'inspeção legal (NRs)'" in saida
     assert "64 OS, 262.5 h" in saida                                    # critério 6: a referência
-    assert "Marcar inspeções legais (NRs) nos planos | 90 | " in texto_da_aba(abas, "Para decidir")
+    assert "Marcar inspeções legais (NRs) nos planos" in texto_da_aba(abas, "Decidir")
     for aba in ["Resumo", "Inspeções legais (NRs)"]:
         assert "não tem a coluna 'inspeção legal (NRs)'" in texto_da_aba(abas, aba)
 
@@ -159,7 +159,7 @@ def test_criterio_2_sem_escala_tambem(versao):
     assert list(por_dia.loc[por_dia["numero_os"] == "L", "dia"]) == ["Ter"]
 
 
-# --- Critério 3: não coube até o vencimento -> topo de "Para decidir", com o motivo -----------------------------------------
+# --- Critério 3: não coube até o vencimento -> topo de "Decidir", com o motivo -----------------------------------------
 
 def primeiro_item(plano, os_, capacidade, **opcoes):
     _, decisoes, _ = rodar(plano, os_, capacidade, **opcoes)
@@ -295,10 +295,11 @@ def test_base_ficticia_tem_5_inspecoes_marcadas(rodar_rotina):
     assert "vencida: 1; vence em até 30 dias: 3; vence em 61 a 90 dias: 1; total de inspeções marcadas: 5" in saida
     assert "64 OS, 262.5 h" in saida and "46 de 46" in saida     # as duas da semana já estavam prometidas: nada muda
     # Conta à mão: PP-087 é mensal e foi feita em 12/11, então venceu em 12/12
-    decidir = texto_da_aba(abas, "Para decidir")
+    decidir, uma_a_uma = texto_da_aba(abas, "Decidir"), texto_da_aba(abas, "Uma a uma")
     # 31/12/2026: o John pediu as vencidas em assunto próprio. Antes, as duas eram "fora do prazo"
-    assert "Inspeção legal (NRs) vencida | 1" in decidir and "Inspeção legal (NRs) fora do prazo | 1" in decidir
-    assert "plano PP-087: venceu em 12/12/2026, há 2 dias" in decidir
+    assert "Inspeção legal (NRs) vencida (1)" in uma_a_uma and "Inspeção legal (NRs) fora do prazo (1)" in uma_a_uma
+    assert "Inspeção legal (NRs) da empilhadeira venceu em 12/12." in decidir
+    assert "Vencida há 2 dias (12/12)" in texto_da_aba(abas, "Inspeções legais (NRs)")
 
 
 def test_rotina_inteira_com_caldeira_marcada(rodar_rotina):
@@ -308,11 +309,9 @@ def test_rotina_inteira_com_caldeira_marcada(rodar_rotina):
     abas, saida = rodar_rotina(mudar_plano=marcar)
     assert "total de inspeções marcadas: 4" in saida and "não tem a coluna" not in saida and "46 de 46" in saida
     # Conta à mão: PP-055 é semanal e foi feita em 08/12, então vence em 15/12. A OS está prometida para 16/12.
-    decidir = texto_da_aba(abas, "Para decidir")
-    assert "plano PP-055: vence em 15/12/2026" in decidir
-    assert "a data prometida (16/12) já é depois do vencimento" in decidir
-    assert ["Total de inspeções marcadas", 4] in abas["Inspeções legais (NRs)"]
-    assert "Inspeção legal (NRs)" in texto_da_aba(abas, "Por técnico")
+    assert "Inspeção legal (NRs) da caldeira vence na terça 15/12, mas está marcada para quarta." in texto_da_aba(abas, "Decidir")
+    # As duas: a rotina (fora do prazo) e a limpeza de tubos, que vence em 31/12 e não tem OS
+    assert "2 precisam de decisão agora. As outras 2 estão em dia." in texto_da_aba(abas, "Inspeções legais (NRs)")
 
 
 @pytest.mark.parametrize("versao", VERSOES)
@@ -400,7 +399,8 @@ def test_erro_2_motivo_diz_quando_a_vaga_esta_com_uma_os_comum():
 
 def test_erro_3_texto_do_usuario_sempre_com_nrs(rodar_rotina):
     abas, saida = rodar_rotina()
-    textos = [saida, *(texto_da_aba(abas, aba) for aba in ["Resumo", "Inspeções legais (NRs)", "Para decidir", "Comparação"])]
+    textos = [saida, *(texto_da_aba(abas, aba) for aba in ["Resumo", "Inspeções legais (NRs)", "Preventivas", "Decidir", "Uma a uma",
+                                                         "Comparação"])]
     for texto in textos:
         nomes = re.findall(r"inspe(?:ção legal|ções legais)(.{0,6})", texto, flags=re.IGNORECASE)
         assert all(depois.startswith(" (NRs)") for depois in nomes), nomes
