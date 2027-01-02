@@ -223,6 +223,37 @@ def test_decidir_da_base_ficticia(base):
     assert linhas[0][3] == "Não usar até inspecionar e fazer na segunda"
 
 
+def test_uma_a_uma_diz_quais_passam_do_vencimento(base):
+    """A decisão diz quantas passam do vencimento e quantas já estavam vencidas; na Uma a uma, cada uma está marcada."""
+    pasta = base[2]
+    frase = next(str(linha[2]) for linha in livro(pasta, "programacao")["Decidir"].iter_rows(min_row=5, values_only=True)
+                 if "mudaram de data" in str(linha[2]))
+    linhas = [str(linha[3]) for linha in livro(pasta, "programacao")["Uma a uma"].iter_rows(min_row=5, values_only=True)]
+    assert "3 preventivas passam 1 dia do vencimento, e 1 já estava vencida" in frase
+    assert sum(texto.endswith(". Passa 1 dia do vencimento") for texto in linhas) == 3
+    assert sum(texto.endswith(". Já estava vencida") for texto in linhas) == 1
+
+
+def test_preventivas_dizem_onde_se_decide(base):
+    """São 9 depois do vencimento no Relatório e 3 na decisão das datas: sem explicar, parecia erro."""
+    texto = "\n".join(str(linha[1]) for linha in livro(base[2], "relatorio")["Preventivas"].iter_rows(values_only=True))
+    assert ("Destas 9, 3 mudaram de data e estão na decisão 6 da aba Decidir. A caldeira é inspeção legal (NRs): decisão 2 da aba "
+            "Decidir.") in texto
+
+
+def test_causas_e_custo_dizem_o_periodo(base):
+    ws = livro(base[2], "historico")["Causas e custo"]
+    assert ws["B2"].value.startswith("Em 2 anos, desgaste causou 40% das horas paradas.")
+    assert any(str(linha[1]).endswith("em 2 anos)") for linha in ws.iter_rows(values_only=True))
+
+
+def test_decisao_dos_defeitos_conta_pecas(base):
+    ws = livro(base[2], "programacao")["Decidir"]
+    linha = next(linha for linha in ws.iter_rows(min_row=5, values_only=True) if "deram defeito" in str(linha[2]))
+    assert linha[2:5] == ("15 peças deram defeito 3 vezes ou mais em 90 dias. A pior é a válvula dosadora da Envasadora 1: 10 defeitos.",
+                          "Atacar as 5 piores primeiro", "Atacar só a pior")
+
+
 def test_cada_item_tem_a_sua_linha_na_uma_a_uma(base):
     agenda, _, pasta = base
     ws = livro(pasta, "programacao")["Uma a uma"]

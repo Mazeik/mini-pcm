@@ -653,14 +653,11 @@ def aba_12_semanas(livro, serie, historico_desde):
 # Relatório semanal: as outras abas
 # ---------------------------------------------------------------------------
 
-ESPERAR = "Esperar mais uma semana"
+ESPERAR, NAO_DURA = "Esperar mais uma semana", d.JA_FEITO["troca"][1]
 
 
 def frase_do_defeito(linha):
-    """'5 consertos em 90 dias, 2 com a máquina parada (3,1 h). Ajustar não resolveu.'.
-
-    Com OS em aberto: '10 defeitos em 90 dias, ...: 9 consertos feitos e 1 OS em aberto.'.
-    """
+    """'10 defeitos em 90 dias, 3 com a máquina parada (5,4 h): 9 consertos feitos e 1 OS em aberto. Trocar não resolveu.'."""
     texto = d.frase_das_vezes(linha)
     if linha["parou"]:
         horas = f"{f.numero(linha['tempo_parado_h'])} h" if linha["tempo_parado_h"] > 0 else "tempo não registrado"
@@ -668,11 +665,22 @@ def frase_do_defeito(linha):
     else:
         texto += ", sem parar a máquina"
     em_aberto = linha["corretivas"] - linha["feitos"]
-    if em_aberto:
-        feitos = quantas(linha["feitos"], "conserto feito", "consertos feitos") if linha["feitos"] else "nenhum conserto feito"
-        texto += f": {feitos} e {em_aberto} OS em aberto"
+    feitos = quantas(linha["feitos"], "conserto feito", "consertos feitos") if linha["feitos"] else "nenhum conserto feito"
+    texto += f": {feitos}" + (f" e {em_aberto} OS em aberto" if em_aberto else "")
     nao_resolveu = d.o_que_nao_resolveu(linha)[0]
-    return f"{texto}." + (f" {nao_resolveu} não resolveu." if nao_resolveu else "")
+    motivo = f"{nao_resolveu} não resolveu." if nao_resolveu else d.por_que_procurar_a_causa(linha)
+    return f"{texto}. {motivo}".rstrip()
+
+
+def explicar_recomendados(recomendados):
+    """A diferença entre os dois recomendados que se parecem, e o próximo passo. '' se nenhum deles está na aba."""
+    explicacao = {NAO_DURA: "a peça já foi trocada e o defeito voltou.",
+                  d.PROCURAR_A_CAUSA: "tentaram consertos diferentes, ou ainda não dá para saber se resolveram."}
+    frases = [f"{nome}: {texto}" for nome, texto in explicacao.items() if nome in recomendados]
+    if not frases:
+        return ""
+    inicio = "Nos dois casos, peça" if len(frases) > 1 else "Peça"
+    return " ".join([*frases, f"{inicio} a quem fizer o próximo serviço para procurar a causa e escrevê-la na OS."])
 
 
 def aba_onde_agir(livro, agenda, sem_componente):
@@ -684,6 +692,8 @@ def aba_onde_agir(livro, agenda, sem_componente):
         comeco = f"comece por {'estes ' if n > 1 else 'este '}{f'{n} defeitos' if n > 1 else 'defeito'}"
         parou = " e chegou a parar a máquina" if all(linha["parou"] for linha in a_vista) else ""
         texto = (f"Para esta semana, {comeco}. A mesma peça deu defeito {cfg.MINIMO_REPETICOES} vezes ou mais em {dias} dias{parou}.")
+        if any("não resolv" in frase_do_defeito(defeito) for defeito in defeitos):
+            texto += ' "Não resolveu" quer dizer que o defeito voltou depois daquele conserto.'
     else:
         texto = f"Nenhuma peça deu defeito {cfg.MINIMO_REPETICOES} vezes ou mais em {dias} dias."
     ws = v.nova_aba(livro, "Onde agir primeiro", "onde agir primeiro: defeitos que se repetem", texto, [4, 27, 44, 33, 31, 31])
@@ -706,6 +716,9 @@ def aba_onde_agir(livro, agenda, sem_componente):
         v.recolher_linhas(ws, linha - (len(defeitos) - n), linha - 1)
     if n:
         v.rodape(ws, linha + 1, SO_AQUI)
+        if explicacao := explicar_recomendados({d.o_que_nao_resolveu(defeito)[1] for defeito in defeitos}):
+            linha += 1
+            v.frase(ws, linha + 1, explicacao, 7, size=10, italic=True, color=v.CINZA_REPETIDO)
     if sem_componente:
         v.rodape(ws, linha + (2 if n else -1), f"{'Outro' if sem_componente == 1 else 'Outros'} {sem_componente} "
                  f"{'defeito não diz' if sem_componente == 1 else 'defeitos não dizem'} qual foi a peça e não "
@@ -821,7 +834,8 @@ def aba_preventivas(livro, agenda, decididas, arquivo_para_abrir, aviso=""):
     linha = escrever_grupo(linha, "fora", f"Com OS, mas fora da programação ({n['fora']})", ["Por quê", "OS"],
                            lambda item: (motivo_de_fora(agenda, item), v.numero_ou_texto(item["os"])))
     linha = escrever_grupo(linha, "depois", f"Serão feitas depois do vencimento ({n['depois']})", ["Será feita em", "OS"], na_agenda,
-                           nota="Recomendado: antecipar se houver horas livres; se não, aceitar o atraso."
+                           nota="Recomendado: antecipar se houver horas livres (Programação, aba Horas da equipe); se não, aceitar "
+                                "o atraso." + onde_estao_as_outras(decididas, grupos["depois"])
                                 + excecao_das_legais(agenda, decididas, grupos["depois"]), altura=21)
     if n["no_prazo"]:
         inicio = linha + 1
@@ -840,17 +854,27 @@ def motivo_de_fora(agenda, item):
     return "Não coube na semana"
 
 
+def onde_estao_as_outras(decididas, linhas):
+    """' Destas 9, 3 mudaram de data e estão na decisão 6 da aba Decidir.': a decisão conta só as que mudaram de data."""
+    mudaram = {item["numero_os"] for item in d.que_decidem(decididas["itens"].get(d.DATA_AJUSTADA, []))}
+    n = sum(str(linha["numero"]) in mudaram for linha in linhas)
+    if not n:
+        return ""
+    quais = "Ela" if len(linhas) == 1 else f"Destas {len(linhas)}, {n}" if n < len(linhas) else f"Estas {n}"
+    return (f" {quais} {'mudou de data e está' if n == 1 else 'mudaram de data e estão'} na decisão "
+            f"{decididas['numero'][d.DATA_AJUSTADA]} da aba Decidir.")
+
+
 def excecao_das_legais(agenda, decididas, linhas):
-    """A inspeção legal (NRs) não pode simplesmente aceitar o atraso: ' Exceção: a caldeira é inspeção legal (NRs)...'."""
+    """A inspeção legal (NRs) não pode simplesmente aceitar o atraso: ' A caldeira é inspeção legal (NRs): decisão 2 ...'."""
     das_legais = {item["id_plano"] for item in decididas["itens"].get(inspecoes.FORA_DO_PRAZO, [])}
     maquinas = [f.com_artigo(f.nome_curto(item["tag"], agenda.maquinas)) for item in linhas if item["id_plano"] in das_legais]
     if not maquinas:
         return ""
-    if len(maquinas) > 3:
-        return f" Exceções: as {len(maquinas)} inspeções legais (NRs). {na_programacao(decididas['numero'][inspecoes.FORA_DO_PRAZO])}."
     varias = len(maquinas) > 1
-    return (f" {'Exceções' if varias else 'Exceção'}: {f.juntar(maquinas)} {'são inspeções legais' if varias else 'é inspeção legal'} "
-            f"(NRs). {na_programacao(decididas['numero'][inspecoes.FORA_DO_PRAZO])}.")
+    quais = f.juntar(maquinas) if len(maquinas) <= 3 else f"{len(maquinas)} delas"
+    return (f" {f.maiuscula(quais)} {'são inspeções legais' if varias else 'é inspeção legal'} (NRs): "
+            f"decisão {decididas['numero'][inspecoes.FORA_DO_PRAZO]} da aba Decidir.")
 
 
 def prazo_da_inspecao(linha, referencia):
@@ -1109,18 +1133,18 @@ def aba_equipamentos(livro, historico, nomes):
         v.rodape(ws, linha + posicao, texto)
 
 
-def frase_das_causas(causas, custos, total, nomes):
-    """'Desgaste causa 40% das horas paradas. As 3 envasadoras são os equipamentos que mais gastam material...'."""
+def frase_das_causas(causas, custos, total, nomes, em):
+    """'Em 2 anos, desgaste causou 40% das horas paradas. As 3 envasadoras são os equipamentos que mais gastam material...'."""
     frases = []
     if len(causas) and causas["tempo_parado_h"].sum() > 0:
         maior = causas.iloc[0]
         parte = f"{f.numero(maior['pct_total'] * 100, 0)}% das horas paradas"
         if maior["causa_falha"] in (SEM_CAUSA, hist.NAO_INFORMADA):
-            frases.append(f"{parte} não têm causa registrada.")
+            frases.append(f"{em}, {parte} não têm causa registrada.")
         elif maior["causa_falha"] == hist.VARIAS_CAUSAS:
-            frases.append(f"{parte} têm mais de uma causa.")
+            frases.append(f"{em}, {parte} têm mais de uma causa.")
         else:
-            frases.append(f"{f.maiuscula(maior['causa_falha'])} causa {parte}.")
+            frases.append(f"{em}, {maior['causa_falha']} causou {parte}.")
     gastam = [nomes[tag] for tag in custos.loc[custos["custo_material"] > 0, "tag"].head(3)]
     if len(gastam) == 3 and len({nome.split()[0] for nome in gastam}) == 1 and not f.so_codigo(gastam[0]):
         tipo = gastam[0].split()[0].lower()
@@ -1139,7 +1163,8 @@ def frase_das_causas(causas, custos, total, nomes):
 
 def aba_causas_e_custo(livro, historico, nomes):
     causas, custos, status = historico["causas"], historico["custos"], historico["custo_status"]
-    ws = v.nova_aba(livro, "Causas e custo", "por que param e quanto custam", frase_das_causas(causas, custos, status.iloc[-1], nomes)
+    periodo = f.duracao(*historico["periodo"])       # o mesmo da aba Equipamentos
+    ws = v.nova_aba(livro, "Causas e custo", "por que param e quanto custam", frase_das_causas(causas, custos, status.iloc[-1], nomes, f"Em {periodo}")
                     or "Nenhuma parada e nenhum custo no período.", [32, 18, 20, 42])
 
     def sem_custo(linha):
@@ -1165,7 +1190,7 @@ def aba_causas_e_custo(livro, historico, nomes):
         linha += 1
 
     linha += 1
-    v.secao(ws, linha, f"Onde o material custa mais (total de R$ {f.numero(custos['custo_material'].sum(), 2)})")
+    v.secao(ws, linha, f"Onde o material custa mais (total de R$ {f.numero(custos['custo_material'].sum(), 2)} em {periodo})")
     v.cabecalho(ws, linha + 1, ["Equipamento", "Custo (R$)", "Parte do total", "Ordens sem custo lançado"])
     primeira, primeiros = linha + 2, cfg.PRIMEIROS_DA_LISTA
     linha = primeira

@@ -114,7 +114,7 @@ def test_empate_de_acoes_nao_vira_afirmacao(pequena):
     abas = pequena([dict(numero_os=900 + i, tag="CA-301", feita_em=f"2026-11-{1 + 10 * i:02} 08:00",
                          descricao=f"caldeira CA-301 válvula de alívio vazando, {acao} válvula de alívio") for i, acao in enumerate(acoes)])
     onde = texto_da_aba(abas, "Onde agir primeiro")
-    assert "3 consertos em 90 dias, sem parar a máquina. | Procurar a causa do defeito" in onde and "não resolveu" not in onde
+    assert ("3 consertos feitos. Ajustar e lubrificar não resolveram. Trocar: ainda não dá para saber. | Procurar a causa do defeito") in onde
 
 
 @pytest.mark.parametrize("acoes, esperado", [

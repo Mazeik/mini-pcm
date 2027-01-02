@@ -7,6 +7,7 @@ import pytest
 
 from src import classificador as cl
 from src import decisoes as d
+from src import relatorio
 from tests.test_dados_ruins import rodar, texto_da_aba  # noqa: F401
 from tests.test_textos_da_verificacao import decisoes_de, pequena  # noqa: F401
 
@@ -89,7 +90,7 @@ def test_frase_separa_feitos_de_em_aberto(pequena):  # noqa: F811
     assert ("3 defeitos em 90 dias, sem parar a máquina: 2 consertos feitos e 1 OS em aberto. Trocar não resolveu. "
             "| Descobrir por que a peça não dura") in onde
     assert "3 consertos" not in onde and "foi consertada" not in onde
-    assert "válvula de alívio da caldeira" in str(decisoes_de(abas)).lower() and "3 defeitos em 90 dias" in str(decisoes_de(abas))
+    assert "1 peça deu defeito 3 vezes ou mais em 90 dias: a válvula de alívio da caldeira, com 3 defeitos." in str(decisoes_de(abas))
 
 
 def test_frase_sem_nenhum_conserto_feito(pequena):  # noqa: F811
@@ -110,8 +111,51 @@ def test_troca_que_ainda_nao_falhou_nao_e_criticada(pequena):  # noqa: F811
     textos = ["caldeira CA-301 válvula de alívio vazando", "caldeira CA-301 válvula de alívio com ruído"]
     abas = pequena([dict(da_caldeira(900 + i, f"2026-11-0{1 + i} 08:00"), descricao=texto) for i, texto in enumerate(textos)]
                    + [da_caldeira(902, "2026-11-20 08:00")])
-    assert "3 consertos em 90 dias, sem parar a máquina. | Procurar a causa do defeito" in texto_da_aba(abas, "Onde agir primeiro")
+    assert ("3 defeitos em 90 dias, sem parar a máquina: 3 consertos feitos. O defeito voltou depois de um dos consertos. "
+            "Trocar: ainda não dá para saber. | Procurar a causa do defeito") in texto_da_aba(abas, "Onde agir primeiro")
 
 
-def test_decisao_com_todos_feitos_continua_falando_em_consertos():
-    assert d.frase_das_vezes({"corretivas": 3, "feitos": 3}) == "3 consertos em 90 dias"
+# --- O que o leigo não entendia (3ª revisão, 01/01/2027) ------------------------------------------------------------------
+
+@pytest.mark.parametrize("linhas, motivo", [
+    # Empate, e o defeito voltou depois das duas ações (a Bomba 4 da base de exemplo)
+    ([("2026-10-10", "2026-10-17", "Concluída", "troca"), ("2026-10-18", "2026-10-25", "Concluída", "ajuste"), ("2026-12-11", None, "Aberta", "")],
+     "Trocar e ajustar não resolveram."),
+    # A última ação ainda não foi posta à prova (o sensor da Rotuladora)
+    ([("2026-11-01", "2026-11-03", "Concluída", "ajuste"), ("2026-11-07", "2026-11-28 01:45", "Concluída", "troca"),
+      ("2026-11-28 02:48", "2026-11-28 03:16", "Concluída", "lubrificação")], "Ajustar e trocar não resolveram. Lubrificar: ainda não dá para saber."),
+    ([("2026-10-01", None, "Aberta", ""), ("2026-10-02", "2026-11-01", "Concluída", "troca"), ("2026-10-03", "2026-11-02", "Concluída", "ajuste")],
+     "Ainda não dá para saber se resolveram: a OS em aberto é de antes de os consertos terminarem."),
+    ([("2026-10-01", None, "Aberta", ""), ("2026-10-02", None, "Aberta", ""), ("2026-10-03", "2026-11-02", "Concluída", "troca")],
+     "Ainda não dá para saber se resolveu: as 2 OS em aberto são de antes de o conserto terminar."),
+    ([("2026-10-01", "2026-11-01", "Concluída", "troca")] * 3, "Ainda não dá para saber se resolveram: o defeito não voltou depois."),
+    ([("2026-10-01", None, "Concluída", "troca"), ("2026-11-01", None, "Aberta", ""), ("2026-12-01", None, "Aberta", "")],
+     "Ainda não dá para saber se resolveu: falta a data do fim."),
+    # A ação não tem nome próprio na planilha, mas o defeito voltou
+    ([("2026-10-01", "2026-10-02", "Concluída", "reset"), ("2026-11-01", None, "Aberta", ""), ("2026-12-01", None, "Aberta", "")],
+     "O defeito voltou depois do conserto."),
+    ([(f"2026-11-0{i}", None, "Aberta", "troca") for i in (1, 2, 3)], ""),
+])
+def test_motivo_de_procurar_a_causa(linhas, motivo):
+    linha = defeito(linhas)
+    assert d.o_que_nao_resolveu(linha) == (None, d.PROCURAR_A_CAUSA) and d.por_que_procurar_a_causa(linha) == motivo
+
+
+def test_conta_defeitos_mesmo_com_todos_consertados():
+    """'3 consertos, 1 com a máquina parada' parecia dizer que o conserto foi feito com a máquina parada."""
+    linha = {"corretivas": 3, "feitos": 3, "falhas": 1, "parou": True, "tempo_parado_h": 6.1, "acao": "troca", "voltou": True}
+    assert relatorio.frase_do_defeito(linha) == "3 defeitos em 90 dias, 1 com a máquina parada (6,1 h): 3 consertos feitos. Trocar não resolveu."
+
+
+def test_nao_resolveu_e_recomendados_sao_explicados(pequena):  # noqa: F811
+    trocas = [da_caldeira(900 + i, f"2026-11-{1 + 10 * i:02} 08:00") for i in range(3)]
+    onde = texto_da_aba(pequena(trocas), "Onde agir primeiro")
+    assert '"Não resolveu" quer dizer que o defeito voltou depois daquele conserto.' in onde
+    assert "Descobrir por que a peça não dura: a peça já foi trocada e o defeito voltou. Peça a quem fizer o próximo serviço" in onde
+    assert "Procurar a causa do defeito:" not in onde          # só explica o que está na aba
+
+
+def test_os_dois_recomendados_parecidos():
+    texto = relatorio.explicar_recomendados({d.PROCURAR_A_CAUSA, relatorio.NAO_DURA})
+    assert "Nos dois casos, peça a quem fizer o próximo serviço para procurar a causa e escrevê-la na OS." in texto
+    assert relatorio.explicar_recomendados({"Revisar a parte elétrica"}) == ""

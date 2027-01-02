@@ -151,14 +151,39 @@ PROCURAR_A_CAUSA = "Procurar a causa do defeito"      # as outras ações, que n
 
 
 def frase_das_vezes(defeito):
-    """'3 consertos em 90 dias', se todos foram feitos; com OS em aberto, '3 defeitos em 90 dias'."""
-    nome = "consertos" if defeito["feitos"] == defeito["corretivas"] else "defeitos"
-    return f"{defeito['corretivas']} {nome} em {cfg.JANELA_REPETICAO_DIAS} dias"
+    """'3 defeitos em 90 dias'. Conta sempre defeitos: '3 consertos, 1 com a máquina parada' parecia dizer como foi o conserto."""
+    return f"{defeito['corretivas']} defeitos em {cfg.JANELA_REPETICAO_DIAS} dias"
 
 
 def o_que_nao_resolveu(defeito):
     """(o que se fez e não resolveu, o que se recomenda). Sem prova de que o defeito voltou depois: (None, procurar a causa)."""
     return JA_FEITO.get(defeito["acao"] if defeito["voltou"] else None, (None, PROCURAR_A_CAUSA))
+
+
+def por_que_procurar_a_causa(defeito):
+    """O motivo de 'Procurar a causa do defeito': o que já falhou, e o que ainda não dá para saber.
+
+    'Trocar e ajustar não resolveram.' Só entra aqui a ação depois da qual o defeito voltou.
+    """
+    if not defeito["feitos"]:
+        return ""
+    varios = defeito["feitos"] > 1
+    falharam, sem_prova = ([JA_FEITO[acao][0] for acao in defeito[coluna] if acao in JA_FEITO] for coluna in ["falharam", "sem_prova"])
+    nao_se_sabe = f" {f.maiuscula(f.juntar(nome.lower() for nome in sem_prova))}: ainda não dá para saber." if sem_prova else ""
+    if falharam:
+        frase = f"{f.maiuscula(f.juntar(nome.lower() for nome in falharam))} não {'resolveu' if len(falharam) == 1 else 'resolveram'}."
+        return frase + nao_se_sabe
+    if len(defeito["falharam"]):       # a ação não tem nome próprio, ou a OS não diz o que foi feito
+        return f"O defeito voltou depois {'de um dos consertos' if varios else 'do conserto'}.{nao_se_sabe}"
+    em_aberto = defeito["corretivas"] - defeito["feitos"]
+    if defeito["sem_data_fim"]:
+        motivo = "falta a data do fim"
+    elif em_aberto:
+        motivo = (f"{'a OS em aberto é' if em_aberto == 1 else f'as {em_aberto} OS em aberto são'} de antes de "
+                  f"{'os consertos terminarem' if varios else 'o conserto terminar'}")
+    else:
+        motivo = "o defeito não voltou depois"
+    return f"Ainda não dá para saber se {'resolveram' if varios else 'resolveu'}: {motivo}."
 
 
 def pela_situacao(detalhe, padrao):
@@ -558,6 +583,8 @@ def textos_do_item(semana, linha):
     if assunto == ABRIR_PREVENTIVA and sem_historico(semana) and "Sem data" in texto:
         recomendado = "Conferir antes se já foi feita"
     texto = f.maiuscula(com_nomes(semana, texto))
+    if assunto == DATA_AJUSTADA and not linha.get("segue"):      # quais são as que a decisão conta
+        texto += passa_do_vencimento(semana, str(linha["numero_os"]))
     if linha.get("parada"):
         texto += f". {MAQUINA_PARADA}"
     if linha.get("legal") and "(NRs)" not in texto:       # aqui ela não é a preventiva comum que pode esperar
@@ -791,6 +818,14 @@ def dias_depois_do_vencimento(semana, numeros):
     return {n: dias for n, dias in atrasam.items() if n not in vencidas}, vencidas
 
 
+def passa_do_vencimento(semana, numero):
+    """'. Passa 1 dia do vencimento', '. Já estava vencida' ou ''."""
+    atrasam, vencidas = dias_depois_do_vencimento(semana, [numero])
+    if vencidas:
+        return ". Já estava vencida"
+    return f". Passa {f.quantas(atrasam[numero], 'dia', 'dias')} do vencimento" if atrasam else ""
+
+
 def numero_da_os(valor):
     """15410.0 -> '15410': a coluna com vazios vira número com casas decimais."""
     return str(int(valor)) if isinstance(valor, float) and valor.is_integer() else str(valor)
@@ -827,11 +862,11 @@ def textos_dos_outros(semana, linha):
     if assunto == FALHA_REPETIDA:
         pior = semana.repetidos.iloc[0]
         qual = f"{f.com_artigo(pior['componente'])} {f.com_artigo(f.no_meio_da_frase(semana.maquina(pior['tag'])), 'd')}"
-        vezes = frase_das_vezes(pior)
+        vezes = f"{cfg.MINIMO_REPETICOES} vezes ou mais em {cfg.JANELA_REPETICAO_DIAS} dias"
         if n == 1:
-            return f"1 defeito se repete na mesma peça: {qual}, {vezes}.", "Atacar este defeito", "Esperar mais uma semana"
-        primeiros = f"Atacar os {cfg.PRIMEIROS_DA_LISTA} piores primeiro" if n > cfg.PRIMEIROS_DA_LISTA else f"Atacar os {n}"
-        return f"{n} defeitos se repetem na mesma peça. O pior é {qual}: {vezes}.", primeiros, "Atacar só o pior"
+            return f"1 peça deu defeito {vezes}: {qual}, com {pior['corretivas']} defeitos.", "Atacar este defeito", "Esperar mais uma semana"
+        primeiros = f"Atacar as {cfg.PRIMEIROS_DA_LISTA} piores primeiro" if n > cfg.PRIMEIROS_DA_LISTA else f"Atacar as {n}"
+        return f"{n} peças deram defeito {vezes}. A pior é {qual}: {pior['corretivas']} defeitos.", primeiros, "Atacar só a pior"
     if assunto == CORRIGIR_DADOS:
         if n == 1:
             return "1 informação errada no sistema atrapalha os números da semana.", "Pedir a correção", "Deixar para depois"
