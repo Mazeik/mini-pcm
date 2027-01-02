@@ -89,14 +89,17 @@ def test_inspecao_sem_os_que_vence_na_semana(pequena, tmp_path):
     assert ws["C5"].fill.fgColor.rgb == v.FUNDO_GRAVE.fgColor.rgb
 
 
-def test_inspecao_nova_e_fora_do_prazo_pede_para_abrir_a_os(rodar):  # noqa: F811
-    """A linha 'sem OS' some da aba Decidir: a decisão que fica precisa mandar abrir."""
+def test_inspecao_vencida_sem_os_pede_para_conferir(rodar):  # noqa: F811
+    """A linha 'sem OS' some da aba Decidir: a decisão que fica precisa dizer que falta a OS. Até 02/01/2027 ela mandava
+    abrir; agora a atrasada sem OS é conferida antes, e a máquina continua sem uso até lá."""
     def marcar(plano):
         plano.loc[plano[LEGAL] == "S", "periodicidade_dias"] = 5
         return plano
     abas = rodar(mudar_plano=marcar)[0]
-    assert decisoes_de(abas)[0][2] == "Não usar até inspecionar e abrir as OS que faltam"
-    assert "Não usar até inspecionar, abrir a OS e fazer na segunda" in texto_da_aba(abas, "Uma a uma")
+    decisao = decisoes_de(abas)[0]
+    assert "não têm OS aberta" in decisao[1] and "podem já ter sido feitas" in decisao[1]
+    assert decisao[2] == "Não usar até inspecionar ou confirmar que já foi feita"
+    assert "Mas pode já ter sido feita | Não usar até conferir se já foi feita" in texto_da_aba(abas, "Uma a uma")
 
 
 def test_inspecao_legal_nao_some_entre_as_comuns(rodar):  # noqa: F811

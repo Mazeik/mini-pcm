@@ -142,7 +142,7 @@ def test_observacao_na_preventiva_com_os_ainda_no_prazo():
                      {"id_plano": "PP-002", "data_fim": "2025-01-24"}])
     lista = prev.lista_da_semana(plano, os_, REFERENCIA, planos_no_prazo={"PP-001"}).set_index("id_plano")
     assert "ainda no prazo" in lista.loc["PP-001", "observacao"]
-    assert lista.loc["PP-002", "observacao"] == ""
+    assert lista.loc["PP-002", "observacao"] == prev.ATRASADA          # regra de 02/01/2027; antes era ""
 
 
 def test_observacao_na_preventiva_com_os_prometida_para_depois():

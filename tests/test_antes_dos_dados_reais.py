@@ -23,8 +23,8 @@ def csv_de_os_a_abrir(tmp_path):
 
 
 def linhas_da_secao(abas, aba, titulo):
-    """As linhas de uma seção: do título dela até a próxima linha vazia."""
-    linhas = abas[aba]
+    """As linhas de uma seção: do título dela até a próxima linha vazia (ou o fim da aba)."""
+    linhas = [*abas[aba], []]
     inicio = next(i for i, linha in enumerate(linhas) if linha and str(linha[0]).startswith(titulo))
     return linhas[inicio:linhas.index([], inicio)]
 
@@ -302,7 +302,7 @@ def test_as_outras_contagens_da_tela_no_singular(pequena, tela):  # noqa: F811
     defeitos = [da_caldeira(900 + i, f"2026-11-{1 + 10 * i:02} 08:00") for i in range(3)]
     sem_data = prometida(910, "PP-1", "CA-301") | dict(status="Concluída", data_fim=None, feita_em="2026-12-09 08:00")
     futura = dict(numero_os=911, status="Programada", data_programada=pd.Timestamp("2027-01-20 07:00"), descricao="pintura", executantes=np.nan)
-    pequena([*defeitos, sem_data, futura, dict(numero_os=912, descricao="ajuste", executantes=np.nan)], periodicidade=40)
+    pequena([*defeitos, sem_data, futura, dict(numero_os=912, descricao="ajuste", executantes=np.nan)], periodicidade=44)
     texto = "\n".join(tela)
     assert "1 falha repetida e 1 problema de dados" in texto
     assert "AVISO: 1 OS sem o número de executantes: contada como de 1 técnico." in texto

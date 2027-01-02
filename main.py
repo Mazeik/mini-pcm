@@ -111,7 +111,10 @@ def main(argumentos=None):
     periodo_12 = indicadores.indicadores_do_periodo(tratada, equipamentos, capacidade, fim_semana, semanas=SEMANAS_COMPARADAS)
 
     if not tem_corretivas:
-        serie, periodo_12 = indicadores.sem_os_indicadores_das_corretivas(serie, periodo_12)
+        serie, periodo_12 = indicadores.sem_os_indicadores(indicadores.DEPENDEM_DAS_CORRETIVAS, serie, periodo_12)
+    tem_preventivas = indicadores.tem_preventivas_feitas(tratada)
+    if not tem_preventivas:
+        serie, periodo_12 = indicadores.sem_os_indicadores(indicadores.DEPENDEM_DAS_PREVENTIVAS, serie, periodo_12)
 
     # Falhas que os indicadores não contam por inteiro (sem duração ou com TAG fora do cadastro)
     falhas_ressalva = {
@@ -132,6 +135,9 @@ def main(argumentos=None):
     if not tem_corretivas:
         avisos_dados.insert(0, ressalvas.SEM_CORRETIVAS)
         observacoes = ressalvas.observacoes_sem_corretivas(observacoes)
+    if not tem_preventivas:
+        avisos_dados.insert(0, ressalvas.SEM_PREVENTIVAS)
+        observacoes = ressalvas.observacoes_sem_preventivas(observacoes, tratada)
     exportacao_curta = preventivas.conferir_cobertura(plano, tratada, exportacao)
     if exportacao_curta:
         avisos_dados.append(exportacao_curta["texto"])
@@ -212,7 +218,7 @@ def main(argumentos=None):
     prev_abrir = programacao.datas_das_preventivas(prev_abrir, por_dia, avisos)
     # As que a planilha manda conferir ficam nela e na programação, mas não no arquivo de OS a abrir
     a_conferir = preventivas.a_conferir(prev_lista)
-    prev_arquivo = prev_abrir[~prev_abrir["id_plano"].isin(a_conferir)]
+    prev_arquivo = prev_abrir[prev_abrir["id_plano"].isin(preventivas.prontas_para_abrir(prev_lista))]
     paradas = programacao.paradas_para_conferir(tratada, equipamentos, inicio_programada)
     conferir = programacao.dados_para_conferir(tratada, equipamentos, inicio_programada, exportacao, pesa_desde)
     legais_fora = inspecoes.itens_para_decidir(plano, tratada, candidatas, por_dia, nao_programadas, capacidade_tec,
@@ -239,6 +245,10 @@ def main(argumentos=None):
         outros = pd.concat([outros, pd.DataFrame([aviso])], ignore_index=True)
     # Problemas da exportação inteira, e não de uma OS
     da_exportacao = []
+    if not tem_preventivas:
+        da_exportacao.append({"assunto": decisoes_da_semana.SEM_PREVENTIVAS, "quantidade": 1,
+                              "onde_ver": "a exportação não tem nenhuma preventiva concluída: sem a data da última execução, não "
+                                          "dá para saber o que venceu. Nenhuma vai para o arquivo de OS a abrir sem essa data"})
     if not tem_corretivas:
         da_exportacao.append({"assunto": decisoes_da_semana.SEM_CORRETIVAS, "quantidade": 1,
                               "onde_ver": "a exportação não tem nenhuma OS corretiva: paradas, defeitos repetidos e causas "

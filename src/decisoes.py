@@ -16,6 +16,7 @@ from src import configuracao as cfg
 from src import frases as f
 from src import inspecoes, pecas, preventivas, ressalvas
 from src import programacao as prog
+from src.preventivas import sinais_de_execucao, ultima_execucao_por_plano
 
 UM_DIA = pd.Timedelta(days=1)
 DIAS_DA_SEMANA = 7
@@ -27,7 +28,8 @@ CORRIGIR_DADOS = "Corrigir dados no sistema de origem"
 SEM_HISTORICO = "Conferir preventivas sem histórico"
 SEM_PROVA = "Programação sem prova de ser a melhor"
 SEM_CORRETIVAS = "Exportar as OS corretivas"
-DA_EXPORTACAO = [SEM_CORRETIVAS, "Informar a escala dos técnicos", "Completar a escala dos técnicos",
+SEM_PREVENTIVAS = "Exportar as OS preventivas"
+DA_EXPORTACAO = [SEM_PREVENTIVAS, SEM_CORRETIVAS, "Informar a escala dos técnicos", "Completar a escala dos técnicos",
                  "Marcar inspeções legais (NRs) nos planos", "Exportar as datas com hora",
                  "Exportar todas as OS em aberto", SEM_HISTORICO, "Informar executantes da OS", SEM_PROVA]
 
@@ -241,6 +243,7 @@ class Semana:
                  mais_quebra, inicio, exportacao):
         self.decisoes, self.outros, self.por_dia, self.tratada = decisoes.copy(), outros, por_dia, tratada
         self.preventivas, self.legais = preventivas, legais
+        self.sinais = sinais_de_execucao(plano, tratada, ultima_execucao_por_plano(tratada))    # {plano: por que parece já feito}
         self.inicio, self.hoje = inicio, pd.Timestamp(exportacao).normalize()
         self.dias = list(pd.date_range(inicio, periods=DIAS_DA_SEMANA))
         self.maquinas = f.nomes_dos_equipamentos(equipamentos)
@@ -559,6 +562,20 @@ DAS_INSPECOES = {inspecoes.JA_VENCIDA: textos_da_vencida, inspecoes.FORA_DO_PRAZ
                  inspecoes.SEM_VENCIMENTO: textos_sem_vencimento, inspecoes.ABRIR_OS: textos_sem_os}
 
 
+JA_FOI_FEITA = "se já foi feita"       # fim do recomendado das inspeções que parecem feitas
+
+
+def conferir_a_inspecao(semana, linha, textos):
+    """Os textos da inspeção ou, se há sinal de que ela já foi feita, os mesmos sem mandar abrir a OS."""
+    ja_diz = linha["assunto"] == inspecoes.SEM_VENCIMENTO or "concluída sem data de fim" in linha["detalhe"]
+    motivo = semana.sinais.get(linha["id_plano"]) or por_que_conferir(semana, linha["id_plano"])
+    if ja_diz or not motivo or not (sem_os(linha) or linha["assunto"] == inspecoes.ABRIR_OS):
+        return textos
+    motivo = motivo.removeprefix(f"{preventivas.CONFERIR}: ")
+    conferir = "Não usar até conferir" if linha["assunto"] == inspecoes.JA_VENCIDA else "Conferir antes"
+    return (f"{textos[0].rstrip('.')}. Mas {motivo}.", f"{textos[1].rstrip('.')}. Mas {motivo}", f"{conferir} {JA_FOI_FEITA}", textos[3])
+
+
 def decisao_das_inspecoes(semana, assunto, linhas, itens):
     """Uma decisão para várias inspeções do mesmo assunto; a escolha de cada uma fica na aba Uma a uma."""
     n = len(linhas)
@@ -567,15 +584,21 @@ def decisao_das_inspecoes(semana, assunto, linhas, itens):
     com_data = [maquina if pd.isna(vence) else f"{maquina} ({f.data_curta(vence, semana.inicio)})"
                 for maquina, vence in zip(maquinas, vencimentos)]
     quais = f.juntar(com_data if n <= 4 else [*com_data[:3], f"mais {n - 3}"])
+    conferir = sum(item["recomendado"].endswith(JA_FOI_FEITA) for item in itens)
     novas = sum(map(sem_os, linhas))
     sem_abrir = f" {f.quantas(novas, 'ainda não tem', 'ainda não têm')} OS aberta." if novas else ""
+    sem_abrir += f" {f.quantas(conferir, 'pode já ter sido feita', 'podem já ter sido feitas')}." if conferir else ""
+    novas -= min(conferir, novas)       # essas não são para abrir ainda
     abrir = f"abrir {'a OS' if novas == 1 else 'as OS'} que {'falta' if novas == 1 else 'faltam'}" if novas else ""
     if assunto == inspecoes.JA_VENCIDA:
         com_conserto = sum(bool(consertos_em_aberto(semana, tag)) for tag in {linha["tag"] for linha in linhas})
         atencao = f" Atenção: {f.quantas(com_conserto, 'máquina tem', 'máquinas têm')} conserto em aberto." if com_conserto else ""
         return (f"{n} inspeções legais (NRs) já venceram: {quais}.{sem_abrir}{atencao}",
-                "Não usar até inspecionar" + (f" e {abrir}" if novas else ""),
+                "Não usar até inspecionar" + (" ou confirmar que já foi feita" if conferir else "") + (f" e {abrir}" if novas else ""),
                 "Não usar e combinar outras datas")
+    if conferir == n:
+        return (f"{n} inspeções legais (NRs) {'vão passar do prazo' if assunto == inspecoes.FORA_DO_PRAZO else 'vencem logo'}: "
+                f"{quais}.{sem_abrir}", f"Conferir se as {n} já foram feitas", "Combinar outras datas, antes do vencimento")
     if assunto == inspecoes.FORA_DO_PRAZO:
         com_vaga = sum("ntecipar para" in item["recomendado"] for item in itens)
         todas = com_vaga == n
@@ -584,7 +607,7 @@ def decisao_das_inspecoes(semana, assunto, linhas, itens):
         recomendado = (f"Antecipar as {n}" if todas else "Antecipar as que têm vaga" if com_vaga
                        else REFORCO if so_reforco else "Arrumar vaga antes do vencimento")
         return (f"{n} inspeções legais (NRs) vão passar do prazo: {quais}. {vagas}{sem_abrir}",
-                recomendado + (f" e {abrir}" if novas else ""),
+                recomendado + (f" e {abrir}" if novas else "") + (f" / Conferir se já foi feita ({conferir})" if conferir else ""),
                 "Manter as datas")
     if assunto == inspecoes.SEM_VENCIMENTO:
         return (f"Não se sabe quando vencem {n} inspeções legais (NRs): {quais}. Falta a data da última.{sem_abrir}",
@@ -612,7 +635,7 @@ def textos_do_item(semana, linha):
     if assunto == inspecoes.ABRIR_OS and linha.get("segue"):      # o vencimento e o dia já estão na decisão dela
         return None, "Inspeção legal (NRs). Ainda não tem OS aberta", "", ""
     if assunto in DAS_INSPECOES:
-        return DAS_INSPECOES[assunto](semana, linha)
+        return conferir_a_inspecao(semana, linha, DAS_INSPECOES[assunto](semana, linha))
     recomendado, ou_entao = ASSUNTOS[assunto].item
     if assunto in SEGUEM_A_SITUACAO and assunto != PROXIMA_SEMANA:
         tem_prazo = bool(linha.get("legal")) and nao_pode_esperar(semana, semana.vencimento_legal(linha["id_plano"]))
@@ -712,6 +735,14 @@ def manda_conferir(semana, id_plano):
     return linha is not None and linha["observacao"].startswith(preventivas.CONFERIR)
 
 
+def por_que_conferir(semana, id_plano):
+    """'a OS 900, deste plano, foi concluída como Corretiva', 'pode já ter sido feita' ou '' (nada a conferir)."""
+    if not manda_conferir(semana, id_plano):
+        return ""
+    observacao = preventiva_do_plano(semana, id_plano)["observacao"]
+    return "pode já ter sido feita" if observacao == preventivas.ATRASADA else observacao.removeprefix(f"{preventivas.CONFERIR}: ")
+
+
 def situacao_da_preventiva(semana, linha):
     legal = "Inspeção legal (NRs). " if "inspeção legal (NRs)" in linha["detalhe"] else ""
     preventiva = preventiva_do_plano(semana, linha["id_plano"])
@@ -719,7 +750,8 @@ def situacao_da_preventiva(semana, linha):
         return f"{legal}Sem data da última execução e ainda não tem OS"
     vence = preventiva["vencimento"]
     verbo = "Venceu" if vence < semana.inicio else "Vence"
-    return f"{legal}{verbo} em {f.data_curta(vence, semana.inicio)} e ainda não tem OS"
+    motivo = por_que_conferir(semana, linha["id_plano"])
+    return f"{legal}{verbo} em {f.data_curta(vence, semana.inicio)} e ainda não tem OS{f', mas {motivo}' if motivo else ''}"
 
 
 def situacao_de_fora(semana, linha):

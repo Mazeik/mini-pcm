@@ -79,11 +79,12 @@ Os dois "achados do passo 1", no fim desta página, também continuam sem aviso.
 - Peça trocada há pouco, sem o defeito ter voltado: agora recomenda esperar mais uma semana.
 - Disponibilidade "melhor que o normal" com parada sem duração: agora é "Número a conferir", também no MTBF e no MTTR.
 - Inspeção legal (NRs) a vencer sem técnico recomendava outra data: agora recomenda reforço.
+- **Erro grave:** exportação sem as preventivas mandava abrir 85 OS, sem avisar. Corrigida a causa (falta de dado na exportação não vira OS a abrir) e a família; as provas estão em "Falta de dado que virava OS a abrir", abaixo.
 - "1 decisões" na tela, e as outras frases do mesmo tipo no terminal e nas planilhas.
 
 **Aviso falso (erro comum), corrigido no passo 2:** quando só a data de fim vinha sem hora, o Resumo avisava que o MTTR podia estar errado, mas ele estava certo (4,9 h).
 
-**Aviso que não para a rotina (custo conhecido):** a OS cancelada só com data de fim não conta no limite de 5%. Com 36 preventivas feitas gravadas assim, a rotina avisa, mas não para, e manda abrir 23 preventivas em vez de 2.
+**Aviso que não para a rotina (custo conhecido):** a OS cancelada só com data de fim não conta no limite de 5%. Com 36 preventivas feitas gravadas assim, a rotina avisa, mas não para. Até 02/01/2027 ela mandava abrir 23 preventivas em vez de 2; agora elas ficam fora do CSV, para conferir.
 
 **Limitação aceita pelo John em 30/12/2026:** ano de abertura anterior a 1678 derruba a rotina com uma mensagem em inglês, sem dizer a OS. Nada é gravado. Não será corrigido, porque a base a ser usada não terá datas tão antigas.
 
@@ -114,7 +115,7 @@ Decisão do John: registrar agora e corrigir depois de medir uma exportação re
 
 ### Achados do passo 1 que ficaram fora do escopo
 
-Reproduzidos em 30/12/2026, com os dados de exemplo e `python main.py --foto 2026-12-14`. Os dois ainda passam **sem aviso**.
+Reproduzidos em 30/12/2026, com os dados de exemplo e `python main.py --foto 2026-12-14`. O primeiro ainda passa **sem aviso**; o segundo foi corrigido em 02/01/2027 (2 para abrir, e as outras para conferir).
 
 | Caso | Resultado certo | Resultado obtido |
 |---|---|---|
@@ -123,10 +124,34 @@ Reproduzidos em 30/12/2026, com os dados de exemplo e `python main.py --foto 202
 
 ### Achados de 02/01/2027, fora do escopo das correções
 
-Reproduzidos com os dados de exemplo alterados e `python main.py --foto 2026-12-14`. Nenhum foi corrigido.
+Reproduzidos com os dados de exemplo alterados e `python main.py --foto 2026-12-14`. Nenhum dos dois foi corrigido.
 
 | Caso | Resultado certo | Resultado obtido |
 |---|---|---|
-| Exportação sem nenhuma preventiva | Aviso de que faltam as preventivas, e nenhuma para abrir sem conferir | 85 preventivas no CSV e 0% de preventiva na semana, sem aviso de que elas faltam |
 | Corretivas só de meses atrás, nenhuma recente | Aviso de que pode faltar parte da exportação | 0 paradas e 100% de disponibilidade nas últimas semanas, sem esse aviso |
 | Correção de digitação que inventa: "aguardando" vira "agarrando" e "desligado" vira "desalinhado" | Sem problema reconhecido | Problema errado na classificação |
+
+### Falta de dado que virava OS a abrir (corrigido em 02/01/2027, falta a verificação independente)
+
+Prova: os dados de exemplo sem as preventivas indicadas, ou com elas alteradas, e `python main.py --foto 2026-12-14`. A base completa manda abrir 2. "Antes" é o commit `f96bc6a`. Depois da correção, as outras ficam na planilha, em "Conferir antes de abrir", e a tela diz quantas são.
+
+| O que falta ou está errado na exportação | No CSV antes | No CSV depois |
+|---|---:|---:|
+| Nenhuma preventiva | 85 | 0 |
+| Todas as preventivas canceladas | 85 | 0 |
+| Só as preventivas em aberto | 61 | 0 |
+| Nenhuma com código de plano (com `--mesmo-assim`) | 85 | 0 |
+| Sem as da área Mistura | 28 | 2 |
+| Sem as de lubrificação | 22 | 1 |
+| Sem as de 30 dias | 25 | 2 |
+| Sem as abertas nos últimos 3 meses | 82 | 1 (a mais) |
+| Sem as da área Mistura abertas nos últimos 3 meses | 24 | 2 |
+| Sem as abertas nas últimas 2 semanas | 44 | 14 (13 a mais) |
+| As feitas na última semana gravadas como canceladas, só com data de fim | 21 | 1 |
+| 5 feitas gravadas como canceladas | 4 | 2 |
+| 5 feitas gravadas como Corretiva | 4 | 2 |
+| 5 feitas sem o código do plano | 4 | 2 |
+| 6 feitas com o código PP-001, de outra máquina | 5 | 2 |
+| Tipo vazio ou com grafia desconhecida | A rotina para | A rotina para |
+
+**Limite que continua:** a preventiva que vence na semana e cuja OS, aberta há poucos dias, não veio na exportação ainda vai para o CSV. São as 13 e a 1 "a mais" da tabela. Nada no arquivo mostra que a OS existe. Parar a rotina quando nenhuma preventiva recente aparece exige um limite novo, a escolher depois de medir uma exportação real.

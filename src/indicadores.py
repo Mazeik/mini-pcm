@@ -437,7 +437,14 @@ def tem_corretivas(os_):
     return bool((os_["tipo"] == "Corretiva").any())
 
 
-def sem_os_indicadores_das_corretivas(serie, periodo):
-    """(serie, periodo) com os indicadores que dependem das corretivas em branco."""
-    return (serie.assign(**dict.fromkeys(DEPENDEM_DAS_CORRETIVAS, np.nan)),
-            {**periodo, **dict.fromkeys(DEPENDEM_DAS_CORRETIVAS, np.nan)})
+# Sem nenhuma preventiva concluída, 0% de preventiva e 0% no prazo também seriam inventados
+DEPENDEM_DAS_PREVENTIVAS = ["perc_preventiva", "aderencia_preventiva"]
+
+
+def tem_preventivas_feitas(os_):
+    return bool(((os_["tipo"] == "Preventiva") & (os_["status"] == "Concluída")).any())
+
+
+def sem_os_indicadores(quais, serie, periodo):
+    """(serie, periodo) com esses indicadores em branco: faltam na exportação as OS de que eles dependem."""
+    return serie.assign(**dict.fromkeys(quais, np.nan)), {**periodo, **dict.fromkeys(quais, np.nan)}
