@@ -31,6 +31,8 @@ Uma linha por revisão. O sinal de confiança é a queda dos **erros graves** e 
 | 2027-01-01 | `35b35e1` (PR 10) | Windows e Excel 16, só o que mudou: testes, rotina, textos cortados, defeitos repetidos, listas, técnico e links | 0 | 1 | 0 | 0 | Aprovado com ressalvas: 1 teste falha no Windows |
 | 2027-01-01 | `d291b9f` (PR 10) | Windows, só o que mudou: diff (só testes e registro), suíte completa e rotina | 0 | 0 | 0 | 0 | Aprovado |
 | 2027-01-01 | `8d498ac` (PR 10) | Windows e Excel 16, só o que mudou: diff, planilhas comparadas célula a célula, suíte completa, rotina, textos cortados, decisão 8 e frases dos 15 defeitos | 0 | 1 | 1 | 0 | Aprovado com ressalvas: 2 dos 15 defeitos recomendam repetir uma troca que já falhou |
+| 2027-01-02 | `e16828b` (PR 10) | Só o que mudou desde `8d498ac` e o que depende disso: recomendação dos defeitos repetidos, planilhas comparadas célula a célula, suíte completa, rotina, CLAUDE.md e Excel de exemplo (sem o Excel e sem o Windows) | 0 | 1 | 0 | 0 | Aprovado com ressalvas: os 15 defeitos conferem por fora do código e nenhum recomenda repetir uma troca que falhou; 757 testes e a mesma referência. Comum: se a OS descreve dois serviços ("trocada, testado e liberado"), a troca não é vista e pode ser recomendada de novo; não ocorre na base de exemplo |
+| 2027-01-02 | `e16828b` (PR 10) | Windows e Excel 16, só o que mudou: diff, planilhas comparadas célula a célula, suíte completa, rotina, textos e listas de "Onde agir primeiro" | 0 | 0 | 0 | 0 | Aprovado |
 
 As revisões das paradas 1 e 2 (21/12/2026) não têm linha própria: o que elas decidiram está na seção 12 do `CLAUDE.md`, mas a contagem de erros não foi registrada.
 
